@@ -37,46 +37,6 @@ grafana:
       folderAnnotation: grafana_folder
       provider:
         foldersFromFilesStructure: true
-    datasources:
-      exemplarTraceIdDestinations:
-        datasourceUid: tempo
-        traceIdLabelName: trace_id
-        urlDisplayLabel: View trace in Tempo
-  additionalDataSources:
-    - name: Tempo
-      uid: tempo
-      type: tempo
-      access: proxy
-      url: http://tempo.monitoring:3200
-      jsonData:
-        nodeGraph:
-          enabled: true
-        lokiSearch:
-          datasourceUid: loki
-        tracesToLogsV2:
-          datasourceUid: loki
-          spanStartTimeShift: '-5m'
-          spanEndTimeShift: '5m'
-          filterByTraceID: true
-        tracesToMetrics:
-          datasourceUid: prometheus
-          spanStartTimeShift: '-5m'
-          spanEndTimeShift: '5m'
-          tags:
-            - key: service.name
-              value: job
-    - name: Loki
-      uid: loki
-      type: loki
-      access: proxy
-      url: http://loki-gateway.monitoring
-      jsonData:
-        derivedFields:
-          - name: TraceID
-            matcherType: label
-            matcherRegex: trace_id
-            datasourceUid: tempo
-            url: '$${__value.raw}'
   dashboardProviders:
     dashboardproviders.yaml:
       apiVersion: 1

@@ -29,6 +29,8 @@ spec:
       labels:
         app.kubernetes.io/name: core
         app.kubernetes.io/part-of: chess
+      annotations:
+        resource.opentelemetry.io/service.name: chess-core
     spec:
       terminationGracePeriodSeconds: 40
       securityContext:
@@ -76,7 +78,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.name
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://otel-collector-opentelemetry-collector.monitoring:4318
+              value: http://otel-agent.monitoring:4318
             - name: OTEL_SERVICE_NAME
               value: chess-core
             - name: OTEL_RESOURCE_ATTRIBUTES

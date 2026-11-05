@@ -1,0 +1,147 @@
+mode: daemonset
+fullnameOverride: otel-agent
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+
+presets:
+  kubernetesAttributes:
+    enabled: true
+  logsCollection:
+    enabled: true
+    storeCheckpoints: true
+
+service:
+  enabled: true
+
+ports:
+  otlp:
+    enabled: true
+  otlp-http:
+    enabled: true
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+config:
+  receivers:
+    jaeger: null
+    zipkin: null
+    file_log:
+      include:
+        - /var/log/pods/chess_*/*/*.log
+      include_file_path: false
+      operators:
+        - id: container-parser
+          type: container
+          max_log_size: 102400
+        - type: json_parser
+          if: 'body matches "^\\s*\\{"'
+          parse_from: body
+          parse_to: attributes
+          on_error: send_quiet
+        - type: time_parser
+          if: 'attributes.timestamp != nil'
+          parse_from: attributes.timestamp
+          layout_type: gotime
+          layout: '2006-01-02T15:04:05.999Z07:00'
+          on_error: send_quiet
+        - type: severity_parser
+          if: 'attributes.level != nil'
+          parse_from: attributes.level
+          on_error: send_quiet
+        - type: trace_parser
+          if: 'attributes.trace_id != nil'
+          trace_id:
+            parse_from: attributes.trace_id
+          span_id:
+            parse_from: attributes.span_id
+          trace_flags:
+            parse_from: attributes.trace_flags
+        - type: move
+          if: 'attributes.message != nil'
+          from: attributes.message
+          to: body
+        - type: remove
+          if: 'attributes["service.name"] != nil'
+          field: attributes["service.name"]
+
+  processors:
+    batch:
+      send_batch_size: 1000
+      send_batch_max_size: 1500
+      timeout: 1s
+    resource/cluster:
+      attributes:
+        - key: deployment.environment.name
+          value: ${env:DEPLOYMENT_ENVIRONMENT}
+          action: upsert
+    transform/logs:
+      log_statements:
+        - context: log
+          statements:
+            - delete_key(log.attributes, "level")
+            - delete_key(log.attributes, "timestamp")
+            - delete_key(log.attributes, "trace_id")
+            - delete_key(log.attributes, "span_id")
+            - delete_key(log.attributes, "trace_flags")
+
+  exporters:
+    debug: null
+    kafka:
+      brokers: [telemetry-kafka-bootstrap.monitoring:9092]
+      client_id: otel-agent
+      logs:
+        topic: otlp_logs
+        encoding: otlp_proto
+      traces:
+        topic: otlp_spans
+        encoding: otlp_proto
+      metrics:
+        topic: otlp_metrics
+        encoding: otlp_proto
+      partition_traces_by_id: true
+      partition_logs_by_resource_attributes: true
+      partition_metrics_by_resource_attributes: true
+      producer:
+        compression: zstd
+        required_acks: -1
+        max_message_bytes: 4000000
+      retry_on_failure:
+        enabled: true
+        max_elapsed_time: 0s
+      sending_queue:
+        enabled: true
+        storage: file_storage
+        queue_size: 5000
+
+  service:
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, k8s_attributes, resource/cluster, batch]
+        exporters: [kafka]
+      metrics:
+        receivers: [otlp, prometheus]
+        processors: [memory_limiter, k8s_attributes, resource/cluster, batch]
+        exporters: [kafka]
+      logs:
+        receivers: [file_log]
+        processors: [memory_limiter, k8s_attributes, transform/logs, resource/cluster, batch]
+        exporters: [kafka]
+
+extraEnvs:
+  - name: DEPLOYMENT_ENVIRONMENT
+    value: dev
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

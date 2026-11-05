@@ -7,7 +7,7 @@ NAMESPACE=chess
 EXPECTED_CONTEXT="${KUBE_CONTEXT:-docker-desktop}"
 DELETE_TIMEOUT="${DELETE_TIMEOUT:-180s}"
 
-CRD_PATTERN='(cnpg\.io|monitoring\.coreos\.com|gateway\.envoyproxy\.io|gateway\.networking\.k8s\.io|gateway\.networking\.x-k8s\.io|rabbitmq\.com|cert-manager\.io)$'
+CRD_PATTERN='(cnpg\.io|monitoring\.coreos\.com|gateway\.envoyproxy\.io|gateway\.networking\.k8s\.io|gateway\.networking\.x-k8s\.io|rabbitmq\.com|cert-manager\.io|elastic\.co|strimzi\.io)$'
 
 DATA=0
 PLATFORM=0
@@ -240,9 +240,16 @@ if [ "$PLATFORM" -eq 1 ]; then
   uninstall_release eg envoy-gateway-system
   uninstall_release cnpg cnpg-system
   uninstall_release headlamp kube-system
+  if kubectl get crd kafkas.kafka.strimzi.io elasticsearches.elasticsearch.k8s.elastic.co kibanas.kibana.k8s.elastic.co >/dev/null 2>&1; then
+    run kubectl delete -k "$DIR/platform/telemetry" --ignore-not-found --wait=true --timeout="$DELETE_TIMEOUT"
+  fi
+  uninstall_release otel-gateway monitoring
+  uninstall_release otel-agent monitoring
   uninstall_release otel-collector monitoring
   uninstall_release loki monitoring
   uninstall_release tempo monitoring
+  uninstall_release strimzi strimzi-system
+  uninstall_release elastic-operator elastic-system
   uninstall_release kube-prometheus-stack monitoring
   uninstall_release cert-manager cert-manager
 
@@ -252,7 +259,7 @@ if [ "$PLATFORM" -eq 1 ]; then
     run kubectl delete $crds --ignore-not-found --timeout="$DELETE_TIMEOUT"
   fi
 
-  for ns in monitoring cert-manager cnpg-system envoy-gateway-system rabbitmq-system "$NAMESPACE"; do
+  for ns in monitoring cert-manager cnpg-system envoy-gateway-system elastic-system strimzi-system rabbitmq-system "$NAMESPACE"; do
     delete_namespace "$ns"
   done
   ok "platform removed"

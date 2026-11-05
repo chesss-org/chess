@@ -33,7 +33,7 @@ pnpm --filter backend start:game-svc         # game-svc: gRPC
 pnpm --filter frontend dev                   # Next.js
 pnpm --filter @chess/ui storybook            # Storybook on :6006
 pnpm --filter backend test:integration       # needs Postgres + Redis
-docker compose -f apps/backend/docker.compose.yml up -d   # local postgres, redis (AOF), otel-lgtm
+docker compose -f apps/backend/docker.compose.yml up -d   # local postgres, redis (AOF), otel agent/gateway, kafka, elasticsearch, kibana
 ./deploy/k8s/up.sh [--skip-platform]         # local k8s (docker-desktop): builds images, deploys core, game-svc, frontend
 ```
 

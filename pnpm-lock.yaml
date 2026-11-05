@@ -221,9 +221,6 @@ importers:
       '@opentelemetry/auto-instrumentations-node':
         specifier: ^0.81.0
         version: 0.81.2(@opentelemetry/api@1.9.1)(@opentelemetry/core@2.12.0(@opentelemetry/api@1.9.1))(supports-color@8.1.1)
-      '@opentelemetry/exporter-logs-otlp-proto':
-        specifier: ^0.223.0
-        version: 0.223.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/exporter-metrics-otlp-proto':
         specifier: ^0.223.0
         version: 0.223.0(@opentelemetry/api@1.9.1)
@@ -239,9 +236,6 @@ importers:
       '@opentelemetry/sdk-node':
         specifier: ^0.223.0
         version: 0.223.0(@opentelemetry/api@1.9.1)(supports-color@8.1.1)
-      '@opentelemetry/winston-transport':
-        specifier: ^0.33.0
-        version: 0.33.0
       '@prisma/adapter-pg':
         specifier: ^7.10.0
         version: 7.10.1
@@ -2948,10 +2942,6 @@ packages:
     engines: {node: ^18.19.0 || >=20.6.0}
     peerDependencies:
       '@opentelemetry/api': 1.9.1
-
-  '@opentelemetry/winston-transport@0.33.0':
-    resolution: {integrity: sha512-aoKnhbCaRdgMJgvtl+HrbnKUrL1wPEzYHwQvq6wwwvaANyF9JavJQKL1oO2Pss8ahd4VHJkzzwJoMR7FTx/pXQ==}
-    engines: {node: ^18.19.0 || >=20.6.0}
 
   '@oxc-parser/binding-android-arm-eabi@0.127.0':
     resolution: {integrity: sha512-0LC7ye4hvqbIKxAzThzvswgHLFu2AURKzYLeSVvLdu2TBOYWQDmHnTqPLeA597BcUCxiLqLsS4CJ5uoI5WYWCQ==}
@@ -11814,12 +11804,6 @@ snapshots:
     dependencies:
       '@opentelemetry/api': 1.9.1
       '@opentelemetry/core': 2.12.0(@opentelemetry/api@1.9.1)
-
-  '@opentelemetry/winston-transport@0.33.0':
-    dependencies:
-      '@opentelemetry/api-logs': 0.223.0
-      '@opentelemetry/semantic-conventions': 1.44.0
-      winston-transport: 4.9.0
 
   '@oxc-parser/binding-android-arm-eabi@0.127.0':
     optional: true

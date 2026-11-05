@@ -2,8 +2,8 @@ K8S_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SECRETS_FILE="${CHESS_SECRETS_FILE:-$K8S_DIR/secrets.env}"
 APP_NAMESPACE=chess
 MONITORING_NAMESPACE=monitoring
-INFRA_KEYS="REDIS_PASSWORD GRAFANA_ADMIN_USER GRAFANA_ADMIN_PASSWORD POSTGRES_PASSWORD"
-INFRA_KEY_PATTERN='^(REDIS_PASSWORD|GRAFANA_ADMIN_USER|GRAFANA_ADMIN_PASSWORD|POSTGRES_PASSWORD|RABBITMQ_[A-Z_]+)='
+INFRA_KEYS="REDIS_PASSWORD GRAFANA_ADMIN_USER GRAFANA_ADMIN_PASSWORD POSTGRES_PASSWORD ELASTIC_OTEL_PASSWORD"
+INFRA_KEY_PATTERN='^(REDIS_PASSWORD|GRAFANA_ADMIN_USER|GRAFANA_ADMIN_PASSWORD|POSTGRES_PASSWORD|ELASTIC_OTEL_PASSWORD|RABBITMQ_[A-Z_]+)='
 
 declare -F info >/dev/null || info() { printf '  -> %s\n' "$1"; }
 declare -F warn >/dev/null || warn() { printf '  warn %s\n' "$1" >&2; }
@@ -93,6 +93,18 @@ apply_infra_secrets() {
   apply_secret "$MONITORING_NAMESPACE" grafana-admin Opaque \
     "admin-user=$(secret_get GRAFANA_ADMIN_USER)" \
     "admin-password=$(secret_get GRAFANA_ADMIN_PASSWORD)"
+
+  apply_secret "$MONITORING_NAMESPACE" otel-writer-user kubernetes.io/basic-auth \
+    "username=otel-writer" \
+    "password=$(secret_get ELASTIC_OTEL_PASSWORD)" \
+    "roles=otel_writer"
+
+  apply_secret "$MONITORING_NAMESPACE" otel-writer-role Opaque \
+    "roles.yml=otel_writer:
+  cluster: [monitor]
+  indices:
+    - names: ['logs-*', 'metrics-*', 'traces-*']
+      privileges: [auto_configure, create_doc]"
 
   postgres_password="$(secret_get POSTGRES_PASSWORD)"
   create_secret_once "$APP_NAMESPACE" postgres-app kubernetes.io/basic-auth "$postgres_password" \

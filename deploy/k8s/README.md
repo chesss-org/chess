@@ -5,9 +5,10 @@
 | Component                         | Namespace              | What it is for                                                                                                                |
 | --------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | kube-prometheus-stack             | `monitoring`           | Prometheus, Grafana, Alertmanager, kube-state-metrics, node-exporter, Kubernetes dashboards                                   |
-| Tempo                             | `monitoring`           | Trace storage                                                                                                                 |
-| Loki                              | `monitoring`           | Log storage (OTLP native)                                                                                                     |
-| OpenTelemetry Collector           | `monitoring`           | DaemonSet. Apps send OTLP to the collector on their own node; it adds k8s metadata and fans out to Tempo, Prometheus and Loki |
+| `otel-agent` (OTel Collector)     | `monitoring`           | DaemonSet. Tails pod stdout from `/var/log/pods`, receives OTLP traces/metrics from pods on its node, adds k8s metadata, produces to Kafka |
+| Strimzi + `Kafka telemetry`       | `strimzi-system`, `monitoring` | KRaft Kafka (1 node locally). Topics `otlp_logs`, `otlp_spans`, `otlp_metrics`, 6 partitions, 24h retention. Buffer between agents and storage |
+| `otel-gateway` (EDOT Collector)   | `monitoring`           | Deployment, 2 replicas. Consumes Kafka (one consumer group per signal), runs `elasticapm`, writes to Elasticsearch; metrics also to Prometheus |
+| ECK + `Elasticsearch`, `Kibana`   | `elastic-system`, `monitoring` | Storage and UI for logs, traces and metrics (APM, Discover, dashboards). ILM: logs 7d, traces 3d, metrics 15d                    |
 | Headlamp                          | `kube-system`          | Web UI for pods, deployments, events, logs and exec                                                                           |
 | cert-manager                      | `cert-manager`         | TLS certificates for the gateway (no longer needed by any operator; kept for HTTPS listeners)                                 |
 | CloudNativePG + `Cluster`         | `cnpg-system`, `chess` | 3-instance Postgres with automatic failover; writes the `postgres-app` secret the apps read `DATABASE_URL` from               |
@@ -103,7 +104,7 @@ core calls game-svc over gRPC at `GAME_SVC_GRPC_TARGET` (`dns:///game-svc-grpc:5
 
 Redis is the only broker left: game-svc writes `game.ended` to the `{chess}:events` stream, core's `history` consumer group reads it, and game-svc pushes socket events through the Redis emitter.
 
-Telemetry goes to the collector on the pod's node (`$(HOST_IP):4318`). Sockets use the `websocket` transport only, so the `core` Service needs no session affinity.
+Logs go to stdout as JSON; the `otel-agent` on the node tails them. Traces and metrics go over OTLP to `otel-agent.monitoring:4318`, whose Service has `internalTrafficPolicy: Local`, so a pod always reaches the agent on its own node. Sockets use the `websocket` transport only, so the `core` Service needs no session affinity.
 
 Find the gateway address with `kubectl -n chess get gateway chess -o jsonpath='{.status.addresses[0].value}'`. The listener is plain HTTP; for TLS add an HTTPS listener with a `certificateRefs` secret (cert-manager can issue it) and a hostname. Without a load balancer (kind, k3d), use `kubectl -n chess port-forward svc/core 9200:80` and `kubectl -n chess port-forward svc/frontend 3000:80` (the bundle still calls `NEXT_PUBLIC_API_HOST`, so build the frontend with `CHESS_API_HOST=localhost:9200` for that setup).
 
@@ -111,13 +112,15 @@ Find the gateway address with `kubectl -n chess get gateway chess -o jsonpath='{
 
 | UI       | Open with                                                                                                                           | Use it for                                                                                                                                                  |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Grafana  | http://grafana.localhost (via the gateway; fallback `kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3001:80`) | Metrics, traces (Explore → Tempo), logs (Explore → Loki). Dashboards: **Chess backend**, **Kubernetes / Compute Resources / Namespace (Pods)**, **Node.js** |
+| Kibana   | http://kibana.localhost (via the gateway; fallback `kubectl -n monitoring port-forward svc/kibana-kb-http 5601`)                    | Traces and service map (Observability → APM), logs (Discover, `logs-*`), metrics (`metrics-*`). User `elastic`                                              |
+| Grafana  | http://grafana.localhost (via the gateway; fallback `kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3001:80`) | Prometheus metrics and alerts. Dashboards: **Chess backend**, **Kubernetes / Compute Resources / Namespace (Pods)**, **Node.js**                            |
 | Headlamp | http://headlamp.localhost (via the gateway; fallback `kubectl -n kube-system port-forward svc/headlamp 4466:80`)                    | Live pod state, restarts, events, container logs, shell into a pod                                                                                          |
 
-Grafana admin password:
+Grafana admin password and Kibana `elastic` password:
 
 ```bash
 kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
+kubectl -n monitoring get secret elasticsearch-es-elastic-user -o jsonpath='{.data.elastic}' | base64 -d
 ```
 
 Headlamp has no RBAC binding of its own. Sign in with a token that carries your own permissions, for example `kubectl create token <your-service-account> -n <namespace>`, or run the Headlamp desktop app against your kubeconfig.
@@ -138,37 +141,58 @@ Dead events: `kubectl -n chess exec statefulset/redis -- redis-cli -a "$REDIS_PA
 
 Domain rejections such as "Not your turn" count as outcome `error`, not `timeout`/`unavailable`, and never fire an alert.
 
+## Telemetry pipeline
+
+```
+pod stdout (JSON) ──> /var/log/pods ──┐
+pod OTLP (traces, metrics) ───────────┴─> otel-agent (DaemonSet) ──> Kafka ──> otel-gateway (Deployment) ──> Elasticsearch ──> Kibana
+                                                                                       └─> Prometheus (metrics, for alerts)
+```
+
+- Logs never leave the app over the network: the app writes JSON lines (`level`, `message`, `context`, `trace_id`, `span_id`, `service.name`) to stdout and the agent parses them. A crashed pod's last lines are still on disk, and `kubectl logs` keeps working.
+- Kafka decouples ingest from storage: an Elasticsearch outage or a slow bulk write builds consumer lag instead of pushing back on the apps. Traces are partitioned by trace ID, logs and metrics by resource (pod).
+- The gateway commits an offset only after Elasticsearch accepted the batch (`message_marking.after`, `sending_queue.wait_for_result`): at-least-once, duplicates possible after a crash.
+- The agent keeps file offsets and its Kafka send queue on the node (`/var/lib/otelcol`), so a restart neither re-reads nor drops lines.
+- Metrics are written to both Elasticsearch and Prometheus, so `PrometheusRule chess` and the Grafana dashboard keep working while Kibana rules are built.
+
+Watch consumer lag: `kubectl -n monitoring exec telemetry-dual-0 -- bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --all-groups`.
+
 ## Correlation
 
-- Grafana Tempo → "Logs for this span" jumps to Loki filtered by `trace_id`.
-- Loki log line → `TraceID` link opens the trace in Tempo.
-- Histogram panels with exemplars (move latency) link a slow bucket to its trace.
+- Kibana APM trace → "Logs" tab shows log lines with the same `trace_id`.
+- A log line in Discover with `trace_id` opens its trace in APM.
+- `service.name` matches between logs and traces: pods carry the `resource.opentelemetry.io/service.name` annotation that `k8s_attributes` reads.
 
 ## Sending telemetry from a service
 
-Set on the container:
+Log JSON to stdout (no log exporter in the app) and set on the pod:
 
 ```yaml
-env:
-  - name: HOST_IP
-    valueFrom:
-      fieldRef:
-        fieldPath: status.hostIP
-  - name: OTEL_EXPORTER_OTLP_ENDPOINT
-    value: http://$(HOST_IP):4318
-  - name: OTEL_SERVICE_NAME
-    value: chess-core
-  - name: OTEL_SEMCONV_STABILITY_OPT_IN
-    value: http
-  - name: OTEL_RESOURCE_ATTRIBUTES
-    value: service.namespace=chess,k8s.pod.name=$(POD_NAME)
+metadata:
+  annotations:
+    resource.opentelemetry.io/service.name: chess-core
+spec:
+  containers:
+    - env:
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: http://otel-agent.monitoring:4318
+        - name: OTEL_SERVICE_NAME
+          value: chess-core
+        - name: OTEL_SEMCONV_STABILITY_OPT_IN
+          value: http
+        - name: OTEL_RESOURCE_ATTRIBUTES
+          value: service.namespace=chess,k8s.pod.name=$(POD_NAME)
 ```
+
+The agent only tails `/var/log/pods/chess_*`; add a namespace to `config.receivers.file_log.include` in `platform/values/otel-agent.yaml` to collect it.
 
 ## Local development without Kubernetes
 
-`docker compose -f apps/backend/docker.compose.yml up` starts core, game-svc (gRPC on `game-svc:50051`), Postgres, Redis and `grafana/otel-lgtm` (Grafana, Tempo, Loki, Prometheus and a collector in one container).
+`docker compose -f apps/backend/docker.compose.yml up` starts core, game-svc (gRPC on `game-svc:50051`), Postgres, Redis and the same telemetry pipeline as the cluster: `otel-agent` (tails `/var/lib/docker/containers/*/*-json.log` of containers that use the `x-otel-logging` driver options, plus OTLP), Kafka (KRaft, topics created by `kafka-init`), `otel-gateway` (EDOT), Elasticsearch and Kibana (security off). `es-init` applies the ILM retention policies from `apps/backend/observability/elastic/setup.sh`.
 
 The compose services build `apps/backend/Dockerfile` (dev image, `start:dev` with `src/` mounted) with the repo root as context. Run the frontend with `pnpm --filter frontend dev`.
 
-- Grafana: http://localhost:3010 (admin/admin; **Chess backend** is provisioned from `apps/backend/observability/dashboards`, reloads on file change; the Pods row stays empty outside Kubernetes)
-- OTLP: `http://localhost:4318`
+- Kibana: http://localhost:5601 (no login)
+- Elasticsearch: http://localhost:9201
+- OTLP: `http://localhost:4318` (for `pnpm --filter backend start:dev` outside Docker; its logs stay on your terminal, use `LOG_FORMAT=pretty`)
+- The whole stack needs about 8 GB of Docker Desktop memory on top of the apps; give Docker Desktop at least 12 GB.

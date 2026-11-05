@@ -1,44 +1,43 @@
-// logging.service.ts
 import { Injectable } from '@nestjs/common';
 import * as winston from 'winston';
+
+const { combine, timestamp, json, colorize, printf, errors } = winston.format;
+
+const pretty = combine(
+  timestamp(),
+  colorize(),
+  printf((info) => {
+    const { timestamp, level, message, context, stack } = info as Record<
+      string,
+      string
+    >;
+    return `${timestamp} [${context}] ${level}: ${message}${
+      stack ? `\n${stack}` : ''
+    }`;
+  }),
+);
+
+const structured = combine(errors({ stack: true }), timestamp(), json());
 
 @Injectable()
 export class LoggerService {
   private readonly logger: winston.Logger;
 
   constructor() {
-    const { combine, timestamp, json } = winston.format;
     this.logger = winston.createLogger({
-      format: combine(timestamp(), json()),
-      transports: [
-        new winston.transports.File({
-          filename: 'logs/log.json',
-        }),
-        new winston.transports.Console({
-          format: winston.format.combine(
-            // Add a timestamp to the console logs
-            winston.format.timestamp(),
-            // Add colors to you logs
-            winston.format.colorize(),
-            // What the details you need as logs
-            winston.format.printf((info) => {
-              const { timestamp, level, message, context, trace } =
-                info as Record<string, string>;
-              return `${timestamp} [${context}] ${level}: ${message}${
-                trace ? `\n${trace}` : ''
-              }`;
-            }),
-          ),
-        }),
-      ],
+      level: process.env.LOG_LEVEL ?? 'info',
+      defaultMeta: { 'service.name': process.env.OTEL_SERVICE_NAME },
+      format: process.env.LOG_FORMAT === 'pretty' ? pretty : structured,
+      transports: [new winston.transports.Console()],
     });
   }
+
   log(message: string, context?: string) {
     this.logger.info(message, { context });
   }
 
-  error(message: string, trace: string, context?: string) {
-    this.logger.error(message, { context, trace });
+  error(message: string, stack?: string, context?: string) {
+    this.logger.error(message, { context, stack: stack || undefined });
   }
 
   warn(message: string, context?: string) {

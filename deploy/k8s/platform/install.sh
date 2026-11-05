@@ -4,7 +4,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VALUES="$DIR/values"
 source "$DIR/../secrets-lib.sh"
-TOTAL_STEPS=12
+TOTAL_STEPS=14
 STEP=0
 START_TIME=$SECONDS
 
@@ -42,9 +42,9 @@ fi
 printf 'cluster: %s\n' "$(kubectl config current-context)"
 
 KUBE_PROMETHEUS_STACK_VERSION=92.2.0
-TEMPO_VERSION=1.24.4
-LOKI_VERSION=7.3.0
 OTEL_COLLECTOR_VERSION=0.175.1
+ECK_OPERATOR_VERSION=3.5.0
+STRIMZI_VERSION=1.3.1
 HEADLAMP_VERSION=0.45.0
 CERT_MANAGER_VERSION=v1.18.2
 CNPG_CHART_VERSION=0.26.0
@@ -53,8 +53,9 @@ ENVOY_GATEWAY_VERSION=v1.5.0
 CURRENT="helm repositories"
 step "Configuring helm repositories"
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-helm repo add grafana https://grafana.github.io/helm-charts
 helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
+helm repo add elastic https://helm.elastic.co
+helm repo add strimzi https://strimzi.io/charts/
 helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/
 helm repo add jetstack https://charts.jetstack.io
 helm repo add cnpg https://cloudnative-pg.github.io/charts
@@ -73,26 +74,51 @@ helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheu
   -f "$VALUES/kube-prometheus-stack.yaml" --wait
 ok "kube-prometheus-stack ready"
 
-CURRENT="tempo"
-step "Installing tempo $TEMPO_VERSION"
-helm upgrade --install tempo grafana/tempo \
-  --namespace monitoring --version "$TEMPO_VERSION" \
-  -f "$VALUES/tempo.yaml" --wait
-ok "tempo ready"
+CURRENT="legacy telemetry"
+step "Removing Tempo, Loki and the single-tier collector"
+for release in tempo loki otel-collector; do
+  if helm status "$release" -n monitoring >/dev/null 2>&1; then
+    helm uninstall "$release" -n monitoring --wait
+    info "uninstalled $release"
+  fi
+done
+ok "legacy telemetry removed"
 
-CURRENT="loki"
-step "Installing loki $LOKI_VERSION"
-helm upgrade --install loki grafana/loki \
-  --namespace monitoring --version "$LOKI_VERSION" \
-  -f "$VALUES/loki.yaml" --wait
-ok "loki ready"
+CURRENT="operators"
+step "Installing ECK $ECK_OPERATOR_VERSION and Strimzi $STRIMZI_VERSION"
+helm upgrade --install elastic-operator elastic/eck-operator \
+  --namespace elastic-system --create-namespace --version "$ECK_OPERATOR_VERSION" --wait
+helm upgrade --install strimzi strimzi/strimzi-kafka-operator \
+  --namespace strimzi-system --create-namespace --version "$STRIMZI_VERSION" \
+  --set "watchNamespaces={monitoring}" --wait
+ok "operators ready"
 
-CURRENT="otel-collector"
-step "Installing otel-collector $OTEL_COLLECTOR_VERSION"
-helm upgrade --install otel-collector open-telemetry/opentelemetry-collector \
+CURRENT="kafka and elastic"
+step "Creating Kafka, Elasticsearch and Kibana"
+apply_with_retry -k "$DIR/telemetry"
+info "waiting up to 600s for kafka/telemetry"
+kubectl -n monitoring wait kafka.kafka.strimzi.io/telemetry --for=condition=Ready --timeout=600s
+info "waiting up to 600s for elasticsearch"
+kubectl -n monitoring wait elasticsearch.elasticsearch.k8s.elastic.co/elasticsearch --for=jsonpath='{.status.phase}'=Ready --timeout=600s
+ok "kafka and elasticsearch ready"
+
+CURRENT="elastic retention"
+step "Applying ILM retention policies"
+ES_ADMIN_PASSWORD="$(kubectl -n monitoring get secret elasticsearch-es-elastic-user -o jsonpath='{.data.elastic}' | base64 -d)"
+kubectl -n monitoring exec -i elasticsearch-es-default-0 -c elasticsearch -- \
+  env ES_URL=http://localhost:9200 ES_REPLICAS=0 ES_USER=elastic ES_PASSWORD="$ES_ADMIN_PASSWORD" sh -s \
+  <"$DIR/../../../apps/backend/observability/elastic/setup.sh" >/dev/null
+ok "retention: logs 7d, traces 3d, metrics 15d"
+
+CURRENT="otel collectors"
+step "Installing otel-agent (DaemonSet) and otel-gateway (Deployment) $OTEL_COLLECTOR_VERSION"
+helm upgrade --install otel-agent open-telemetry/opentelemetry-collector \
   --namespace monitoring --version "$OTEL_COLLECTOR_VERSION" \
-  -f "$VALUES/otel-collector.yaml" --wait
-ok "otel-collector ready"
+  -f "$VALUES/otel-agent.yaml" --wait
+helm upgrade --install otel-gateway open-telemetry/opentelemetry-collector \
+  --namespace monitoring --version "$OTEL_COLLECTOR_VERSION" \
+  -f "$VALUES/otel-gateway.yaml" --wait
+ok "otel collectors ready"
 
 CURRENT="headlamp"
 step "Installing headlamp $HEADLAMP_VERSION"
@@ -141,6 +167,8 @@ printf '\nNamespaces:\n'
 kubectl get pods -A --no-headers 2>/dev/null | awk '{c[$1]++; if ($4 != "Running" && $4 != "Completed") n[$1]++} END {for (ns in c) printf "  %-24s %d pods, %d not running\n", ns, c[ns], n[ns]}' | sort
 printf '\nNext steps:\n'
 printf '  Grafana:           http://grafana.localhost\n'
+printf '  Kibana:            http://kibana.localhost (user elastic)\n'
+printf '  Kibana password:   kubectl -n monitoring get secret elasticsearch-es-elastic-user -o jsonpath="{.data.elastic}" | base64 -d; echo\n'
 printf '  Headlamp:          http://headlamp.localhost\n'
 printf '  Grafana password:  kubectl -n monitoring get secret grafana-admin -o jsonpath="{.data.admin-password}" | base64 -d; echo\n'
 printf '  Pod overview:      kubectl get pods -A\n'
