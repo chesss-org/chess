@@ -228,11 +228,13 @@ The agent only tails `/var/log/pods/chess_*`; add a namespace to `config.receive
 
 ## Local development without Kubernetes
 
-`docker compose -f apps/backend/docker.compose.yml up` starts core, game-svc (gRPC on `game-svc:50051`), Postgres, Redis and the same telemetry pipeline as the cluster: `otel-agent` (tails `/var/lib/docker/containers/*/*-json.log` of containers that use the `x-otel-logging` driver options, plus OTLP), Kafka (KRaft, topics created by `kafka-init`), `otel-gateway` (EDOT), Elasticsearch and Kibana (security off). `es-init` applies the ILM retention policies from `apps/backend/observability/elastic/setup.sh`. `kibana-init` waits for Kibana, imports the dashboard and rules from `apps/backend/observability/kibana/` (`POST /api/saved_objects/_import?overwrite=true`) and enables the rules; `install.sh` runs the same `import.sh` through a port-forward.
+`docker compose -f apps/backend/docker.compose.yml up` starts core, game-svc (gRPC on `game-svc:50051`), Postgres, Redis and the same telemetry pipeline as the cluster: `otel-agent` (tails `/var/lib/docker/containers/*/*-json.log` of containers that use the `x-otel-logging` driver options, plus OTLP), Kafka (KRaft, topics created by `kafka-init`), `otel-gateway` (EDOT), Elasticsearch and Kibana with security on, as in the cluster (HTTP without TLS). `es-init` applies the ILM retention policies from `apps/backend/observability/elastic/setup.sh`, sets the `kibana_system` password and creates the `otel-writer` user (role `otel_writer`: `create_doc` and `auto_configure` on `logs-*`, `metrics-*`, `traces-*`, the same role the cluster gets from `secrets-lib.sh`), which the gateway writes with. `kibana-init` waits for Kibana, imports the dashboard and rules from `apps/backend/observability/kibana/` (`POST /api/saved_objects/_import?overwrite=true`) and enables the rules; `install.sh` runs the same `import.sh` through a port-forward.
 
 The compose services build `apps/backend/Dockerfile` (dev image, `start:dev` with `src/` mounted) with the repo root as context. Run the frontend with `pnpm --filter frontend dev`.
 
-- Kibana: http://localhost:5601 (no login)
-- Elasticsearch: http://localhost:9201
+- Kibana: http://localhost:5601, user `elastic`, password `chess-elastic-local`
+- Elasticsearch: http://localhost:9201, same user (`curl -u elastic:chess-elastic-local localhost:9201`)
+- Passwords are local defaults in `docker.compose.yml`; override them with `ELASTIC_PASSWORD`, `KIBANA_SYSTEM_PASSWORD` and `OTEL_WRITER_PASSWORD` in the shell or in `apps/backend/.env`. Elasticsearch only uses `ELASTIC_PASSWORD` on a fresh data volume; to change it later, use `POST /_security/user/elastic/_password`.
+- Without security, Kibana's Elasticsearch → Home page crashes (it creates API keys and reads user profiles), and rules run without API keys, unlike the cluster.
 - OTLP: `http://localhost:4318` (for `pnpm --filter backend start:dev` outside Docker; its logs stay on your terminal, use `LOG_FORMAT=pretty`)
 - The whole stack needs about 8 GB of Docker Desktop memory on top of the apps; give Docker Desktop at least 12 GB.

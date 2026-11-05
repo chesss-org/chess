@@ -1,3 +1,7 @@
+x-elastic-password: &elastic-password ${ELASTIC_PASSWORD:-chess-elastic-local}
+x-kibana-system-password: &kibana-system-password ${KIBANA_SYSTEM_PASSWORD:-chess-kibana-local}
+x-otel-writer-password: &otel-writer-password ${OTEL_WRITER_PASSWORD:-chess-otel-local}
+
 x-otel-logging: &otel-logging
   driver: json-file
   options:
@@ -171,6 +175,9 @@ services:
     networks:
       - chesser_net
     command: ['--config=/etc/otelcol/config.yaml']
+    environment:
+      ES_USER: otel-writer
+      ES_PASSWORD: *otel-writer-password
     volumes:
       - ./observability/otel/gateway.compose.yaml:/etc/otelcol/config.yaml:ro
     depends_on:
@@ -188,6 +195,10 @@ services:
     environment:
       ES_URL: http://elasticsearch:9200
       ES_REPLICAS: 0
+      ES_USER: elastic
+      ES_PASSWORD: *elastic-password
+      KIBANA_SYSTEM_PASSWORD: *kibana-system-password
+      OTEL_WRITER_PASSWORD: *otel-writer-password
     volumes:
       - ./observability/elastic/setup.sh:/setup.sh:ro
     depends_on:
@@ -201,7 +212,11 @@ services:
       - chesser_net
     environment:
       discovery.type: single-node
-      xpack.security.enabled: 'false'
+      xpack.security.enabled: 'true'
+      xpack.security.http.ssl.enabled: 'false'
+      xpack.security.transport.ssl.enabled: 'false'
+      xpack.license.self_generated.type: basic
+      ELASTIC_PASSWORD: *elastic-password
       ES_JAVA_OPTS: -Xms1g -Xmx1g
     volumes:
       - es_data:/usr/share/elasticsearch/data
@@ -211,7 +226,7 @@ services:
       test:
         [
           'CMD-SHELL',
-          'curl -fs "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s" >/dev/null',
+          'curl -fs -u "elastic:$$ELASTIC_PASSWORD" "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s" >/dev/null',
         ]
       interval: 5s
       timeout: 10s
@@ -224,7 +239,12 @@ services:
       - chesser_net
     environment:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: *kibana-system-password
       XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: chess-local-dev-only-saved-objects-key
+      XPACK_SECURITY_ENCRYPTIONKEY: chess-local-dev-only-session-cookie-key
+      XPACK_REPORTING_ENCRYPTIONKEY: chess-local-dev-only-reporting-key-0
+      STATUS_ALLOWANONYMOUS: 'true'
     ports:
       - '5601:5601'
     healthcheck:
@@ -237,8 +257,8 @@ services:
       timeout: 5s
       retries: 60
     depends_on:
-      elasticsearch:
-        condition: service_healthy
+      es-init:
+        condition: service_completed_successfully
 
   kibana-init:
     image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
@@ -248,6 +268,8 @@ services:
     entrypoint: ['/bin/sh', '/kibana/import.sh']
     environment:
       KIBANA_URL: http://kibana:5601
+      KIBANA_USER: elastic
+      KIBANA_PASSWORD: *elastic-password
     volumes:
       - ./observability/kibana:/kibana:ro
     depends_on:

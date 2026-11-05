@@ -64,6 +64,8 @@ processors:
 exporters:
   elasticsearch:
     endpoints: [http://elasticsearch:9200]
+    user: ${env:ES_USER}
+    password: ${env:ES_PASSWORD}
     mapping:
       mode: otel
     retry:

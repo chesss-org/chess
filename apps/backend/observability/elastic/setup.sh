@@ -35,6 +35,18 @@ custom_template() {
   }"
 }
 
+if [ -n "${KIBANA_SYSTEM_PASSWORD:-}" ]; then
+  es POST "/_security/user/kibana_system/_password" "{ \"password\": \"$KIBANA_SYSTEM_PASSWORD\" }"
+fi
+
+if [ -n "${OTEL_WRITER_PASSWORD:-}" ]; then
+  es PUT "/_security/role/otel_writer" '{
+    "cluster": ["monitor"],
+    "indices": [{ "names": ["logs-*", "metrics-*", "traces-*"], "privileges": ["auto_configure", "create_doc"] }]
+  }'
+  es PUT "/_security/user/otel-writer" "{ \"password\": \"$OTEL_WRITER_PASSWORD\", \"roles\": [\"otel_writer\"] }"
+fi
+
 policy chess-logs 1d 7d
 policy chess-traces 1d 3d
 policy chess-metrics 1d 15d
