@@ -42,3 +42,24 @@ policy chess-metrics 1d 15d
 custom_template logs-otel@custom chess-logs
 custom_template traces-otel@custom chess-traces
 custom_template metrics-otel@custom chess-metrics
+
+es PUT "/_index_template/chess-alerts-history" "{
+  \"index_patterns\": [\"chess-alerts-history\"],
+  \"priority\": 200,
+  \"template\": {
+    \"settings\": { \"index.number_of_replicas\": $ES_REPLICAS, \"index.number_of_shards\": 1 },
+    \"mappings\": {
+      \"dynamic\": false,
+      \"properties\": {
+        \"@timestamp\": { \"type\": \"date\" },
+        \"rule\": { \"type\": \"keyword\" },
+        \"rule_id\": { \"type\": \"keyword\" },
+        \"alert_id\": { \"type\": \"keyword\" },
+        \"action_group\": { \"type\": \"keyword\" },
+        \"severity\": { \"type\": \"keyword\" },
+        \"summary\": { \"type\": \"text\" },
+        \"message\": { \"type\": \"text\" }
+      }
+    }
+  }
+}"
