@@ -21,3 +21,4 @@ deploy
 **/.vscode
 **/.idea
 out
+.archify

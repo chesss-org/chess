@@ -13,3 +13,4 @@ next-env.d.ts
 deploy/k8s/secrets.env
 storybook-static/
 .claude/worktrees/
+.archify
