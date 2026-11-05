@@ -75,8 +75,8 @@ exporters:
       block_on_overflow: true
       num_consumers: 4
       batch:
-        flush_timeout: 1s
-        min_size: 1000
+        flush_timeout: 10ms
+        min_size: 1
         max_size: 5000
         sizer: items
 

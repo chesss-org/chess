@@ -105,7 +105,7 @@ config:
       metrics:
         topic: otlp_metrics
         encoding: otlp_proto
-      partition_traces_by_id: true
+      partition_traces_by_id: false
       partition_logs_by_resource_attributes: true
       partition_metrics_by_resource_attributes: true
       producer:
