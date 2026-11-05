@@ -58,6 +58,8 @@ processors:
     limit_percentage: 80
     spike_limit_percentage: 25
   elasticapm: {}
+  cumulative_to_delta:
+    max_staleness: 10m
 
 exporters:
   elasticsearch:
@@ -91,7 +93,7 @@ service:
       exporters: [elasticapm, elasticsearch]
     metrics:
       receivers: [kafka/metrics]
-      processors: [memory_limiter]
+      processors: [memory_limiter, cumulative_to_delta]
       exporters: [elasticsearch]
     metrics/aggregated:
       receivers: [elasticapm]

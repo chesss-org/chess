@@ -227,9 +227,34 @@ services:
       XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: chess-local-dev-only-saved-objects-key
     ports:
       - '5601:5601'
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'curl -fs http://localhost:5601/api/status | grep -q ''"level":"available"''',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 60
     depends_on:
       elasticsearch:
         condition: service_healthy
+
+  kibana-init:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+    container_name: kibana-init
+    networks:
+      - chesser_net
+    entrypoint: ['/bin/sh', '/kibana/import.sh']
+    environment:
+      KIBANA_URL: http://kibana:5601
+    volumes:
+      - ./observability/kibana:/kibana:ro
+    depends_on:
+      kibana:
+        condition: service_healthy
+      es-init:
+        condition: service_completed_successfully
 
 volumes:
   postgres_data:

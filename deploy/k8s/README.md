@@ -14,6 +14,7 @@
 | CloudNativePG + `Cluster`         | `cnpg-system`, `chess` | 3-instance Postgres with automatic failover; writes the `postgres-app` secret the apps read `DATABASE_URL` from               |
 | Envoy Gateway + `GatewayClass eg` | `envoy-gateway-system` | Gateway API implementation that exposes `core` (REST and WebSockets) and the frontend outside the cluster                    |
 | `PrometheusRule chess`            | `monitoring`           | Alerts for clocks, command timeouts, move latency, event-stream lag and dead events                                           |
+| Kibana saved objects              | `monitoring`           | 5 **Chess** dashboards and the same 5 alerts as ES\|QL rules, imported from `apps/backend/observability/kibana/`              |
 
 Requires `kubectl`, `helm` and a cluster with a default StorageClass. For local work, `kind` or `k3d` is enough.
 
@@ -112,7 +113,7 @@ Find the gateway address with `kubectl -n chess get gateway chess -o jsonpath='{
 
 | UI       | Open with                                                                                                                           | Use it for                                                                                                                                                  |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kibana   | http://kibana.localhost (via the gateway; fallback `kubectl -n monitoring port-forward svc/kibana-kb-http 5601`)                    | Traces and service map (Observability → APM), logs (Discover, `logs-*`), metrics (`metrics-*`). User `elastic`                                              |
+| Kibana   | http://kibana.localhost (via the gateway; fallback `kubectl -n monitoring port-forward svc/kibana-kb-http 5601`)                    | Traces and service map (Observability → APM), logs (Discover, `logs-*`), metrics (`metrics-*`). Dashboards **Chess overview** and the rest of the Chess set, rules under Stack Management → Rules. User `elastic` |
 | Grafana  | http://grafana.localhost (via the gateway; fallback `kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3001:80`) | Prometheus metrics and alerts. Dashboards: **Chess backend**, **Kubernetes / Compute Resources / Namespace (Pods)**, **Node.js**                            |
 | Headlamp | http://headlamp.localhost (via the gateway; fallback `kubectl -n kube-system port-forward svc/headlamp 4466:80`)                    | Live pod state, restarts, events, container logs, shell into a pod                                                                                          |
 
@@ -122,6 +123,28 @@ Grafana admin password and Kibana `elastic` password:
 kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
 kubectl -n monitoring get secret elasticsearch-es-elastic-user -o jsonpath='{.data.elastic}' | base64 -d
 ```
+
+### Kibana dashboards
+
+`apps/backend/observability/kibana/chess-dashboards.ndjson` holds five dashboards, split by audience and by the question they answer rather than one wall of panels. A links bar on each one jumps to the others and keeps the time range and filters; the **Service** control filters by `resource.attributes.service.name`.
+
+| Dashboard                        | For                 | Default range              | Content                                                                                                                                    |
+| -------------------------------- | ------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Chess overview** (`chess-backend`) | on-call landing page | 1h, refresh 30s            | Golden signals: open sockets, active games, clock leaders, dead events, command timeout share, move p99; moves, move latency, command errors, event lag, log levels, instances |
+| **Chess game activity**          | product             | 24h, refresh 1m            | Active games and lobby, games created (with/without bet), games ended by reason, moves and rejected-move share, bet volume                 |
+| **Chess game-svc and messaging** | backend             | 1h, refresh 30s            | gRPC round trip p95, calls and errors per method, consumer processing time and outcomes, stream lag, dead events, clock leaders           |
+| **Chess runtime**                | backend / ops       | 1h, refresh 30s            | Event loop delay and utilization, heap, GC pauses, HTTP p95 and status codes, instances, process starts                                    |
+| **Chess troubleshooting**        | investigation       | 15m, no auto-refresh       | Slowest and failing operations, slow root spans, error spans, error and warning logs (replaces the removed Tempo and Loki panels)        |
+
+Why split: each audience reads a different time range, and every panel is an Elasticsearch query, so a product view refreshing every minute no longer drags along trace and log scans. The troubleshooting dashboard reads raw spans and log lines, the expensive part, so it does not auto-refresh. A later step is to give business and engineering their own Kibana Spaces so product viewers never see logs.
+
+Game numbers come from telemetry: Kafka delivers at least once (duplicates after a crash), a gateway restart loses one interval per series, and metrics are kept 15 days. They show trends and whether betting works; money totals come from Postgres.
+
+Query conventions: gauges use `TS ... LAST_OVER_TIME`, counters `SUM` of deltas per bucket (cast `::double`, because indices written before `cumulative_to_delta` hold the same field as `counter_double`), histograms `::tdigest`. Each query starts with `SET unmapped_fields = "nullify"` so a metric that has not been reported yet (no bets, no matched HTTP route) shows empty instead of failing the panel.
+
+The Grafana "Pods" row (pod phase, restarts, CPU, memory from kube-state-metrics and cAdvisor) has no source in Elasticsearch, because the agent collects no Kubernetes metrics. **Chess runtime** shows "Instances reporting" and "Process starts" (a new `service.instance.id` means a restart) instead. Adding the `kubelet_stats` and `k8s_cluster` receivers to the agent would bring the original panels back; until then use Grafana or Headlamp for them.
+
+To change the dashboard or a rule, edit it in Kibana, export it (Stack Management → Saved objects → Export, or `POST /api/saved_objects/_export`) and replace the NDJSON file. Keep the ids (`chess-backend`, `chess-game`, `chess-messaging`, `chess-runtime`, `chess-troubleshooting`, `chess-metrics-otel`, rule ids `chess-*`) so imports overwrite instead of duplicating.
 
 Headlamp has no RBAC binding of its own. Sign in with a token that carries your own permissions, for example `kubectl create token <your-service-account> -n <namespace>`, or run the Headlamp desktop app against your kubeconfig.
 
@@ -141,6 +164,21 @@ Dead events: `kubectl -n chess exec statefulset/redis -- redis-cli -a "$REDIS_PA
 
 Domain rejections such as "Not your turn" count as outcome `error`, not `timeout`/`unavailable`, and never fire an alert.
 
+### Kibana ES|QL rules
+
+The same five alerts run in Kibana as Elasticsearch query rules in ES|QL mode (`apps/backend/observability/kibana/chess-alerts.rules.ndjson`, ids `chess-*`, tags `chess` + severity). Each runs every minute over a 2m (clock leader) or 5m window and fires when the query returns a row; `ChessEventLag` creates one alert per consumer group (`groupBy: row`). Prometheus `for:` maps to the rule's alert delay (consecutive matching runs): 1 for the clock leader, 10 for move latency, 5 for the rest. The clock-leader query `COALESCE`s a missing series to 0, which replaces `absent()`.
+
+| PromQL                                                                      | ES\|QL                                                                                                                             |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `sum(chess_game_clock_leader) != 1 or absent(...)`                          | `TS metrics-*.otel-* \| STATS leaders = SUM(LAST_OVER_TIME(...clock.leader)) \| EVAL leaders = COALESCE(leaders, 0) \| WHERE leaders != 1` |
+| `histogram_quantile(0.99, ... chess_game_move_duration_seconds_bucket[5m])` | `EVAL h = metrics.chess.game.move.duration::tdigest \| STATS PERCENTILE(h, 99)`                                                     |
+| `rate(..._count{outcome=~"timeout\|unavailable"}) / rate(..._count)`         | `STATS failed = COUNT(h) WHERE attributes.outcome IN ("timeout", "unavailable"), total = COUNT(h)`                                  |
+| `max(chess_events_dead) > 0`, `max by (group) (chess_events_lag) > 100`     | `TS ... \| STATS MAX(LAST_OVER_TIME(...)) [BY group]`                                                                               |
+
+Every action goes to two connectors: **Server log** (Kibana's own log, `docker logs kibana`) and **Index** (documents in `chess-alerts-history`: rule, alert id, severity, firing/recovered). **Kibana's free (Basic) license includes only the Index and Server log connectors**; Slack, email, PagerDuty, Opsgenie and Webhook need a paid license. Until then, paging stays on Alertmanager (the PrometheusRule) and the Kibana rules serve triage and history. Alternatives: a small worker that tails `chess-alerts-history` and posts to chat, or keep a Prometheus that scrapes only the alerting metrics.
+
+Imported rules are disabled by Kibana; `import.sh` enables each one, which creates its API key as the importing user (`elastic` in k8s). Re-running the import overwrites the rules and resets their alert state, so an active alert fires again.
+
 ## Telemetry pipeline
 
 ```
@@ -153,7 +191,9 @@ pod OTLP (traces, metrics) ───────────┴─> otel-agent (
 - Kafka decouples ingest from storage: an Elasticsearch outage or a slow bulk write builds consumer lag instead of pushing back on the apps. Traces are partitioned by trace ID, logs and metrics by resource (pod).
 - The gateway commits an offset only after Elasticsearch accepted the batch (`message_marking.after`, `sending_queue.wait_for_result`): at-least-once, duplicates possible after a crash.
 - The agent keeps file offsets and its Kafka send queue on the node (`/var/lib/otelcol`), so a restart neither re-reads nor drops lines.
-- Metrics are written to both Elasticsearch and Prometheus, so `PrometheusRule chess` and the Grafana dashboard keep working while Kibana rules are built.
+- Metrics are written to both Elasticsearch and Prometheus, so `PrometheusRule chess` and the Grafana dashboard keep working while Kibana rules are built. Once the Kibana rules and dashboard have been trusted for a while, drop `metrics/prometheus` from `platform/values/otel-gateway.yaml` (expand -> migrate -> contract).
+- The SDK exports cumulative metrics (Prometheus needs them), but the Elasticsearch exporter drops cumulative histograms. The gateway's `cumulative_to_delta` processor runs only in the Elasticsearch pipeline: each document holds the increase since the previous export, so `SUM` per time bucket is the counter increase and `COUNT`/`PERCENTILE` on a histogram cover just that bucket. The processor keeps state per series; Kafka partitions metrics by resource, so a pod's series always reach the same gateway replica. A consumer-group rebalance or gateway restart loses one interval per series (the first point after it only seeds the state), and series idle for `max_staleness` (10m) are forgotten. Alternative: delta temporality in the SDK (`OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta`) with `delta_to_cumulative` in front of Prometheus, which moves the same state to the other branch.
+- Histograms land as Elasticsearch `histogram` fields (bucket midpoints and counts). ES|QL cannot aggregate that type directly; queries cast it with `::tdigest` (`PERCENTILE`, and `COUNT` = number of observations). Precision is the app's bucket layout (`explicitBucketBoundaries`), as with `histogram_quantile`. A tail percentile over very few observations is `null`. Exponential histograms (`base2_exponential_bucket_histogram` in the SDK) would map to `exponential_histogram` natively, but Prometheus would receive native histograms and the `_bucket` PromQL above would break.
 
 Watch consumer lag: `kubectl -n monitoring exec telemetry-dual-0 -- bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --all-groups`.
 
@@ -188,7 +228,7 @@ The agent only tails `/var/log/pods/chess_*`; add a namespace to `config.receive
 
 ## Local development without Kubernetes
 
-`docker compose -f apps/backend/docker.compose.yml up` starts core, game-svc (gRPC on `game-svc:50051`), Postgres, Redis and the same telemetry pipeline as the cluster: `otel-agent` (tails `/var/lib/docker/containers/*/*-json.log` of containers that use the `x-otel-logging` driver options, plus OTLP), Kafka (KRaft, topics created by `kafka-init`), `otel-gateway` (EDOT), Elasticsearch and Kibana (security off). `es-init` applies the ILM retention policies from `apps/backend/observability/elastic/setup.sh`.
+`docker compose -f apps/backend/docker.compose.yml up` starts core, game-svc (gRPC on `game-svc:50051`), Postgres, Redis and the same telemetry pipeline as the cluster: `otel-agent` (tails `/var/lib/docker/containers/*/*-json.log` of containers that use the `x-otel-logging` driver options, plus OTLP), Kafka (KRaft, topics created by `kafka-init`), `otel-gateway` (EDOT), Elasticsearch and Kibana (security off). `es-init` applies the ILM retention policies from `apps/backend/observability/elastic/setup.sh`. `kibana-init` waits for Kibana, imports the dashboard and rules from `apps/backend/observability/kibana/` (`POST /api/saved_objects/_import?overwrite=true`) and enables the rules; `install.sh` runs the same `import.sh` through a port-forward.
 
 The compose services build `apps/backend/Dockerfile` (dev image, `start:dev` with `src/` mounted) with the repo root as context. Run the frontend with `pnpm --filter frontend dev`.
 

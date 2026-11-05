@@ -4,7 +4,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VALUES="$DIR/values"
 source "$DIR/../secrets-lib.sh"
-TOTAL_STEPS=14
+TOTAL_STEPS=15
 STEP=0
 START_TIME=$SECONDS
 
@@ -132,6 +132,18 @@ step "Applying dashboards and alert rules"
 kubectl apply -k "$DIR/../../../apps/backend/observability/dashboards"
 kubectl apply -f "$DIR/alerts/chess-alerts.yaml"
 ok "dashboards and alerts applied"
+
+CURRENT="kibana saved objects"
+step "Importing Kibana dashboard and ES|QL alert rules"
+info "waiting up to 600s for kibana"
+kubectl -n monitoring wait kibana.kibana.k8s.elastic.co/kibana --for=jsonpath='{.status.health}'=green --timeout=600s
+KIBANA_LOCAL_PORT=15601
+kubectl -n monitoring port-forward svc/kibana-kb-http "$KIBANA_LOCAL_PORT:5601" >/dev/null 2>&1 &
+KIBANA_PF_PID=$!
+KIBANA_URL="http://localhost:$KIBANA_LOCAL_PORT" KIBANA_USER=elastic KIBANA_PASSWORD="$ES_ADMIN_PASSWORD" \
+  sh "$DIR/../../../apps/backend/observability/kibana/import.sh" || { kill "$KIBANA_PF_PID"; false; }
+kill "$KIBANA_PF_PID"
+ok "kibana dashboard 'Chess backend' and 5 rules imported"
 
 CURRENT="cert-manager"
 step "Installing cert-manager $CERT_MANAGER_VERSION"

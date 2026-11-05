@@ -84,6 +84,8 @@ config:
   processors:
     batch: null
     elasticapm: {}
+    cumulative_to_delta:
+      max_staleness: 10m
 
   exporters:
     debug: null
@@ -123,8 +125,12 @@ config:
         exporters: [elasticapm, elasticsearch]
       metrics:
         receivers: [kafka/metrics]
+        processors: [memory_limiter, cumulative_to_delta]
+        exporters: [elasticsearch]
+      metrics/prometheus:
+        receivers: [kafka/metrics]
         processors: [memory_limiter]
-        exporters: [elasticsearch, otlp_http/prometheus]
+        exporters: [otlp_http/prometheus]
       metrics/aggregated:
         receivers: [elasticapm]
         exporters: [elasticsearch]
