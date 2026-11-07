@@ -2,7 +2,7 @@ K8S_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SECRETS_FILE="${CHESS_SECRETS_FILE:-$K8S_DIR/secrets.env}"
 APP_NAMESPACE=chess
 MONITORING_NAMESPACE=monitoring
-INFRA_KEYS="REDIS_PASSWORD GRAFANA_ADMIN_USER GRAFANA_ADMIN_PASSWORD POSTGRES_PASSWORD ELASTIC_OTEL_PASSWORD"
+INFRA_KEYS="REDIS_PASSWORD POSTGRES_PASSWORD ELASTIC_OTEL_PASSWORD"
 INFRA_KEY_PATTERN='^(REDIS_PASSWORD|GRAFANA_ADMIN_USER|GRAFANA_ADMIN_PASSWORD|POSTGRES_PASSWORD|ELASTIC_OTEL_PASSWORD|RABBITMQ_[A-Z_]+)='
 
 declare -F info >/dev/null || info() { printf '  -> %s\n' "$1"; }
@@ -48,10 +48,7 @@ ensure_secrets_file() {
   fi
   for key in $INFRA_KEYS; do
     if [ -z "$(secret_get "$key")" ]; then
-      case $key in
-        GRAFANA_ADMIN_USER) secret_set "$key" admin ;;
-        *) secret_set "$key" "$(openssl rand -hex 24)" ;;
-      esac
+      secret_set "$key" "$(openssl rand -hex 24)"
       info "generated $key in $SECRETS_FILE"
     fi
   done
@@ -89,10 +86,6 @@ apply_infra_secrets() {
   apply_secret "$APP_NAMESPACE" redis-credentials Opaque \
     "password=$redis_password" \
     "uri=redis://:$(urlencode "$redis_password")@redis:6379"
-
-  apply_secret "$MONITORING_NAMESPACE" grafana-admin Opaque \
-    "admin-user=$(secret_get GRAFANA_ADMIN_USER)" \
-    "admin-password=$(secret_get GRAFANA_ADMIN_PASSWORD)"
 
   apply_secret "$MONITORING_NAMESPACE" otel-writer-user kubernetes.io/basic-auth \
     "username=otel-writer" \

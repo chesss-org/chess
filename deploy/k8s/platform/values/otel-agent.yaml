@@ -10,6 +10,10 @@ presets:
   logsCollection:
     enabled: true
     storeCheckpoints: true
+  kubeletMetrics:
+    enabled: true
+  hostMetrics:
+    enabled: true
 
 service:
   enabled: true
@@ -32,6 +36,12 @@ config:
   receivers:
     jaeger: null
     zipkin: null
+    kubeletstats:
+      collection_interval: 30s
+      insecure_skip_verify: true
+      metric_groups: [node, pod, container, volume]
+    hostmetrics:
+      collection_interval: 30s
     file_log:
       include:
         - /var/log/pods/chess_*/*/*.log
@@ -81,6 +91,11 @@ config:
         - key: deployment.environment.name
           value: ${env:DEPLOYMENT_ENVIRONMENT}
           action: upsert
+    resource/node:
+      attributes:
+        - key: k8s.node.name
+          value: ${env:K8S_NODE_NAME}
+          action: insert
     transform/logs:
       log_statements:
         - context: log
@@ -127,8 +142,8 @@ config:
         processors: [memory_limiter, k8s_attributes, resource/cluster, batch]
         exporters: [kafka]
       metrics:
-        receivers: [otlp, prometheus]
-        processors: [memory_limiter, k8s_attributes, resource/cluster, batch]
+        receivers: [otlp, prometheus, kubeletstats, hostmetrics]
+        processors: [memory_limiter, k8s_attributes, resource/node, resource/cluster, batch]
         exporters: [kafka]
       logs:
         receivers: [file_log]

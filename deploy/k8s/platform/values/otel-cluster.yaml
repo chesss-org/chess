@@ -1,0 +1,127 @@
+mode: deployment
+fullnameOverride: otel-cluster
+replicaCount: 1
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+
+presets:
+  clusterMetrics:
+    enabled: true
+  kubernetesEvents:
+    enabled: true
+    useK8sEventsReceiver: true
+
+service:
+  enabled: false
+
+ports:
+  otlp:
+    enabled: false
+  otlp-http:
+    enabled: false
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+config:
+  receivers:
+    otlp: null
+    jaeger: null
+    zipkin: null
+    k8s_cluster:
+      collection_interval: 30s
+      node_conditions_to_report: [Ready, MemoryPressure, DiskPressure, PIDPressure]
+      allocatable_types_to_report: [cpu, memory, ephemeral-storage]
+    prometheus/cnpg:
+      config:
+        scrape_configs:
+          - job_name: cnpg-postgres
+            scrape_interval: 30s
+            kubernetes_sd_configs:
+              - role: pod
+                namespaces:
+                  names: [chess]
+                selectors:
+                  - role: pod
+                    label: cnpg.io/cluster=postgres
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_container_port_name]
+                action: keep
+                regex: metrics
+              - source_labels: [__meta_kubernetes_pod_name]
+                target_label: instance
+
+  processors:
+    batch:
+      send_batch_size: 1000
+      send_batch_max_size: 1500
+      timeout: 1s
+    resource/cluster:
+      attributes:
+        - key: deployment.environment.name
+          value: ${env:DEPLOYMENT_ENVIRONMENT}
+          action: upsert
+    resource/events:
+      attributes:
+        - key: service.name
+          value: kubernetes-events
+          action: insert
+    transform/cnpg:
+      metric_statements:
+        - context: resource
+          statements:
+            - set(resource.attributes["k8s.pod.name"], resource.attributes["service.instance.id"]) where resource.attributes["service.name"] == "cnpg-postgres"
+            - set(resource.attributes["k8s.namespace.name"], "chess") where resource.attributes["service.name"] == "cnpg-postgres"
+
+  exporters:
+    debug: null
+    kafka:
+      brokers: [telemetry-kafka-bootstrap.monitoring:9092]
+      client_id: otel-cluster
+      logs:
+        topic: otlp_logs
+        encoding: otlp_proto
+      metrics:
+        topic: otlp_metrics
+        encoding: otlp_proto
+      partition_logs_by_resource_attributes: true
+      partition_metrics_by_resource_attributes: true
+      producer:
+        compression: zstd
+        required_acks: -1
+        max_message_bytes: 4000000
+      retry_on_failure:
+        enabled: true
+        max_elapsed_time: 0s
+      sending_queue:
+        enabled: true
+        queue_size: 1000
+
+  service:
+    pipelines:
+      traces: null
+      metrics:
+        receivers: [k8s_cluster, prometheus/cnpg, prometheus]
+        processors: [memory_limiter, transform/cnpg, resource/cluster, batch]
+        exporters: [kafka]
+      logs:
+        receivers: [k8s_events]
+        processors: [memory_limiter, resource/events, resource/cluster, batch]
+        exporters: [kafka]
+
+extraEnvs:
+  - name: DEPLOYMENT_ENVIRONMENT
+    value: dev
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi

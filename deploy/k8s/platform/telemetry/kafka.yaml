@@ -59,7 +59,9 @@ spec:
   replicas: 1
   config:
     retention.ms: 86400000
-    retention.bytes: 1073741824
+    retention.bytes: 335544320
+    segment.bytes: 67108864
+    segment.ms: 3600000
     max.message.bytes: 4194304
 ---
 apiVersion: kafka.strimzi.io/v1
@@ -74,7 +76,9 @@ spec:
   replicas: 1
   config:
     retention.ms: 86400000
-    retention.bytes: 1073741824
+    retention.bytes: 335544320
+    segment.bytes: 67108864
+    segment.ms: 3600000
     max.message.bytes: 4194304
 ---
 apiVersion: kafka.strimzi.io/v1
@@ -89,5 +93,7 @@ spec:
   replicas: 1
   config:
     retention.ms: 86400000
-    retention.bytes: 1073741824
+    retention.bytes: 335544320
+    segment.bytes: 67108864
+    segment.ms: 3600000
     max.message.bytes: 4194304

@@ -4,7 +4,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VALUES="$DIR/values"
 source "$DIR/../secrets-lib.sh"
-TOTAL_STEPS=15
+TOTAL_STEPS=13
 STEP=0
 START_TIME=$SECONDS
 
@@ -41,7 +41,6 @@ if ! kubectl cluster-info >/dev/null 2>&1; then
 fi
 printf 'cluster: %s\n' "$(kubectl config current-context)"
 
-KUBE_PROMETHEUS_STACK_VERSION=92.2.0
 OTEL_COLLECTOR_VERSION=0.175.1
 ECK_OPERATOR_VERSION=3.5.0
 STRIMZI_VERSION=1.3.1
@@ -52,7 +51,6 @@ ENVOY_GATEWAY_VERSION=v1.5.0
 
 CURRENT="helm repositories"
 step "Configuring helm repositories"
-helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
 helm repo add elastic https://helm.elastic.co
 helm repo add strimzi https://strimzi.io/charts/
@@ -67,21 +65,28 @@ step "Preparing namespaces and credentials"
 apply_infra_secrets
 ok "namespaces and credentials ready from $SECRETS_FILE"
 
-CURRENT="kube-prometheus-stack"
-step "Installing kube-prometheus-stack $KUBE_PROMETHEUS_STACK_VERSION"
-helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheus-stack \
-  --namespace monitoring --version "$KUBE_PROMETHEUS_STACK_VERSION" \
-  -f "$VALUES/kube-prometheus-stack.yaml" --wait
-ok "kube-prometheus-stack ready"
-
 CURRENT="legacy telemetry"
-step "Removing Tempo, Loki and the single-tier collector"
-for release in tempo loki otel-collector; do
+step "Removing Prometheus, Grafana, Tempo, Loki and the single-tier collector"
+for release in kube-prometheus-stack tempo loki otel-collector; do
   if helm status "$release" -n monitoring >/dev/null 2>&1; then
     helm uninstall "$release" -n monitoring --wait
     info "uninstalled $release"
   fi
 done
+kubectl -n monitoring delete configmap chess-dashboards --ignore-not-found >/dev/null
+kubectl -n monitoring delete secret grafana-admin --ignore-not-found >/dev/null
+if kubectl get crd httproutes.gateway.networking.k8s.io >/dev/null 2>&1; then
+  kubectl -n monitoring delete httproute grafana --ignore-not-found >/dev/null
+fi
+if kubectl get crd prometheusrules.monitoring.coreos.com >/dev/null 2>&1; then
+  kubectl -n monitoring delete prometheusrule chess --ignore-not-found >/dev/null
+  kubectl -n chess delete podmonitor postgres --ignore-not-found >/dev/null
+  info "monitoring.coreos.com CRDs are kept; down.sh --platform removes them"
+fi
+pvcs="$(kubectl -n monitoring get pvc -o name 2>/dev/null | grep -E 'prometheus|alertmanager|grafana' || true)"
+if [ -n "$pvcs" ]; then
+  info "old metric volumes kept, delete when no longer needed: kubectl -n monitoring delete $(echo $pvcs)"
+fi
 ok "legacy telemetry removed"
 
 CURRENT="operators"
@@ -111,10 +116,13 @@ kubectl -n monitoring exec -i elasticsearch-es-default-0 -c elasticsearch -- \
 ok "retention: logs 7d, traces 3d, metrics 15d"
 
 CURRENT="otel collectors"
-step "Installing otel-agent (DaemonSet) and otel-gateway (Deployment) $OTEL_COLLECTOR_VERSION"
+step "Installing otel-agent (DaemonSet), otel-cluster and otel-gateway (Deployments) $OTEL_COLLECTOR_VERSION"
 helm upgrade --install otel-agent open-telemetry/opentelemetry-collector \
   --namespace monitoring --version "$OTEL_COLLECTOR_VERSION" \
   -f "$VALUES/otel-agent.yaml" --wait
+helm upgrade --install otel-cluster open-telemetry/opentelemetry-collector \
+  --namespace monitoring --version "$OTEL_COLLECTOR_VERSION" \
+  -f "$VALUES/otel-cluster.yaml" --wait
 helm upgrade --install otel-gateway open-telemetry/opentelemetry-collector \
   --namespace monitoring --version "$OTEL_COLLECTOR_VERSION" \
   -f "$VALUES/otel-gateway.yaml" --wait
@@ -127,12 +135,6 @@ helm upgrade --install headlamp headlamp/headlamp \
   -f "$VALUES/headlamp.yaml" --wait
 ok "headlamp ready"
 
-CURRENT="dashboards and alerts"
-step "Applying dashboards and alert rules"
-kubectl apply -k "$DIR/../../../apps/backend/observability/dashboards"
-kubectl apply -f "$DIR/alerts/chess-alerts.yaml"
-ok "dashboards and alerts applied"
-
 CURRENT="kibana saved objects"
 step "Importing Kibana dashboard and ES|QL alert rules"
 info "waiting up to 600s for kibana"
@@ -143,7 +145,7 @@ KIBANA_PF_PID=$!
 KIBANA_URL="http://localhost:$KIBANA_LOCAL_PORT" KIBANA_USER=elastic KIBANA_PASSWORD="$ES_ADMIN_PASSWORD" \
   sh "$DIR/../../../apps/backend/observability/kibana/import.sh" || { kill "$KIBANA_PF_PID"; false; }
 kill "$KIBANA_PF_PID"
-ok "kibana dashboard 'Chess backend' and 5 rules imported"
+ok "kibana: 5 dashboards and 5 rules imported"
 
 CURRENT="cert-manager"
 step "Installing cert-manager $CERT_MANAGER_VERSION"
@@ -178,9 +180,7 @@ printf '\n\033[1;32mPlatform install complete in %ds\033[0m\n' "$((SECONDS - STA
 printf '\nNamespaces:\n'
 kubectl get pods -A --no-headers 2>/dev/null | awk '{c[$1]++; if ($4 != "Running" && $4 != "Completed") n[$1]++} END {for (ns in c) printf "  %-24s %d pods, %d not running\n", ns, c[ns], n[ns]}' | sort
 printf '\nNext steps:\n'
-printf '  Grafana:           http://grafana.localhost\n'
 printf '  Kibana:            http://kibana.localhost (user elastic)\n'
 printf '  Kibana password:   kubectl -n monitoring get secret elasticsearch-es-elastic-user -o jsonpath="{.data.elastic}" | base64 -d; echo\n'
 printf '  Headlamp:          http://headlamp.localhost\n'
-printf '  Grafana password:  kubectl -n monitoring get secret grafana-admin -o jsonpath="{.data.admin-password}" | base64 -d; echo\n'
 printf '  Pod overview:      kubectl get pods -A\n'

@@ -159,11 +159,12 @@ services:
     command:
       - |
         set -e
+        configs=retention.ms=86400000,retention.bytes=335544320,segment.bytes=67108864,segment.ms=3600000,compression.type=producer,max.message.bytes=4194304
         for topic in otlp_logs otlp_spans otlp_metrics; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
-            --topic "$$topic" --partitions 6 --replication-factor 1 \
-            --config retention.ms=86400000 --config retention.bytes=1073741824 \
-            --config compression.type=producer --config max.message.bytes=4194304
+            --topic "$$topic" --partitions 6 --replication-factor 1
+          /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:9092 --alter \
+            --entity-type topics --entity-name "$$topic" --add-config "$$configs"
         done
     depends_on:
       kafka:

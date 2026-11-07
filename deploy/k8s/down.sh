@@ -210,7 +210,9 @@ if [ "$DATA" -eq 1 ]; then
     if crd_exists clusters.postgresql.cnpg.io; then
       run kubectl -n "$NAMESPACE" delete cluster.postgresql.cnpg.io --all --ignore-not-found --wait=true --timeout="$DELETE_TIMEOUT"
     fi
-    run kubectl -n "$NAMESPACE" delete podmonitor.monitoring.coreos.com --all --ignore-not-found --timeout=60s
+    if crd_exists podmonitors.monitoring.coreos.com; then
+      run kubectl -n "$NAMESPACE" delete podmonitor.monitoring.coreos.com --all --ignore-not-found --timeout=60s
+    fi
     run kubectl -n "$NAMESPACE" delete pvc --all --ignore-not-found --wait=true --timeout="$DELETE_TIMEOUT"
     ok "data removed"
   else
@@ -244,6 +246,7 @@ if [ "$PLATFORM" -eq 1 ]; then
     run kubectl delete -k "$DIR/platform/telemetry" --ignore-not-found --wait=true --timeout="$DELETE_TIMEOUT"
   fi
   uninstall_release otel-gateway monitoring
+  uninstall_release otel-cluster monitoring
   uninstall_release otel-agent monitoring
   uninstall_release otel-collector monitoring
   uninstall_release loki monitoring

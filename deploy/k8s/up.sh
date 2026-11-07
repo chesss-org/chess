@@ -216,7 +216,7 @@ grep -Ev "$INFRA_KEY_PATTERN" "$SECRETS_FILE" >"$app_env"
 kubectl -n "$NAMESPACE" create secret generic chess-secrets --from-env-file="$app_env" --dry-run=client -o yaml | kubectl apply -f -
 rm -f "$app_env"
 ok "secret chess-secrets applied from $SECRETS_FILE"
-ok "redis, postgres and grafana credentials applied from $SECRETS_FILE"
+ok "redis, postgres and elasticsearch credentials applied from $SECRETS_FILE"
 
 step "Deploying services"
 manifest="$(kubectl kustomize "$APPS")"
@@ -269,7 +269,7 @@ if [ -n "$address" ]; then
 fi
 printf '  API port-forward:  kubectl -n %s port-forward svc/core 9200:80\n' "$NAMESPACE"
 printf '  Web port-forward:  kubectl -n %s port-forward svc/frontend 3000:80\n' "$NAMESPACE"
-printf '  Grafana:           http://grafana.localhost\n'
+printf '  Kibana:            http://kibana.localhost (user elastic)\n'
 printf '  Headlamp:          http://headlamp.localhost\n'
-printf '  Grafana password:  kubectl -n monitoring get secret grafana-admin -o jsonpath="{.data.admin-password}" | base64 -d; echo\n'
+printf '  Kibana password:   kubectl -n monitoring get secret elasticsearch-es-elastic-user -o jsonpath="{.data.elastic}" | base64 -d; echo\n'
 printf '  Logs:              kubectl -n %s logs -f deploy/core\n' "$NAMESPACE"
