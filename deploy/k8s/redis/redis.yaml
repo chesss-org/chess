@@ -60,8 +60,9 @@ spec:
               containerPort: 6379
           readinessProbe:
             exec:
-              command: ['redis-cli', 'ping']
+              command: ['sh', '-c', 'redis-cli ping | grep -qx PONG']
             periodSeconds: 5
+            timeoutSeconds: 2
           livenessProbe:
             tcpSocket:
               port: redis

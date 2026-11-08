@@ -1,0 +1,71 @@
+apiVersion: skaffold/v4beta14
+kind: Config
+metadata:
+  name: chess
+build:
+  tagPolicy:
+    customTemplate:
+      template: '{{.GIT}}-{{.INPUT}}'
+      components:
+        - name: GIT
+          gitCommit:
+            variant: AbbrevCommitSha
+            ignoreChanges: true
+        - name: INPUT
+          inputDigest: {}
+  local:
+    push: false
+    useBuildkit: true
+    concurrency: 1
+  artifacts:
+    - image: chess-backend
+      context: .
+      docker:
+        dockerfile: apps/backend/Dockerfile.prod
+        target: runtime
+    - image: chess-backend-migrate
+      context: .
+      docker:
+        dockerfile: apps/backend/Dockerfile.prod
+        target: migrate
+    - image: chess-frontend
+      context: .
+      docker:
+        dockerfile: apps/frontend/Dockerfile
+        buildArgs:
+          NEXT_PUBLIC_API_HOST: '{{default "http" .CHESS_PUBLIC_SCHEME}}://{{default "api.chess.localhost" .CHESS_API_HOST}}:{{default "18080" .CHESS_PUBLIC_PORT}}'
+          NEXT_PUBLIC_WS_HOST: '{{default "http" .CHESS_PUBLIC_SCHEME}}://{{default "api.chess.localhost" .CHESS_API_HOST}}:{{default "18080" .CHESS_PUBLIC_PORT}}'
+          NEXT_PUBLIC_HOST: '{{default "http" .CHESS_PUBLIC_SCHEME}}://{{default "chess.localhost" .CHESS_WEB_HOST}}:{{default "18080" .CHESS_PUBLIC_PORT}}'
+manifests:
+  kustomize:
+    paths:
+      - deploy/k8s/apps
+deploy:
+  kubeContext: minikube
+  statusCheck: true
+  statusCheckDeadlineSeconds: 300
+  tolerateFailuresUntilDeadline: true
+  kubectl:
+    defaultNamespace: chess
+    hooks:
+      before:
+        - host:
+            command: [bash, ./preflight.sh]
+            dir: deploy/k8s
+      after:
+        - host:
+            command:
+              - sh
+              - -c
+              - '[ -z "${CHESS_WEB_HOST:-}" ] || kubectl --context "$SKAFFOLD_KUBE_CONTEXT" -n chess patch httproute frontend --type=json -p "[{\"op\":\"replace\",\"path\":\"/spec/hostnames/0\",\"value\":\"$CHESS_WEB_HOST\"}]"'
+portForward:
+  - resourceType: service
+    resourceName: chess-gateway
+    namespace: envoy-gateway-system
+    port: 80
+    localPort: 18080
+  - resourceType: service
+    resourceName: headlamp
+    namespace: kube-system
+    port: 80
+    localPort: 4466

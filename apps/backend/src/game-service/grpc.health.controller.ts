@@ -7,6 +7,7 @@ import {
   HealthControllerMethods,
 } from '../generated/grpc/health/v1/health';
 import { REDIS } from '../infrastructure/redis';
+import { probe } from '../infrastructure/health';
 
 @Controller()
 @HealthControllerMethods()
@@ -14,10 +15,7 @@ export class GrpcHealthController implements HealthController {
   constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
   async check(): Promise<HealthCheckResponse> {
-    const up = await this.redis.ping().then(
-      () => true,
-      () => false,
-    );
+    const up = (await probe(this.redis.ping())) === 'up';
     return {
       status: up
         ? HealthCheckResponse_ServingStatus.SERVING

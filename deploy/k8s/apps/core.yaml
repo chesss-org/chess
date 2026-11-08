@@ -92,6 +92,7 @@ spec:
             httpGet:
               path: /health/live
               port: http
+            initialDelaySeconds: 3
             periodSeconds: 2
             failureThreshold: 30
           livenessProbe:
@@ -99,11 +100,14 @@ spec:
               path: /health/live
               port: http
             periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
           readinessProbe:
             httpGet:
               path: /health/ready
               port: http
             periodSeconds: 5
+            timeoutSeconds: 3
             failureThreshold: 2
           lifecycle:
             preStop:

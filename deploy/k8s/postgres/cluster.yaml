@@ -12,8 +12,6 @@ spec:
     initdb:
       database: chess
       owner: chess
-      secret:
-        name: postgres-app
   postgresql:
     parameters:
       max_connections: '200'

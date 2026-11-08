@@ -11,6 +11,7 @@ logs/
 next-env.d.ts
 .DS_Store
 deploy/k8s/secrets.env
+deploy/k8s/secrets.local.yaml
 storybook-static/
 .claude/worktrees/
 .archify

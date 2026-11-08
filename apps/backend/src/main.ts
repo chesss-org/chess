@@ -22,7 +22,7 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe());
   app.useGlobalFilters(new LoggerFilter(logger, httpAdapter));
   const ioAdapter = new RedisIoAdapter(app, process.env.REDIS_URL);
-  await ioAdapter.connect();
+  void ioAdapter.connect();
   app.useWebSocketAdapter(ioAdapter);
   app.enableShutdownHooks();
   await app.listen(process.env.PORT);

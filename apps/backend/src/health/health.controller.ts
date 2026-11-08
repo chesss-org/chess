@@ -8,6 +8,7 @@ import {
 import type Redis from 'ioredis';
 import { PrismaService } from '../infrastructure/prisma/prisma.service';
 import { REDIS } from '../infrastructure/redis';
+import { probe } from '../infrastructure/health';
 
 @Controller('health')
 export class HealthController {
@@ -23,18 +24,12 @@ export class HealthController {
 
   @Get('ready')
   async ready(): Promise<Record<string, string>> {
-    const checks: Record<string, string> = {
-      redis: await this.redis.ping().then(
-        () => 'up',
-        () => 'down',
-      ),
-    };
-    if (this.prisma) {
-      checks.database = await this.prisma.$queryRaw`SELECT 1`.then(
-        () => 'up',
-        () => 'down',
-      );
-    }
+    const [redis, database] = await Promise.all([
+      probe(this.redis.ping()),
+      this.prisma ? probe(this.prisma.$queryRaw`SELECT 1`) : undefined,
+    ]);
+    const checks: Record<string, string> = { redis };
+    if (database) checks.database = database;
     if (Object.values(checks).includes('down')) {
       throw new ServiceUnavailableException(checks);
     }

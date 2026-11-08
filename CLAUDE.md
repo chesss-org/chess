@@ -8,7 +8,7 @@ Online chess app. One git repo, pnpm workspaces + Turborepo. Default branch `mai
 | [apps/frontend](apps/frontend/CLAUDE.md) | `frontend` | Next.js 16 App Router, React 19, socket.io-client | frontend | [MAP.md](apps/frontend/MAP.md) |
 | [packages/contract](packages/contract/CLAUDE.md) | `@chess/contract` | Socket event enums, payload types, REST types. Compiled with tsc to `dist/` | backend | |
 | [packages/ui](packages/ui/CLAUDE.md) | `@chess/ui` | Design system: HeroUI theme, tokens, Tailwind 4 styles, generic components, Storybook 10 | frontend | |
-| [deploy/k8s](deploy/k8s/README.md) | | Kustomize manifests, Gateway API routes, `up.sh` / `down.sh`, observability platform | backend | |
+| [deploy/k8s](deploy/k8s/README.md) | | Kustomize manifests, Gateway API routes, `platform/helmfile.yaml.gotmpl` (incl. `bootstrap` chart: namespaces + generated Secrets), root `skaffold.yaml` | backend | |
 
 Read the package's own CLAUDE.md (and MAP.md) before touching it. Node 24 (`.nvmrc`). Ownership is enforced by [.github/CODEOWNERS](.github/CODEOWNERS).
 
@@ -33,8 +33,11 @@ pnpm --filter backend start:game-svc         # game-svc: gRPC
 pnpm --filter frontend dev                   # Next.js
 pnpm --filter @chess/ui storybook            # Storybook on :6006
 pnpm --filter backend test:integration       # needs Postgres + Redis
-docker compose -f apps/backend/docker.compose.yml up -d   # local postgres, redis (AOF), otel agent/gateway, kafka, elasticsearch, kibana
-./deploy/k8s/up.sh [--skip-platform]         # local k8s (docker-desktop): builds images, deploys core, game-svc, frontend
+helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl apply   # local k8s platform (minikube): secrets, operators, kafka, elastic, otel, gateway, headlamp, redis, postgres
+skaffold dev                                 # build + deploy core, game-svc, frontend, forward gateway to http://{chess,api.chess,kibana,headlamp}.localhost:18080 and Headlamp to http://localhost:4466
+skaffold run --port-forward=user             # same once; deploy/k8s/forward.sh forwards without skaffold
+deploy/k8s/headlamp-token.sh                 # Headlamp token to clipboard
+skaffold delete                              # remove the apps, keep data and platform
 ```
 
 Turbo task graph (`turbo.json`): `generate` (prisma generate) and `^build` (builds `@chess/contract`) run before `build`, `typecheck`, `lint`, `test:unit`. Outside turbo, run `pnpm --filter @chess/contract build` first.
@@ -56,7 +59,7 @@ Turbo task graph (`turbo.json`): `generate` (prisma generate) and `^build` (buil
 
 ## Working rules
 
-- Never read or print `.env` files or `deploy/k8s/secrets.env`; use `.env.sample` / `.env.example` / `secret.example.yaml`.
+- Never read or print `.env` files, `deploy/k8s/secrets.local.yaml` or Secret values; use `.env.sample` / `.env.example` / `deploy/k8s/secrets.local.example.yaml`.
 - Never edit `apps/backend/src/generated` by hand.
 - Done means `pnpm turbo run typecheck lint test:unit --affected` passes (`/check`).
 - Dependencies: add with `pnpm --filter <pkg> add <dep>`. Native build scripts must be allowed in `pnpm-workspace.yaml` `allowBuilds`. `overrides` there pin `socket.io` and `@opentelemetry/api` to single copies; keep them single.

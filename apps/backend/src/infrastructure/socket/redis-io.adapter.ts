@@ -3,6 +3,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 import type { Server, ServerOptions } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import Redis from 'ioredis';
+import { logRedisErrors, whenReady } from '../redis';
 
 export class RedisIoAdapter extends IoAdapter {
   private adapterConstructor: ReturnType<typeof createAdapter>;
@@ -17,10 +18,13 @@ export class RedisIoAdapter extends IoAdapter {
   }
 
   async connect(): Promise<void> {
-    this.pubClient = new Redis(this.redisUrl, { lazyConnect: true });
-    this.subClient = this.pubClient.duplicate();
-    await Promise.all([this.pubClient.connect(), this.subClient.connect()]);
+    this.pubClient = logRedisErrors(new Redis(this.redisUrl), 'RedisIoPub');
+    this.subClient = logRedisErrors(
+      this.pubClient.duplicate({ maxRetriesPerRequest: null }),
+      'RedisIoSub',
+    );
     this.adapterConstructor = createAdapter(this.pubClient, this.subClient);
+    await Promise.all([whenReady(this.pubClient), whenReady(this.subClient)]);
   }
 
   createIOServer(port: number, options?: ServerOptions): Server {
