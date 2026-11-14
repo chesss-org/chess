@@ -1,0 +1,5 @@
+image: docker.elastic.co/elasticsearch/elasticsearch:9.5.6
+elasticsearchUrl: http://elasticsearch-es-http:9200
+kibanaUrl: http://kibana-kb-http:5601
+adminSecret: elasticsearch-es-elastic-user
+replicas: 0

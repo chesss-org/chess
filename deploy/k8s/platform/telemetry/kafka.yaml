@@ -1,0 +1,103 @@
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: dual
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+  labels:
+    strimzi.io/cluster: telemetry
+spec:
+  replicas: 1
+  roles:
+    - controller
+    - broker
+  storage:
+    type: persistent-claim
+    size: 10Gi
+    deleteClaim: false
+    kraftMetadata: shared
+  jvmOptions:
+    -Xms: 512m
+    -Xmx: 512m
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1Gi
+    limits:
+      memory: 1Gi
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: telemetry
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  kafka:
+    version: 4.3.2
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+    config:
+      auto.create.topics.enable: false
+      default.replication.factor: 1
+      min.insync.replicas: 1
+      offsets.topic.replication.factor: 1
+      transaction.state.log.replication.factor: 1
+      transaction.state.log.min.isr: 1
+      message.max.bytes: 4194304
+  entityOperator:
+    topicOperator: {}
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: otlp-logs
+  labels:
+    strimzi.io/cluster: telemetry
+spec:
+  topicName: otlp_logs
+  partitions: 6
+  replicas: 1
+  config:
+    retention.ms: 86400000
+    retention.bytes: 335544320
+    segment.bytes: 67108864
+    segment.ms: 3600000
+    max.message.bytes: 4194304
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: otlp-spans
+  labels:
+    strimzi.io/cluster: telemetry
+spec:
+  topicName: otlp_spans
+  partitions: 6
+  replicas: 1
+  config:
+    retention.ms: 86400000
+    retention.bytes: 335544320
+    segment.bytes: 67108864
+    segment.ms: 3600000
+    max.message.bytes: 4194304
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: otlp-metrics
+  labels:
+    strimzi.io/cluster: telemetry
+spec:
+  topicName: otlp_metrics
+  partitions: 6
+  replicas: 1
+  config:
+    retention.ms: 86400000
+    retention.bytes: 335544320
+    segment.bytes: 67108864
+    segment.ms: 3600000
+    max.message.bytes: 4194304

@@ -12,7 +12,6 @@
     "./hero": "./src/theme/hero.mjs"
   },
   "scripts": {
-    "build": "pnpm run build-storybook",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build -o storybook-static",
     "typecheck": "tsc --noEmit",

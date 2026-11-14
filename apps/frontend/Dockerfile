@@ -21,14 +21,12 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 COPY --from=prune /repo/out/full/ ./
 
 FROM installer AS build
-ARG NEXT_PUBLIC_API_HOST
-ARG NEXT_PUBLIC_WS_HOST
-ARG NEXT_PUBLIC_HOST
+ARG NEXT_PUBLIC_API_HOST=/api
+ARG NEXT_PUBLIC_WS_HOST=
+ARG NEXT_PUBLIC_HOST=
 ENV NEXT_PUBLIC_API_HOST=$NEXT_PUBLIC_API_HOST \
   NEXT_PUBLIC_WS_HOST=$NEXT_PUBLIC_WS_HOST \
   NEXT_PUBLIC_HOST=$NEXT_PUBLIC_HOST
-RUN test -n "$NEXT_PUBLIC_API_HOST" && test -n "$NEXT_PUBLIC_WS_HOST" && test -n "$NEXT_PUBLIC_HOST" \
-  || (echo "NEXT_PUBLIC_API_HOST, NEXT_PUBLIC_WS_HOST and NEXT_PUBLIC_HOST build args are required" >&2 && exit 1)
 RUN pnpm turbo run build --filter=frontend \
   && mkdir -p apps/frontend/public
 

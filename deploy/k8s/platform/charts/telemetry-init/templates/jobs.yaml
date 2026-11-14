@@ -1,0 +1,67 @@
+{{- define "telemetry-init.job" -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .name }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: {{ .weight | quote }}
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      annotations:
+        checksum/scripts: {{ (.root.Files.Glob "files/*").AsConfig | sha256sum }}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: {{ .name }}
+          image: {{ .root.Values.image }}
+          command: [/bin/sh, -c]
+          args:
+            - {{ .script | quote }}
+          env:
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .root.Values.adminSecret }}
+                  key: elastic
+            {{- toYaml .env | nindent 12 }}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: telemetry-init-scripts
+{{- end }}
+{{- $es := .Values.elasticsearchUrl }}
+{{- include "telemetry-init.job" (dict
+  "root" .
+  "name" "elastic-setup"
+  "weight" 0
+  "script" "until curl -fs -u \"elastic:$ADMIN_PASSWORD\" \"$ES_URL/_cluster/health?wait_for_status=yellow&timeout=5s\" >/dev/null; do sleep 5; done; ES_PASSWORD=\"$ADMIN_PASSWORD\" exec sh /scripts/setup.sh"
+  "env" (list
+    (dict "name" "ES_URL" "value" $es)
+    (dict "name" "ES_USER" "value" "elastic")
+    (dict "name" "ES_REPLICAS" "value" (toString .Values.replicas)))) }}
+---
+{{ include "telemetry-init.job" (dict
+  "root" .
+  "name" "kibana-import"
+  "weight" 1
+  "script" "KIBANA_PASSWORD=\"$ADMIN_PASSWORD\" exec sh /scripts/import.sh"
+  "env" (list
+    (dict "name" "KIBANA_URL" "value" .Values.kibanaUrl)
+    (dict "name" "KIBANA_USER" "value" "elastic")
+    (dict "name" "DIR" "value" "/scripts")
+    (dict "name" "WAIT_SECONDS" "value" "600"))) }}

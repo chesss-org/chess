@@ -1,0 +1,147 @@
+mode: deployment
+fullnameOverride: otel-gateway
+replicaCount: 2
+
+image:
+  repository: docker.elastic.co/elastic-agent/elastic-otel-collector
+  tag: 9.5.6
+
+command:
+  name: usr/share/elastic-agent/otelcol
+
+service:
+  enabled: false
+
+ports:
+  otlp:
+    enabled: false
+  otlp-http:
+    enabled: false
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+config:
+  receivers:
+    otlp: null
+    jaeger: null
+    zipkin: null
+    prometheus: null
+    kafka/logs:
+      brokers: [telemetry-kafka-bootstrap.monitoring:9092]
+      client_id: otel-gateway
+      group_id: otel-gateway-logs
+      initial_offset: earliest
+      logs:
+        topics: [otlp_logs]
+        encoding: otlp_proto
+      message_marking:
+        after: true
+        on_error: false
+      error_backoff:
+        enabled: true
+        initial_interval: 1s
+        max_interval: 30s
+    kafka/traces:
+      brokers: [telemetry-kafka-bootstrap.monitoring:9092]
+      client_id: otel-gateway
+      group_id: otel-gateway-traces
+      initial_offset: earliest
+      traces:
+        topics: [otlp_spans]
+        encoding: otlp_proto
+      message_marking:
+        after: true
+        on_error: false
+      error_backoff:
+        enabled: true
+        initial_interval: 1s
+        max_interval: 30s
+    kafka/metrics:
+      brokers: [telemetry-kafka-bootstrap.monitoring:9092]
+      client_id: otel-gateway
+      group_id: otel-gateway-metrics
+      initial_offset: earliest
+      metrics:
+        topics: [otlp_metrics]
+        encoding: otlp_proto
+      message_marking:
+        after: true
+        on_error: false
+      error_backoff:
+        enabled: true
+        initial_interval: 1s
+        max_interval: 30s
+
+  connectors:
+    elasticapm: {}
+
+  processors:
+    batch: null
+    elasticapm: {}
+    cumulative_to_delta:
+      max_staleness: 10m
+
+  exporters:
+    debug: null
+    elasticsearch:
+      endpoints: [http://elasticsearch-es-http.monitoring:9200]
+      user: ${env:ES_USER}
+      password: ${env:ES_PASSWORD}
+      mapping:
+        mode: otel
+      retry:
+        enabled: true
+        max_retries: 5
+      sending_queue:
+        enabled: true
+        wait_for_result: true
+        block_on_overflow: true
+        num_consumers: 4
+        batch:
+          flush_timeout: 10ms
+          min_size: 1
+          max_size: 5000
+          sizer: items
+
+  service:
+    pipelines:
+      traces:
+        receivers: [kafka/traces]
+        processors: [memory_limiter, elasticapm]
+        exporters: [elasticapm, elasticsearch]
+      logs:
+        receivers: [kafka/logs]
+        processors: [memory_limiter, elasticapm]
+        exporters: [elasticapm, elasticsearch]
+      metrics:
+        receivers: [kafka/metrics]
+        processors: [memory_limiter, cumulative_to_delta]
+        exporters: [elasticsearch]
+      metrics/aggregated:
+        receivers: [elasticapm]
+        exporters: [elasticsearch]
+
+extraEnvs:
+  - name: ES_USER
+    valueFrom:
+      secretKeyRef:
+        name: otel-writer-user
+        key: username
+  - name: ES_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: otel-writer-user
+        key: password
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

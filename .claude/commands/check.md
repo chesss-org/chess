@@ -1,6 +1,6 @@
 ---
 description: Typecheck, lint, unit-test and build workspace packages
-argument-hint: "[backend|frontend|@chess/contract|@chess/ui|affected|all]"
+argument-hint: "[api|game-svc|frontend|@chess/contract|@chess/ui|@chess/backend-kit|@chess/game-protocol|affected|all]"
 ---
 
 Target: $ARGUMENTS (empty means affected).
