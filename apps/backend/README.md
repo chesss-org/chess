@@ -49,13 +49,13 @@ $ npm run start:prod
 
 ```bash
 # unit tests
-$ npm run test
+$ pnpm --filter api test:unit
 
-# e2e tests
-$ npm run test:e2e
+# integration tests (from the repo root, starts the compose test containers)
+$ pnpm test:integration
 
 # test coverage
-$ npm run test:cov
+$ pnpm --filter api test:cov
 ```
 
 ## Support

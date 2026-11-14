@@ -3,4 +3,3 @@ elasticsearchUrl: http://elasticsearch-es-http:9200
 kibanaUrl: http://kibana-kb-http:5601
 adminSecret: elasticsearch-es-elastic-user
 replicas: 0
-scripts: {}

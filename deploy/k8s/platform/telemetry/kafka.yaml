@@ -2,6 +2,8 @@ apiVersion: kafka.strimzi.io/v1
 kind: KafkaNodePool
 metadata:
   name: dual
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
   labels:
     strimzi.io/cluster: telemetry
 spec:
@@ -28,6 +30,8 @@ apiVersion: kafka.strimzi.io/v1
 kind: Kafka
 metadata:
   name: telemetry
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
   kafka:
     version: 4.3.2

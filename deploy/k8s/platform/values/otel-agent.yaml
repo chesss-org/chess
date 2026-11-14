@@ -44,7 +44,7 @@ config:
       collection_interval: 30s
     file_log:
       include:
-        - /var/log/pods/chess_*/*/*.log
+        - /var/log/pods/chess-*_*/*/*.log
       include_file_path: false
       operators:
         - id: container-parser

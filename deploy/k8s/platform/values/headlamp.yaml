@@ -25,12 +25,3 @@ extraManifests:
       - kind: ServiceAccount
         name: headlamp-admin
         namespace: {{ .Release.Namespace }}
-  - |
-    apiVersion: v1
-    kind: Secret
-    metadata:
-      name: headlamp-admin-token
-      namespace: {{ .Release.Namespace }}
-      annotations:
-        kubernetes.io/service-account.name: headlamp-admin
-    type: kubernetes.io/service-account-token

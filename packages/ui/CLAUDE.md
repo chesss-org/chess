@@ -36,8 +36,7 @@ src/
 
 ```bash
 pnpm --filter @chess/ui storybook         # dev server on :6006
-pnpm --filter @chess/ui build-storybook   # static build to storybook-static/
-pnpm --filter @chess/ui build             # same as build-storybook (a few seconds)
+pnpm --filter @chess/ui build-storybook   # static build to storybook-static/ (turbo task build-storybook, cached; not part of build)
 pnpm --filter @chess/ui typecheck
 pnpm --filter @chess/ui lint
 ```

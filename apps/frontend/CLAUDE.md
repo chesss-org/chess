@@ -18,7 +18,7 @@ pnpm turbo run lint --filter=frontend       # eslint (flat config: next core-web
 pnpm --filter frontend prettier    # format everything
 ```
 
-Env (`.env.local`, see `.env.example`): `NEXT_PUBLIC_API_HOST`, `NEXT_PUBLIC_WS_HOST`, `NEXT_PUBLIC_HOST`. No tests exist.
+Env (`.env.local`, see `.env.example`): `NEXT_PUBLIC_API_HOST`, `NEXT_PUBLIC_WS_HOST`, `NEXT_PUBLIC_HOST`. The Docker image defaults them to same-origin (`/api`, empty, empty), so one image serves every env behind the gateway; keep every request URL built from these variables (no hardcoded hosts, no server-side fetch to them). No tests exist.
 
 ## Toolchain facts that bite
 

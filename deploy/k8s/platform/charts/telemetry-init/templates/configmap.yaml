@@ -3,7 +3,7 @@ kind: ConfigMap
 metadata:
   name: telemetry-init-scripts
 data:
-  {{- range $name, $content := .Values.scripts }}
-  {{ $name }}: |-
-    {{- $content | nindent 4 }}
+  {{- range $path, $_ := .Files.Glob "files/*" }}
+  {{ base $path }}: |-
+    {{- $.Files.Get $path | nindent 4 }}
   {{- end }}

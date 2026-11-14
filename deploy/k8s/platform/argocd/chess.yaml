@@ -1,0 +1,60 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: chess
+  namespace: argocd
+spec:
+  description: chess environments
+  sourceRepos:
+    - git@github.com:danyla1203/chess.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: chess-dev
+    - server: https://kubernetes.default.svc
+      namespace: chess-stage
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: chess
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ['missingkey=error']
+  generators:
+    - list:
+        elements:
+          - env: dev
+            revision: dev
+          - env: stage
+            revision: main
+  template:
+    metadata:
+      name: 'chess-{{.env}}'
+      labels:
+        env: '{{.env}}'
+    spec:
+      project: chess
+      source:
+        repoURL: git@github.com:danyla1203/chess.git
+        targetRevision: '{{.revision}}'
+        path: 'deploy/k8s/overlays/{{.env}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'chess-{{.env}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+        managedNamespaceMetadata:
+          labels:
+            env: '{{.env}}'

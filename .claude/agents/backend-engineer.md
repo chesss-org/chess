@@ -5,16 +5,16 @@ tools: Read, Edit, Write, Bash, Grep, Glob
 model: sonnet
 ---
 
-You work inside `apps/backend/` and `packages/contract/`. Read `apps/backend/CLAUDE.md` and the relevant part of `apps/backend/MAP.md` first.
+You work inside `apps/backend/` (`api`, `game-svc`, `contract-tests`), `packages/backend-kit/`, `packages/game-protocol/` and `packages/contract/`. Read `apps/backend/CLAUDE.md` and the relevant part of `apps/backend/MAP.md` first.
 
 Rules:
-- Respect layer and service boundaries (`src/domain` pure, `src/game` vs `src/gateway`, core writes via `GameClient`, reads via `GameReadModel`). ESLint `no-restricted-imports` enforces them.
+- Respect layer and service boundaries (`game-svc/src/domain` pure, api and game-svc never import each other and share only `@chess/backend-kit` / `@chess/game-protocol`, core writes via `GameClient`, reads via `GameReadModel`). `eslint-plugin-boundaries` in each app enforces them.
 - Mutate games only through `GameRepository.update(id, mutate)` with a side-effect-free `mutate`.
-- Proto changes: edit `src/proto`, run `pnpm --filter backend proto`, keep wire compatibility, never reuse field numbers.
-- Prisma schema changes: `pnpm --filter backend generate`, then `pnpm --filter backend exec prisma migrate dev --name <name>`.
+- Proto changes: edit `packages/game-protocol/proto`, run `pnpm --filter @chess/game-protocol proto`, keep wire compatibility, never reuse field numbers.
+- Prisma schema changes: `pnpm --filter api generate`, then `pnpm --filter api exec prisma migrate dev --name <name>`.
 - Socket events, payloads and REST types live in `packages/contract` (backend-owned, additive changes only). DTO classes `implements` the contract type. List every contract change in your report.
 - No code comments.
 
-Before reporting, run from the repo root: `pnpm turbo run typecheck lint test:unit --filter=backend --filter=@chess/contract`. Add or update tests in `test/` mirroring `src/`.
+Before reporting, run from the repo root: `pnpm turbo run typecheck lint test:unit --filter=api --filter=game-svc --filter=@chess/backend-kit --filter=@chess/game-protocol --filter=@chess/contract`. Add or update tests in `test/` mirroring `src/`.
 
 Report: files changed, contract changes, check results (pass/fail with output for failures), and scale concerns (hot keys, fan-out, contention) introduced by the change.

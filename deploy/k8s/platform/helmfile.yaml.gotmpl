@@ -2,7 +2,7 @@ environments:
   default:
     values:
       - kubeContext: {{ env "KUBE_CONTEXT" | default "minikube" }}
-        elasticVersion: 9.5.6
+        argoCdVersion: {{ (index (readFile "argocd/argo-cd.yaml" | fromYaml).spec.sources 0).targetRevision }}
 ---
 helmDefaults:
   kubeContext: {{ .Values.kubeContext }}
@@ -13,177 +13,23 @@ helmDefaults:
   createNamespace: true
 
 repositories:
-  - name: open-telemetry
-    url: https://open-telemetry.github.io/opentelemetry-helm-charts
-  - name: elastic
-    url: https://helm.elastic.co
-  - name: strimzi
-    url: https://strimzi.io/charts/
-  - name: headlamp
-    url: https://kubernetes-sigs.github.io/headlamp/
-  - name: jetstack
-    url: https://charts.jetstack.io
-  - name: cnpg
-    url: https://cloudnative-pg.github.io/charts
-  - name: envoyproxy
-    url: docker.io/envoyproxy
-    oci: true
-  - name: metrics-server
-    url: https://kubernetes-sigs.github.io/metrics-server/
+  - name: argo
+    url: https://argoproj.github.io/argo-helm
 
 releases:
+  - name: argo-cd
+    namespace: argocd
+    chart: argo/argo-cd
+    version: {{ .Values.argoCdVersion }}
+    values:
+      - values/argo-cd.yaml
+
   - name: bootstrap
     namespace: kube-system
     chart: ./charts/bootstrap
     missingFileHandler: Info
+    disableValidationOnInstall: true
+    needs:
+      - argocd/argo-cd
     values:
       - ../secrets.local.yaml
-
-  - name: metrics-server
-    namespace: kube-system
-    chart: metrics-server/metrics-server
-    version: 3.13.0
-    values:
-      - args:
-          - --kubelet-insecure-tls
-          - --kubelet-preferred-address-types=InternalIP
-
-  - name: cert-manager
-    namespace: cert-manager
-    chart: jetstack/cert-manager
-    version: v1.18.2
-    values:
-      - crds:
-          enabled: true
-
-  - name: elastic-operator
-    namespace: elastic-system
-    chart: elastic/eck-operator
-    version: 3.5.0
-
-  - name: strimzi
-    namespace: strimzi-system
-    chart: strimzi/strimzi-kafka-operator
-    version: 1.3.1
-    needs:
-      - kube-system/bootstrap
-    values:
-      - watchNamespaces: [monitoring]
-
-  - name: cnpg
-    namespace: cnpg-system
-    chart: cnpg/cloudnative-pg
-    version: 0.26.0
-
-  - name: eg
-    namespace: envoy-gateway-system
-    chart: envoyproxy/gateway-helm
-    version: v1.5.0
-
-  - name: headlamp
-    namespace: kube-system
-    chart: headlamp/headlamp
-    version: 0.45.0
-    values:
-      - values/headlamp.yaml
-    hooks:
-      - events: [postsync]
-        showlogs: true
-        command: kubectl
-        args: [--context, '{{ .Values.kubeContext }}', -n, kube-system, wait, secret/headlamp-admin-token, '--for=jsonpath={.data.token}', --timeout=60s]
-
-  - name: telemetry
-    namespace: monitoring
-    chart: ./telemetry
-    disableValidationOnInstall: true
-    needs:
-      - kube-system/bootstrap
-      - elastic-system/elastic-operator
-      - strimzi-system/strimzi
-    hooks:
-      - events: [postsync]
-        showlogs: true
-        command: kubectl
-        args: [--context, '{{ .Values.kubeContext }}', -n, monitoring, wait, kafka.kafka.strimzi.io/telemetry, --for=condition=Ready, --timeout=600s]
-      - events: [postsync]
-        showlogs: true
-        command: kubectl
-        args: [--context, '{{ .Values.kubeContext }}', -n, monitoring, wait, elasticsearch.elasticsearch.k8s.elastic.co/elasticsearch, '--for=jsonpath={.status.phase}=Ready', --timeout=600s]
-
-  - name: telemetry-init
-    namespace: monitoring
-    chart: ./charts/telemetry-init
-    timeout: 900
-    needs:
-      - monitoring/telemetry
-    values:
-      - image: docker.elastic.co/elasticsearch/elasticsearch:{{ .Values.elasticVersion }}
-    set:
-      - name: scripts.setup\.sh
-        file: ../../../apps/backend/observability/elastic/setup.sh
-      - name: scripts.import\.sh
-        file: ../../../apps/backend/observability/kibana/import.sh
-      - name: scripts.chess-dashboards\.ndjson
-        file: ../../../apps/backend/observability/kibana/chess-dashboards.ndjson
-      - name: scripts.chess-alerts\.rules\.ndjson
-        file: ../../../apps/backend/observability/kibana/chess-alerts.rules.ndjson
-
-  - name: otel-agent
-    namespace: monitoring
-    chart: open-telemetry/opentelemetry-collector
-    version: 0.175.1
-    needs:
-      - monitoring/telemetry
-    values:
-      - values/otel-agent.yaml
-
-  - name: otel-cluster
-    namespace: monitoring
-    chart: open-telemetry/opentelemetry-collector
-    version: 0.175.1
-    needs:
-      - monitoring/telemetry
-    values:
-      - values/otel-cluster.yaml
-
-  - name: otel-gateway
-    namespace: monitoring
-    chart: open-telemetry/opentelemetry-collector
-    version: 0.175.1
-    needs:
-      - monitoring/telemetry-init
-    values:
-      - values/otel-gateway.yaml
-
-  - name: gateway
-    namespace: envoy-gateway-system
-    chart: ./gateway
-    disableValidationOnInstall: true
-    needs:
-      - kube-system/bootstrap
-      - envoy-gateway-system/eg
-
-  - name: redis
-    namespace: chess
-    chart: ../redis
-    disableValidationOnInstall: true
-    needs:
-      - kube-system/bootstrap
-    hooks:
-      - events: [postsync]
-        showlogs: true
-        command: kubectl
-        args: [--context, '{{ .Values.kubeContext }}', -n, chess, rollout, status, statefulset/redis, --timeout=300s]
-
-  - name: postgres
-    namespace: chess
-    chart: ../postgres
-    disableValidationOnInstall: true
-    needs:
-      - kube-system/bootstrap
-      - cnpg-system/cnpg
-    hooks:
-      - events: [postsync]
-        showlogs: true
-        command: kubectl
-        args: [--context, '{{ .Values.kubeContext }}', -n, chess, wait, cluster.postgresql.cnpg.io/postgres, --for=condition=Ready, --timeout=600s]

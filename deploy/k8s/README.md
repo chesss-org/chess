@@ -1,96 +1,171 @@
-# Kubernetes platform
+# Kubernetes platform and environments
 
-`platform/helmfile.yaml.gotmpl` declares everything the chess services need, except the services themselves:
+Two layers, both synced by Argo CD from Git:
+
+- **Platform** (`platform/argocd/`, one Argo CD `Application` per tool, follows `main`): operators, telemetry, the shared Gateway, External Secrets and Argo CD itself. One per cluster.
+- **Environments** (`base/`, `components/`, `overlays/<env>/`): the chess services and their data stores, one namespace per environment. `chess-dev` follows the `dev` branch, `chess-stage` follows `main`.
+
+helmfile (`platform/helmfile.yaml.gotmpl`) only bootstraps a cluster: it installs Argo CD and the `bootstrap` chart (the Secrets from `secrets.local.yaml` and the root `Application platform`). Argo CD installs everything else and keeps it equal to Git, like a migration runner that also undoes hand edits.
 
 | Component                         | Namespace              | What it is for                                                                                                                |
 | --------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Argo CD                           | `argocd`               | GitOps controller. `Application platform` installs one `Application` per platform tool from `platform/argocd/`; `ApplicationSet chess` renders one `Application` per environment from `overlays/<env>`. Auto-sync, prune, self-heal everywhere |
+| External Secrets Operator         | `external-secrets`, `secrets` | Creates each environment's Secrets: random passwords from `Password` generators, third-party keys and the GHCR pull token copied from the `secrets` namespace through `ClusterSecretStore local` |
 | `otel-agent` (OTel Collector)     | `monitoring`           | DaemonSet. Tails pod stdout from `/var/log/pods`, receives OTLP traces/metrics from pods on its node, collects node and container metrics (`kubeletstats`, `hostmetrics`), adds k8s metadata, produces to Kafka |
-| `otel-cluster` (OTel Collector)   | `monitoring`           | Deployment, 1 replica. Cluster-wide state (`k8s_cluster`), Kubernetes events (`k8s_events`) and the CloudNativePG metrics port (`prometheus/cnpg`), produces to Kafka |
+| `otel-cluster` (OTel Collector)   | `monitoring`           | Deployment, 1 replica. Cluster-wide state (`k8s_cluster`), Kubernetes events (`k8s_events`) and the CloudNativePG metrics port of every env (`prometheus/cnpg`), produces to Kafka |
 | Strimzi + `Kafka telemetry`       | `strimzi-system`, `monitoring` | KRaft Kafka (1 node locally). Topics `otlp_logs`, `otlp_spans`, `otlp_metrics`, 6 partitions, 24h or 320 MiB per partition retention. Buffer between agents and storage |
 | `otel-gateway` (EDOT Collector)   | `monitoring`           | Deployment, 2 replicas. Consumes Kafka (one consumer group per signal), runs `elasticapm`, writes to Elasticsearch |
 | ECK + `Elasticsearch`, `Kibana`   | `elastic-system`, `monitoring` | Storage and UI for logs, traces and metrics (APM, Discover, dashboards). ILM: logs 7d, traces 3d, metrics 15d                    |
 | Headlamp                          | `kube-system`          | Web UI for pods, deployments, events, logs and exec                                                                           |
 | cert-manager                      | `cert-manager`         | TLS certificates for the gateway (no longer needed by any operator; kept for HTTPS listeners)                                 |
-| CloudNativePG + `Cluster`         | `cnpg-system`, `chess` | Postgres with automatic failover; generates the `postgres-app` secret (`uri`) the apps read `DATABASE_URL` from                  |
-| Envoy Gateway + `GatewayClass eg` | `envoy-gateway-system` | Gateway API implementation that exposes `core` (REST and WebSockets) and the frontend outside the cluster                    |
-| Kibana saved objects              | `monitoring`           | 5 **Chess** dashboards and the same 5 alerts as ES\|QL rules, imported from `apps/backend/observability/kibana/`              |
+| CloudNativePG                     | `cnpg-system`          | Operator for the `Cluster postgres` in every env; each generates its own `postgres-app` secret (`uri`) the apps read `DATABASE_URL` from |
+| Envoy Gateway + `GatewayClass eg` | `envoy-gateway-system` | Gateway API implementation; one `Gateway chess` serves every env (by hostname) and the platform UIs                         |
+| Kibana saved objects              | `monitoring`           | 5 **Chess** dashboards and the same 5 alerts as ES\|QL rules, imported from `platform/charts/telemetry-init/files/`           |
 
-Requires `kubectl`, `helm`, `helmfile`, `kustomize`, `skaffold` and a cluster with a default StorageClass (`brew install helmfile skaffold kustomize`; optional `helm plugin install https://github.com/databus23/helm-diff` for diff-only upgrades). For local work, `kind` or `k3d` is enough.
+Requires `kubectl`, `helm`, `helmfile` (bootstrap only), `kustomize` and a cluster with a default StorageClass (`brew install helmfile kustomize`; optional `helm plugin install https://github.com/databus23/helm-diff` for `helmfile apply`). Nothing is minikube-specific except the `minikube tunnel` used to reach the gateway and the Gateway health override below.
 
-Everything here lives at the repo root (`deploy/`), not inside an app, and every command below runs from the repo root. Credentials are generated inside the cluster by the `bootstrap` chart and CloudNativePG; the only local file is the optional, gitignored `deploy/k8s/secrets.local.yaml` for third-party keys (see [Secrets and variables](#secrets-and-variables)).
+Everything here lives at the repo root (`deploy/`), not inside an app, and every command below runs from the repo root. Passwords are generated inside the cluster (ESO generators, CloudNativePG). The only local file is the optional, gitignored `deploy/k8s/secrets.local.yaml`: the Argo CD deploy key, the GHCR pull token and third-party keys (see [Secrets and variables](#secrets-and-variables)).
 
 ```bash
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl apply          # install/upgrade what changed (needs helm-diff)
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl sync           # same without helm-diff: upgrades every release
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl diff           # what would change
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl -l name=otel-gateway apply   # one release
+helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl apply          # bootstrap: Argo CD, Secrets, root Application (needs helm-diff)
+helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl sync           # same without helm-diff
 KUBE_CONTEXT=kind-chess helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl apply   # another cluster
+kubectl --context minikube -n argocd get applications -w            # watch the waves: SYNC and HEALTH per tool and env
 ```
 
-### Helmfile layout
+### Bootstrap
 
-| Release | Chart | Needs | Notes |
+| Release | Chart | Notes |
+| --- | --- | --- |
+| `argo-cd` | `argo/argo-cd`, version read from `platform/argocd/argo-cd.yaml` | First install only. Afterwards `Application argo-cd` upgrades Argo CD from the same values file, `platform/values/argo-cd.yaml` |
+| `bootstrap` | `platform/charts/bootstrap`, after `argo-cd` | Namespace `secrets`. Secrets `secrets/chess-third-party` and `secrets/ghcr-pull` (from `secrets.local.yaml`), `argocd/chess-repo` (repository credential, only when a deploy key is set), all with `helm.sh/resource-policy: keep`. The root `Application platform` (`files/root.yaml`): syncs `platform/argocd/` from `main` |
+
+These are the only things Argo CD cannot do itself: it has to exist before it installs anything, and the Secrets never go to Git. On a host without helmfile the same three steps are `helm install argo-cd argo/argo-cd -n argocd --create-namespace --version <version> -f deploy/k8s/platform/values/argo-cd.yaml`, creating the Secrets, and `kubectl apply -f deploy/k8s/platform/charts/bootstrap/files/root.yaml`.
+
+### Platform applications
+
+`Application platform` (app of apps) applies every file in `platform/argocd/`; each child `Application` installs one tool. Sync waves order the first install: the root creates a wave only after the previous one is Healthy.
+
+| Wave | Object | Source | Notes |
 | --- | --- | --- | --- |
-| `bootstrap` | `platform/charts/bootstrap` | – | Namespaces `chess`, `monitoring`; Secrets `redis-credentials`, `chess-secrets`, `otel-writer-user`, `otel-writer-role`. Passwords are generated once (`randAlphaNum`) and reused on every upgrade (`lookup`); everything carries `helm.sh/resource-policy: keep`, so an uninstall never deletes credentials or the app namespace. Values: `../secrets.local.yaml` if present |
-| `cert-manager`, `elastic-operator`, `cnpg`, `eg` | upstream charts, versions pinned in the helmfile | – | Operators install in parallel |
-| `strimzi` | `strimzi/strimzi-kafka-operator` | `bootstrap` | Creates RoleBindings in the watched namespace `monitoring`, so it must start after `bootstrap` created it |
-| `headlamp` | `headlamp/headlamp` | – | `extraManifests`: ServiceAccount `headlamp-admin`, ClusterRoleBinding `headlamp-admin` (`cluster-admin`) and its long-lived token Secret `headlamp-admin-token`; `postsync` waits until the token is filled in. The Headlamp pod's own ServiceAccount stays unbound |
-| `telemetry` | `platform/telemetry` (kustomize, wrapped as a chart by helmfile/chartify) | `bootstrap`, ECK, Strimzi | `postsync` hooks wait until Kafka and Elasticsearch are Ready |
-| `telemetry-init` | `platform/charts/telemetry-init` | `telemetry` | `post-install`/`post-upgrade` hook Jobs: `elastic-setup` (ILM, component templates, `chess-alerts-history`) then `kibana-import` (dashboards, rules, enable). Scripts come from `apps/backend/observability/` through `--set-file` into a ConfigMap |
-| `otel-agent`, `otel-cluster` | `open-telemetry/opentelemetry-collector` | `telemetry` | |
-| `otel-gateway` | same | `telemetry-init` | Starts after the ILM templates exist, so the first backing indices already carry the retention policy |
-| `gateway` | `platform/gateway` (plain manifests) | `bootstrap`, `eg` | `GatewayClass eg`, `Gateway chess` + `EnvoyProxy chess` (fixed proxy Service name `envoy-gateway-system/chess-gateway`), Kibana and Headlamp routes |
-| `redis` | `redis/` (kustomize) | `bootstrap` | `postsync` waits for the StatefulSet rollout; kept out of skaffold so app deploys never restart it |
-| `postgres` | `postgres/` (kustomize) | `bootstrap`, `cnpg` | `postsync` waits for `Cluster` Ready |
+| -10 | `AppProject platform`, Secret `envoyproxy-oci` | – | The project every platform app uses: any repo, any namespace, cluster-scoped kinds allowed. `envoyproxy-oci` declares the OCI Helm repo `docker.io/envoyproxy` (no credentials) |
+| -5 | `Namespace monitoring` | – | Strimzi creates RoleBindings there before `telemetry` exists. `Prune=false` |
+| -3 | `cert-manager`, `elastic-operator`, `strimzi`, `cnpg`, `envoy-gateway` (release `eg`), `external-secrets` | upstream charts, version in each file | Operators and their CRDs |
+| -2 | `gateway`, `secret-store` | `platform/gateway`, `platform/secret-store` | `GatewayClass eg`, `Gateway chess` + `EnvoyProxy chess` (fixed proxy Service name `chess-gateway`), accepts routes only from `chess-dev`, `chess-stage`, `monitoring`, `kube-system`, `argocd`. `ClusterSecretStore local`: Kubernetes provider reading namespace `secrets` as ServiceAccount `eso-reader` (a Role that can only read Secrets there), usable only from `chess-dev` and `chess-stage` (`conditions`) |
+| -1 | `telemetry` | `platform/telemetry` (kustomize) | Kafka, Elasticsearch, Kibana, and the `otel-writer` file-realm user (`Password` generator + `ExternalSecret`, created once) and role. Kafka, its node pool and Elasticsearch carry `Prune=false` |
+| 0 | `telemetry-init` | `platform/charts/telemetry-init` | Hook Jobs `elastic-setup` (ILM, component templates, `chess-alerts-history`) then `kibana-import` (dashboards, rules, enable). Scripts and saved objects live in the chart's `files/` |
+| 0 | `otel-agent`, `otel-cluster`, `metrics-server`, `headlamp` | upstream charts, values in `platform/values/` | Headlamp `extraManifests`: ServiceAccount `headlamp-admin`, ClusterRoleBinding `headlamp-admin` (`cluster-admin`); sign-in tokens are short-lived (`kubectl create token`) |
+| 0 | `chess.yaml` | – | `AppProject chess` (this repo only, namespaces `chess-dev` and `chess-stage` only, the only cluster-scoped kind is `Namespace`) and `ApplicationSet chess` |
+| 1 | `otel-gateway` | upstream chart | Starts after `telemetry-init` succeeded, so the first backing indices already carry the retention policy |
+| 1 | `ui-routes` | `platform/ui-routes` | HTTPRoutes for Kibana, Headlamp and Argo CD, after their backends exist (an HTTPRoute with a missing backend is Degraded and would block its wave) |
+| 2 | `argo-cd` | `argo/argo-cd` | Argo CD manages itself, last so a broken self-upgrade blocks no other tool. No Dex, no notifications, plain HTTP behind the gateway (`server.insecure`), server-side diff, 60s reconcile, small requests |
 
-- `needs` replaces the step order of the old script; independent releases install concurrently.
-- No release uses `takeOwnership`: with it, helm-diff resolves every kind in the chart against the API, so on a fresh cluster the `gateway` diff fails before `eg` has installed the Gateway API CRDs (`disableValidationOnInstall` only skips validation, not that lookup). To adopt objects created outside Helm, run once `helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl -l name=<release> sync --args --take-ownership` (`sync` skips the diff) instead of keeping the flag in the file.
-- `lookup` only reads the cluster during a real install/upgrade. `helmfile diff` and `helm template` cannot see the existing Secrets, so the `bootstrap` diff always shows them as changed (contents suppressed); the upgrade itself keeps the values. With `-l` on a fresh cluster add `--include-needs`, or `bootstrap` does not run.
-- Nothing checks prerequisites any more (context, node readiness, default StorageClass, Docker memory): the pinned `kubeContext` refuses other clusters, a missing StorageClass shows up as Pending PVCs in the `postsync` waits.
-- The Jobs run inside the cluster with the `elastic` password from `elasticsearch-es-elastic-user`; nothing needs a port-forward from the laptop. They rerun on every upgrade of `telemetry-init`; with `helmfile apply` that is only when a script or value changes. Logs: `kubectl -n monitoring logs job/elastic-setup`, `job/kibana-import`.
-- `KUBE_CONTEXT` (default `minikube`) pins the kube context for every release and hook.
-- The Gateway lives in the platform, not in skaffold: Kibana and Headlamp routes attach to it, so it must exist without the apps, and `skaffold delete` / Ctrl-C in `skaffold dev` must not tear down the proxy every UI goes through. Apps only own their `HTTPRoute`s (Gateway API role split: cluster operator owns the Gateway, app teams own routes).
+Every child app syncs automatically with prune and self-heal, `CreateNamespace=true`, `ServerSideApply=true` (the ECK, Strimzi, Envoy Gateway and CNPG CRDs are bigger than the 256 KiB annotation client-side apply stores) and retries 5 times with backoff up to 3m. Each carries `resources-finalizer.argocd.argoproj.io`, so deleting its file deletes what the tool installed. The root, `argo-cd` and the `chess` objects have none: deleting them must not cascade.
 
-## Chess services
+Health checks the waves depend on (`configs.cm` in `platform/values/argo-cd.yaml`):
 
-`apps/` deploys the backend and the frontend into the `chess` namespace:
+- `argoproj.io/Application`: Argo CD dropped the built-in Application health in 1.8, so without it the root does not wait between waves. This check also requires the child's last sync, hooks included, to have succeeded; that is what makes `otel-gateway` wait for `telemetry-init`. A failed sync reports Degraded.
+- `gateway.networking.k8s.io/Gateway`: the built-in check stays Progressing until the Gateway has an address, which on minikube needs `minikube tunnel`, so wave -2 would never finish. The override reports Healthy once the Gateway is Accepted and only lacks an address. On a real host that hides a load balancer that never comes up.
+- Kafka, Elasticsearch, ExternalSecret, ClusterSecretStore, CNPG `Cluster` and HTTPRoute checks are built into Argo CD; they replace the `kubectl wait` hooks the helmfile had.
+
+Add a tool: copy a file in `platform/argocd/` (`cnpg.yaml` for a chart with inline values, `headlamp.yaml` for a chart plus a values file in `platform/values/`), set the chart, version, namespace and wave, and merge into `main`. Argo CD polls every 60s; Refresh in the UI is immediate. Remove a tool: delete its file; the finalizer deletes its resources. CRDs a chart keeps on uninstall and PVs with reclaim policy `Retain` stay behind. Pushes that touch only `deploy/k8s/platform/**` or Markdown skip CI.
+
+- Platform changes reach the cluster only from `main`. One cluster runs both envs, so a platform change hits dev and stage at once; with a cluster per env, each cluster's root would follow its own branch.
+- Helm hooks: Argo CD maps `post-install`/`post-upgrade` to PostSync and `hook-weight` to their order, and runs them on every sync of that app; the scripts only `PUT`, so reruns are safe. `telemetry-init` syncs only when its own chart changes: after wiping Elasticsearch, sync it by hand (UI → `telemetry-init` → Sync). Logs: `kubectl -n monitoring logs job/elastic-setup`, `job/kibana-import`.
+- `SkipDryRunOnMissingResource=true` on `gateway`, `secret-store` and `telemetry`: their kinds come from operators.
+- Webhook `caBundle` fields that cert-manager, ESO or CNPG fill in do not show as drift: server-side diff compares only fields Argo CD owns. Add `ignoreDifferences` to an app only if it stays OutOfSync.
+- `KUBE_CONTEXT` (default `minikube`) pins the kube context for helmfile.
+- The Gateway lives in the platform, not in an env: every env and the platform UIs attach routes to it, so it must exist without them, and deleting an env must not tear down the proxy every UI goes through. Envs only own their `HTTPRoute` (Gateway API role split: cluster operator owns the Gateway, app teams own routes).
+- Why explicit files and not an `ApplicationSet` over the folder: waves, sync options and values differ per tool, which an ApplicationSet only expresses through `templatePatch`. Alternatives: Flux `HelmRelease` with `dependsOn` (ordering across releases built in, a second GitOps tool), Argo CD with a helmfile plugin (few changes, a plugin sidecar to maintain), or keeping the platform on helmfile (it changes rarely; many teams install cluster add-ons outside GitOps).
+
+## Environments
+
+```
+deploy/k8s/
+├── base/                         what every env runs; production-sized requests
+│   ├── kustomization.yaml        resources + configMapGenerator chess-config (name gets a content hash, so a config change rolls the pods)
+│   ├── secrets.yaml              Password generators and ExternalSecrets             sync wave -2
+│   ├── postgres.yaml, redis.yaml CloudNativePG Cluster, Redis StatefulSet           sync wave -1
+│   ├── core.yaml, game-svc.yaml, frontend.yaml                                       sync wave 0
+│   └── routes.yaml               HTTPRoute chess: /socket.io and /api -> core, / -> frontend
+├── components/local-sizing/      kustomize Component: smaller requests and volumes so two envs fit one minikube
+└── overlays/{dev,stage}/         namespace, hostname, redirect URLs, DEPLOYMENT_ENVIRONMENT, image tags
+```
+
+Overlays only say what differs; the component is the reusable "small cluster" delta that both local envs opt into and a production overlay would leave out. Alternatives: one Helm chart with a values file per env (more power, but templated YAML and harder diffs), or a full copy per env (no tooling, guaranteed drift).
 
 | Workload   | Kind                                      | Replicas | Notes                                                                                                                 |
 | ---------- | ----------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| `redis`    | StatefulSet                               | 1        | AOF every second, `noeviction`, 5 Gi volume. Holds live games, read models and `{chess}:events`; must not lose writes |
+| `postgres` | CloudNativePG `Cluster`                   | 1        | Database and owner `chess`; generates `postgres-app` (`uri`). Deleting the `Cluster` deletes its PVCs                 |
+| `redis`    | StatefulSet                               | 1        | AOF every second, `noeviction`. Holds live games, read models and `{chess}:events`; must not lose writes |
 | `core`     | Deployment + Service + HPA + PDB          | 1        | REST + Socket.IO on port 9200. Init container runs `prisma migrate deploy`                                            |
 | `game-svc` | Deployment + headless Service + HPA + PDB | 1        | gRPC commands on port 50051 (`game-svc-grpc`, `clusterIP: None`); HTTP health on 9300; gRPC readiness probe |
-| `frontend` | Deployment + Service + HTTPRoute          | 1        | Next.js standalone server on port 3000 (Service port 80). Probes on `/`. Served on host `chess.localhost`             |
-| `core`     | HTTPRoute (`apps/gateway.yaml`)           | –        | Attaches to the platform Gateway `chess` (HTTP port 80). `/socket.io` has no request timeout so WebSockets stay open; other routes time out at 30s |
+| `frontend` | Deployment + Service                      | 1        | Next.js standalone server on port 3000 (Service port 80). Probes on `/`                                               |
+| `chess`    | HTTPRoute                                 | –        | Host `<env>.chess.localhost` on the platform Gateway, see [Routing](#routing)                                          |
 
-`DATABASE_URL` comes from the `postgres-app` secret (key `uri`), which CloudNativePG generates for the `Cluster` named `postgres` (database and owner `chess`) and owns, so deleting the `Cluster` deletes it. To use a managed database instead, create a secret named `postgres-app` with a `uri` key and disable the `postgres` release (`helmfile ... -l name!=postgres apply`).
+Every pod pulls with `imagePullSecrets: ghcr-pull`, and `OTEL_RESOURCE_ATTRIBUTES` carries `deployment.environment.name` from `DEPLOYMENT_ENVIRONMENT`, so Kibana can tell the envs apart (and by `k8s.namespace.name`).
+
+### Delivery flow
+
+```
+push to dev ─> CI: lint, typecheck, build, unit + integration tests
+            ─> images:     all 4 images as ghcr.io/<owner>/chess-*:<commit sha>
+            ─> deploy_dev: kustomize edit set image in overlays/dev, bot commit to dev   ─> Argo CD syncs chess-dev
+            ─> stage_pr:   same tags in overlays/stage, PR promote/stage on main ─> merge ─> Argo CD syncs chess-stage
+```
+
+- It is all declaration in `.github/workflows/ci.yml`, no repo scripts: a fixed image matrix, `kustomize edit set image $IMAGES` (kustomize is preinstalled on GitHub runners; `IMAGES` is a workflow-level env), `stefanzweifel/git-auto-commit-action` for the dev commit and `peter-evans/create-pull-request` for the promotion PR.
+- Every push to `dev` builds all four images, tagged with the commit SHA. Unchanged layers come from the GitHub Actions cache, but every dev deploy restarts every service. Alternatives: build only affected packages with `turbo run --affected` against the previous push (changes from a failed run are then skipped next time) or `dorny/paths-filter` (the dependency graph duplicated as path lists).
+- Stage never builds: it runs the exact images dev ran (build once, promote). The frontend can do that because its bundle calls the same origin (see [Routing](#routing)); before, the hosts were baked in and every env needed its own frontend build.
+- Promotion is one PR, `promote/stage`, that every dev deploy moves to its SHA; merging it is the approval. GitHub's own gate (environment required reviewers) is not available for private repositories outside Enterprise. A PR opened with `GITHUB_TOKEN` starts no workflows, so required status checks on `main` would block it (a GitHub App token fixes that). The stage steps skip until `main` has `overlays/stage`.
+- Rollback: revert the deploy commit on `dev` or the promotion merge on `main`; one service alone goes back by setting its `newTag` to an older SHA. `argocd app rollback` also works but auto-sync undoes it on the next poll.
+- Pushes made with `GITHUB_TOKEN` do not start workflows, so the bot commit does not loop. The deploy jobs need the tests to pass first, and `concurrency` cancels an older run on the same branch, so only the newest push deploys.
+- Trade-offs: the bot commits to `dev`, so pull before you push. Envs follow branches (dev env = `dev`, stage = `main`), which matches the branch flow here but couples "where the code is" to "what runs"; the folder-only alternative keeps both overlays on `main` and moves tags only, usually with Argo CD Image Updater or Kargo doing the promotion.
+
+One-time GitHub setup: Settings → Actions → General → Workflow permissions "Read and write" and "Allow GitHub Actions to create and approve pull requests" (the promotion PR). The packages `ghcr.io/<owner>/chess-*` are created private on the first push; the cluster pulls them with the `ghcr-pull` token.
 
 ### Local cluster (minikube)
 
 ```bash
-minikube start --cpus 8 --memory 11g        # docker driver
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl apply   # platform, once
-skaffold dev                         # watch loop: rebuild, redeploy, stream logs, forward the gateway to 127.0.0.1:18080; Ctrl-C deletes the apps
-skaffold run --port-forward=user     # build + deploy once, then keep the gateway forward open until Ctrl-C
-skaffold run                         # build + deploy, no forward (use deploy/k8s/forward.sh)
-deploy/k8s/forward.sh                # gateway forward on its own (platform UIs without skaffold), reconnects when the envoy pod restarts
-deploy/k8s/headlamp-token.sh         # Headlamp sign-in token (copied to the clipboard in a terminal)
-skaffold build --file-output /tmp/chess-build.json && skaffold deploy -a /tmp/chess-build.json   # build once, redeploy without rebuilding
-CHESS_WEB_HOST=play.example.test CHESS_API_HOST=api.example.test skaffold run   # other hosts (frontend rebuild)
-skaffold run --kube-context kind-chess   # another cluster (the config pins minikube)
+minikube start --cpus 8 --memory 11g                                  # docker driver
+cp deploy/k8s/secrets.local.example.yaml deploy/k8s/secrets.local.yaml # gitignored: deploy key, GHCR token, third-party keys
+helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl apply            # Argo CD, Secrets, root Application; Argo CD installs the rest by wave
+minikube tunnel                                                       # own terminal, asks for sudo; gateway on 127.0.0.1:80
+kubectl --context minikube -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d | pbcopy   # Argo CD user admin
+kubectl --context minikube -n kube-system create token headlamp-admin --duration=8h | pbcopy   # Headlamp sign-in token
 ```
 
-`=user` forwards only the entries in `skaffold.yaml` (gateway on 18080, Headlamp on 4466); a bare `--port-forward` also forwards every Service (core, frontend, game-svc) on random ports. With the forward running: http://chess.localhost:18080 (frontend), http://api.chess.localhost:18080 (core), http://kibana.localhost:18080, http://headlamp.localhost:18080; Headlamp also directly on http://localhost:4466. Browsers resolve `*.localhost` to `127.0.0.1`; Envoy matches the host without the port.
+With the tunnel running: http://dev.chess.localhost, http://stage.chess.localhost, http://argocd.localhost, http://kibana.localhost, http://headlamp.localhost. Browsers resolve `*.localhost` to `127.0.0.1`.
 
-Why port 18080 on `127.0.0.1` and not 80: on the minikube docker driver the gateway's `LoadBalancer` Service stays `<pending>` (Gateway condition `Programmed=False AddressNotAssigned`, harmless) and the node IP is not routable from macOS, so something on the laptop must forward. macOS lets an unprivileged process bind port 80 only on `0.0.0.0`, which would publish the cluster (Headlamp with a `cluster-admin` token, Kibana, the API) to the whole LAN. Alternatives:
+The repository is private, so Argo CD needs a read-only deploy key and the cluster a token for GHCR:
+
+```bash
+ssh-keygen -t ed25519 -N '' -C argocd-chess -f ~/.ssh/argocd-chess   # GitHub → repo Settings → Deploy keys → add ~/.ssh/argocd-chess.pub, read-only
+```
+
+Put the private key into `argocd.sshPrivateKey` (YAML block scalar `|`) and a classic token with only `read:packages` into `ghcr.token` (`ghcr.username`: your GitHub user), then `helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl -l name=bootstrap apply`. A deploy key reads one repository and never expires; a fine-grained token would expire, and GHCR still does not accept fine-grained tokens.
+
+Reaching the gateway: on the minikube docker driver the node IP is not routable from macOS and the gateway's `LoadBalancer` Service stays `<pending>` (Gateway `Programmed=False AddressNotAssigned`) until something assigns an address:
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| skaffold `portForward` / `forward.sh` (chosen) | No root, loopback only, starts with `skaffold dev`, reconnects (kubectl notices a restarted envoy pod only on the next connection, so exactly one request fails, then it re-forwards) | Port in every URL; kubectl port-forward tunnels through the API server (fine locally, not for load tests); if 18080 is busy skaffold picks a random port and the bundle hosts no longer match |
-| `minikube tunnel` + `CHESS_PUBLIC_PORT=80` | Real LoadBalancer IP, `http://chess.localhost`, closer to a cloud LB | Asks for `sudo` (ports < 1024), another foreground process |
-| `--address 0.0.0.0` port 80 | No port in URLs | Exposes the cluster to the LAN |
+| `minikube tunnel` (chosen) | Real LoadBalancer address `127.0.0.1:80`, no port in any URL, nothing baked into images, loopback only | `sudo` prompt, one more foreground process |
+| `kubectl -n envoy-gateway-system port-forward svc/chess-gateway 18080:80` | No root | Port in every URL (and in the backend redirect URLs), dies when the envoy pod restarts, tunnels through the API server |
+| Recreate minikube with `--ports=80:30080` and the gateway Service as NodePort 30080 | No process at all | Needs `minikube delete` (all cluster data) and binds `0.0.0.0:80`, publishing the cluster to the LAN |
 
-The port is baked into the frontend bundle (`CHESS_PUBLIC_PORT`, default `18080`, rebuilt on the next `skaffold run`) and into the redirect URLs in `apps/config.yaml`.
+Images without CI: the overlays start at tag `local`, and an image already on the node wins over a pull (`IfNotPresent`), so building into the node's Docker daemon is enough:
+
+```bash
+eval "$(minikube -p minikube docker-env)"
+docker build -f apps/backend/api/Dockerfile --target runtime -t ghcr.io/danyla1203/chess-api:local .
+docker build -f apps/backend/api/Dockerfile --target migrate -t ghcr.io/danyla1203/chess-api-migrate:local .
+docker build -f apps/backend/game-svc/Dockerfile -t ghcr.io/danyla1203/chess-game-svc:local .
+docker build -f apps/frontend/Dockerfile -t ghcr.io/danyla1203/chess-frontend:local .
+```
+
+Manifest changes go through Git: Argo CD self-heals anything applied by hand. Preview a change against the live env with `kubectl kustomize deploy/k8s/overlays/dev | kubectl diff --server-side -f -`; to run a branch, push it and set the env's `revision` in `platform/argocd/chess.yaml` (merged into `main`, the root app applies it).
+
+The env from before Argo CD lived in namespace `chess` (helm releases `redis` and `postgres`, apps applied by the removed `deploy-apps.sh`). Nothing manages it any more; scale it down (`kubectl -n chess scale deploy --all --replicas=0`, Redis likewise, `kubectl -n chess annotate cluster.postgresql.cnpg.io/postgres cnpg.io/hibernation=on`) and delete it when its data is no longer needed: `helm -n chess uninstall redis postgres && kubectl delete namespace chess`.
 
 ### Startup order
 
@@ -103,9 +178,10 @@ Kubernetes has no `depends_on`, and ordering would only help at boot anyway. Ins
 | core migrate -> Postgres | The `migrate` init container fails with P1001 while Postgres starts and the kubelet retries it (10s, 20s, 40s ...); on a cold start that is under a minute. No wait loop |
 | game-svc -> Redis | Starts serving immediately, gRPC health `NOT_SERVING` until Redis answers |
 | Redis readiness | `redis-cli ping \| grep -qx PONG`: `redis-cli` exits 0 even for `-LOADING` or a wrong password, so the old probe published the endpoint before the AOF was loaded |
-| `skaffold run` -> platform | `before` hook `preflight.sh` lists what is missing (Gateway API, Gateway, Redis, Secrets) and fails fast instead of a 300s status-check timeout; it waits for nothing |
-| Kibana/Headlamp routes -> Gateway | Gateway is in the `gateway` release, not in skaffold |
-| `strimzi` -> `monitoring` namespace | `needs: bootstrap` |
+| Argo CD sync | Sync waves: ExternalSecrets (-2), Postgres and Redis (-1), apps (0). A wave starts when the previous one is healthy, so on a first sync the Secrets exist before any pod references them. Only the first sync; after that the behaviour above applies |
+| Platform tools | Sync waves of `Application platform`, see [Platform applications](#platform-applications) |
+| UI routes -> Gateway and their backends | `Gateway chess` in `gateway` (wave -2), routes in `ui-routes` (wave 1) |
+| `strimzi` -> `monitoring` namespace | `Namespace monitoring` in wave -5 |
 
 Not coupled on purpose:
 
@@ -117,88 +193,63 @@ Not coupled on purpose:
 Teardown, from least to most destructive:
 
 ```bash
-skaffold delete                                                       # services; namespace, secrets, Postgres, Redis volume kept
-kubectl -n chess delete cluster.postgresql.cnpg.io --all && kubectl -n chess delete pvc --all   # data: users and games are lost
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl destroy           # every platform release, reverse dependency order
-kubectl get crd -o name | grep -E '(cnpg\.io|gateway\.envoyproxy\.io|gateway\.networking\.k8s\.io|gateway\.networking\.x-k8s\.io|cert-manager\.io|elastic\.co|strimzi\.io)$' | xargs kubectl delete
-kubectl delete ns monitoring cert-manager cnpg-system envoy-gateway-system elastic-system strimzi-system chess
-docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^chess-(backend(-migrate)?|frontend):' | xargs docker image rm
+kubectl --context minikube -n chess-stage scale deploy --all --replicas=0   # pause an env; Argo CD scales it back unless auto-sync is off
+kubectl --context minikube delete namespace chess-stage                     # after removing stage from the ApplicationSet: users and games are lost
+minikube delete                                                             # the whole cluster, platform and data
 ```
 
-Gateway proxy Service: `kubectl -n envoy-gateway-system get svc chess-gateway` (name fixed by `EnvoyProxy chess`, instead of the hashed `envoy-chess-chess-<hash>`).
-
-The root `skaffold.yaml` builds `chess-backend`, `chess-backend-migrate` and `chess-frontend` with the repo root as context, renders `apps/` with kustomize, rewrites every image to the built tag and applies with `kubectl`. The tag is `<short sha>-<input digest>`: the digest covers the build context and Dockerfile, so an unchanged image keeps its tag (no rollout, cache hit) and every local edit gets a new tag (a dirty tree no longer reuses one tag). On minikube skaffold builds straight into the node's Docker daemon (local cluster detection), so there is no push or load step. a `before` deploy hook runs `preflight.sh` (platform and Secrets present, fails fast otherwise), `portForward` forwards `envoy-gateway-system/chess-gateway:80` to `127.0.0.1:18080` in `skaffold dev` and `skaffold run --port-forward=user`, and `statusCheck` waits up to 300s for the Deployments and the StatefulSet and prints failing pods' events. Skaffold also skips the build of an artifact whose digest is already in its local cache.
-
-For CI and production, use `skaffold build --file-output build.json` (with `--default-repo <registry>` and push) and `skaffold render --build-artifacts build.json --output manifests.yaml`, and let a GitOps controller apply the rendered manifests; `skaffold deploy` from CI needs cluster-admin credentials and has no drift detection.
+One platform tool goes away by deleting its file in `platform/argocd/` (see [Platform applications](#platform-applications)). Removing an env from the generator deletes its `Application` but not its resources (no `resources-finalizer` on the template, on purpose: a typo in the generator must not drop a database); delete the namespace to finish.
 
 ### Images
 
-All images build from the **repo root** as context, because the apps depend on workspace packages (`@chess/contract`, `@chess/ui`). Each Dockerfile runs `turbo prune <app> --docker`, installs from the pruned `json/` + `pnpm-lock.yaml` with pnpm (corepack, version from `packageManager`), then builds with `pnpm turbo run build --filter=<app>`. `pnpm-workspace.yaml` is part of the pruned output, so its `allowBuilds` list (bcrypt, prisma engines, ...) applies inside Docker too. The root `.dockerignore` keeps `node_modules`, build output, `.env` files and `deploy/` out of the context.
+All images build from the **repo root** as context, because the apps depend on workspace packages (`@chess/contract`, `@chess/ui`, `@chess/backend-kit`, `@chess/game-protocol`). Each Dockerfile runs `turbo prune <app> --docker`, installs from the pruned `json/` + `pnpm-lock.yaml` with pnpm (corepack, version from `packageManager`), then builds with `pnpm turbo run build --filter=<app>`. `pnpm-workspace.yaml` is part of the pruned output, so its `allowBuilds` list (bcrypt, prisma engines, ...) applies inside Docker too. The root `.dockerignore` keeps `node_modules`, build output, `.env` files and `deploy/` out of the context. CI builds with Buildx and a GitHub Actions layer cache per image.
 
-| Image                   | Dockerfile                                      | Contents                                                                                              |
-| ----------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `chess-backend`         | `apps/backend/Dockerfile.prod` target `runtime` | `pnpm deploy --prod` output + `dist` + generated Prisma client; runs core, game-svc overrides `args` |
-| `chess-backend-migrate` | `apps/backend/Dockerfile.prod` target `migrate` | Full workspace install; runs `prisma migrate deploy` (init container of `core`)                       |
-| `chess-frontend`        | `apps/frontend/Dockerfile`                      | Next.js standalone output; `node apps/frontend/server.js` on port 3000 as user `node`                 |
+| Image               | Dockerfile                                       | Contents                                                                                 |
+| ------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `chess-api`         | `apps/backend/api/Dockerfile` target `runtime`   | `pnpm deploy --prod` output + `dist` + generated Prisma client; runs `core`              |
+| `chess-api-migrate` | `apps/backend/api/Dockerfile` target `migrate`   | Full workspace install; runs `prisma migrate deploy` (init container of `core`)          |
+| `chess-game-svc`    | `apps/backend/game-svc/Dockerfile`               | `pnpm deploy --prod` output + `dist`; no Prisma, Stripe or Google SDKs (about a third of the api `node_modules`) |
+| `chess-frontend`    | `apps/frontend/Dockerfile`                       | Next.js standalone output; `node apps/frontend/server.js` on port 3000 as user `node`; same-origin bundle, one image for every env |
 
-```bash
-docker build -f apps/backend/Dockerfile.prod --target runtime -t <registry>/chess-backend:<tag> .
-docker build -f apps/backend/Dockerfile.prod --target migrate -t <registry>/chess-backend-migrate:<tag> .
-docker build -f apps/frontend/Dockerfile \
-  --build-arg NEXT_PUBLIC_API_HOST=https://api.example.com \
-  --build-arg NEXT_PUBLIC_WS_HOST=https://api.example.com \
-  --build-arg NEXT_PUBLIC_HOST=https://play.example.com \
-  -t <registry>/chess-frontend:<tag> .
-docker push <registry>/chess-backend:<tag>
-docker push <registry>/chess-backend-migrate:<tag>
-docker push <registry>/chess-frontend:<tag>
-
-helm upgrade --install bootstrap deploy/k8s/platform/charts/bootstrap -n kube-system -f my-secrets.yaml   # or create the same Secrets yourself / with External Secrets Operator
-
-cd deploy/k8s/apps
-kustomize edit set image chess-backend=<registry>/chess-backend:<tag> chess-backend-migrate=<registry>/chess-backend-migrate:<tag> chess-frontend=<registry>/chess-frontend:<tag>
-kubectl apply -k .
-```
-
-For a real domain also change the `frontend` HTTPRoute hostname in `apps/frontend.yaml` (or a kustomize patch) to the host baked into `NEXT_PUBLIC_HOST`.
+A new deployable service needs a Deployment in `base/`, its image in both overlays, a row in the `images` matrix and an entry in `IMAGES` in `.github/workflows/ci.yml`.
 
 ### Frontend build-time variables
 
-Next.js inlines every `NEXT_PUBLIC_*` variable into the JavaScript bundle during `next build`; setting them on the running container does nothing. They are therefore Docker build args (`ARG` -> `ENV` before the build), and the build fails if any is missing:
+Next.js inlines every `NEXT_PUBLIC_*` variable into the JavaScript bundle during `next build`; setting them on the running container does nothing. The defaults in `apps/frontend/Dockerfile` make the bundle host-independent:
 
-| Build arg              | Meaning                                  | `skaffold.yaml` value    |
-| ---------------------- | ---------------------------------------- | ------------------------ |
-| `NEXT_PUBLIC_API_HOST` | Base URL of core for REST                | `http://$CHESS_API_HOST:$CHESS_PUBLIC_PORT` |
-| `NEXT_PUBLIC_WS_HOST`  | Base URL of core for Socket.IO (`/game`) | `http://$CHESS_API_HOST:$CHESS_PUBLIC_PORT` |
-| `NEXT_PUBLIC_HOST`     | Public URL of the frontend itself        | `http://$CHESS_WEB_HOST:$CHESS_PUBLIC_PORT` |
+| Build arg              | Default | Effect |
+| ---------------------- | ------- | ------ |
+| `NEXT_PUBLIC_API_HOST` | `/api`  | REST calls go to `/api/...` on the page's own origin |
+| `NEXT_PUBLIC_WS_HOST`  | empty   | Socket.IO connects to the page's origin, namespace `/game`, path `/socket.io` |
+| `NEXT_PUBLIC_HOST`     | empty   | Links back into the app are relative |
 
-`CHESS_WEB_HOST` defaults to `chess.localhost`, `CHESS_API_HOST` to `api.chess.localhost`, `CHESS_PUBLIC_PORT` to `18080` (the local forward; `80` with `minikube tunnel`, `443` behind TLS) and `CHESS_PUBLIC_SCHEME` to `http`. `skaffold.yaml` reads them as build-arg templates; when `CHESS_WEB_HOST` is set, an `after` deploy hook patches the `frontend` HTTPRoute hostname to the same value, so the bundle and the route cannot drift (for a permanent domain prefer a kustomize overlay over the patch). One image is bound to one set of hosts: a different domain means a rebuild, and `skaffold deploy -a` reuses whatever hosts that build was made with.
-
-The backend side of the same URLs is plain config in `apps/config.yaml` (`chess-config`): `GOOGLE_REDIRECT_URL`, `STRIPE_CHECKOUT_SESSION_SUCCESS_URL`, `STRIPE_CHECKOUT_SESSION_CANCEL_URL`, set for `http://chess.localhost:18080`. Another host or port needs those three edited too (a kustomize overlay for a permanent domain).
+Pass build args only for a split-origin deployment (API on its own domain); `pnpm dev` keeps absolute URLs from `apps/frontend/.env.local`. The backend side of the public URLs is per env in the overlays' `configMapGenerator` (`GOOGLE_REDIRECT_URL`, `STRIPE_CHECKOUT_SESSION_SUCCESS_URL`, `STRIPE_CHECKOUT_SESSION_CANCEL_URL`); each env's Google redirect URL must also be registered in the Google console.
 
 ### Routing
 
-Both routes attach to the `chess` Gateway:
+Each env has one `HTTPRoute chess` on the platform Gateway, hostname `<env>.chess.localhost` (overlay patch):
 
-- `HTTPRoute frontend` (`apps/frontend.yaml`), hostname `chess.localhost`: every path goes to the `frontend` Service.
-- `HTTPRoute core` (`apps/gateway.yaml`), no hostname: catch-all for every other host, including `api.chess.localhost`, the bare gateway address and `localhost`. `/socket.io` without a request timeout, the rest with 30s. Unchanged from before the frontend existed.
+- `/socket.io` -> core, no request timeout, so WebSockets stay open.
+- `/api/*` -> core with the prefix stripped (`URLRewrite`, `ReplacePrefixMatch: /`), so core keeps its routes (`/auth/*`, `/user`, `/payments/*`); 30s timeout.
+- everything else -> frontend, 30s timeout.
 
-Routing is by host, not by path, because the paths collide: the frontend has a page at `/user` and core has `GET /user`, `/user/games` and `/user/payment/history`; core also serves `/auth/*` and `/payments/*` with no common prefix. A more specific hostname wins over the hostless route (the same way `kibana.localhost` and `headlamp.localhost` already work), so the frontend host never reaches core and vice versa. Browsers resolve `*.localhost` to `127.0.0.1`, where the skaffold/`forward.sh` port-forward (or `minikube tunnel`) listens. Core allows any CORS origin when `ENV=prod`, and sockets use the `websocket` transport, so the cross-origin API host needs nothing else.
+Before, routing was by host (`chess.localhost` -> frontend, `api.chess.localhost` -> core) because the paths collide: the frontend has a page at `/user` and core has `GET /user`. The `/api` prefix removes the collision, and one origin means one image for every env, no CORS preflight and same-site cookies. Trade-off: core does not see the public path, so any absolute URL it hands out must include `/api` (none today; a Stripe webhook would be `http://<env>.chess.localhost/api/payments/webhook`). Alternative: `app.setGlobalPrefix('api')` in Nest and no rewrite, which keeps the public and internal paths equal but couples core to the edge layout.
 
-core calls game-svc over gRPC at `GAME_SVC_GRPC_TARGET` (`dns:///game-svc-grpc:50051` in `apps/config.yaml`). The Service is headless on purpose: gRPC keeps one long-lived HTTP/2 connection, so a `ClusterIP` Service would pin each core pod to a single game-svc pod. With the headless Service the client resolves every pod IP and balances calls with `round_robin`, and retries a call once on `UNAVAILABLE`. game-svc drains in-flight calls on `SIGTERM` (`preStop` sleep, then a graceful gRPC shutdown), so a rolling update does not drop commands.
+core calls game-svc over gRPC at `GAME_SVC_GRPC_TARGET` (`dns:///game-svc-grpc:50051` in `chess-config`). The Service is headless on purpose: gRPC keeps one long-lived HTTP/2 connection, so a `ClusterIP` Service would pin each core pod to a single game-svc pod. With the headless Service the client resolves every pod IP and balances calls with `round_robin`, and retries a call once on `UNAVAILABLE`. game-svc drains in-flight calls on `SIGTERM` (`preStop` sleep, then a graceful gRPC shutdown), so a rolling update does not drop commands.
 
 Redis is the only broker left: game-svc writes `game.ended` to the `{chess}:events` stream, core's `history` consumer group reads it, and game-svc pushes socket events through the Redis emitter.
 
 Logs go to stdout as JSON; the `otel-agent` on the node tails them. Traces and metrics go over OTLP to `otel-agent.monitoring:4318`, whose Service has `internalTrafficPolicy: Local`, so a pod always reaches the agent on its own node. Sockets use the `websocket` transport only, so the `core` Service needs no session affinity.
 
-The listener is plain HTTP; for TLS add an HTTPS listener to `platform/gateway/chess-gateway.yaml` with a `certificateRefs` secret (cert-manager can issue it) and a hostname. Every host goes through the one gateway forward (see [Local cluster](#local-cluster-minikube)); no per-service port-forward is needed.
+The listener is plain HTTP; for TLS add an HTTPS listener to `platform/gateway/chess-gateway.yaml` with a `certificateRefs` secret (cert-manager can issue it) and a hostname.
 
 ## Web interfaces
 
 | UI       | Open with                                                                                                                           | Use it for                                                                                                                                                  |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kibana   | http://kibana.localhost:18080 (via the gateway forward; fallback `kubectl -n monitoring port-forward svc/kibana-kb-http 5601`)        | Traces and service map (Observability → APM), logs (Discover, `logs-*`), metrics (`metrics-*`). Dashboards **Chess overview** and the rest of the Chess set, rules under Stack Management → Rules. User `elastic` |
-| Headlamp | http://localhost:4466 (own forward in `skaffold dev` / `forward.sh`, `HEADLAMP_PORT` to change it), or http://headlamp.localhost:18080 via the gateway | Live pod state, restarts, events, container logs, shell into a pod                                                                                          |
+| Kibana   | http://kibana.localhost (with `minikube tunnel`; fallback `kubectl -n monitoring port-forward svc/kibana-kb-http 5601`)              | Traces and service map (Observability → APM), logs (Discover, `logs-*`), metrics (`metrics-*`). Dashboards **Chess overview** and the rest of the Chess set, rules under Stack Management → Rules. User `elastic` |
+| Headlamp | http://headlamp.localhost (fallback `kubectl -n kube-system port-forward svc/headlamp 4466:80`)                                      | Live pod state, restarts, events, container logs, shell into a pod                                                                                          |
+| Argo CD  | http://argocd.localhost, user `admin`, password from `argocd-initial-admin-secret` (see [Local cluster](#local-cluster-minikube))     | Sync state and diff per env, resource tree, rollout history, manual sync or rollback                                                                        |
 
 Kibana `elastic` password:
 
@@ -208,7 +259,7 @@ kubectl -n monitoring get secret elasticsearch-es-elastic-user -o jsonpath='{.da
 
 ### Kibana dashboards
 
-`apps/backend/observability/kibana/chess-dashboards.ndjson` holds five dashboards, split by audience and by the question they answer rather than one wall of panels. A links bar on each one jumps to the others and keeps the time range and filters; the **Service** control filters by `resource.attributes.service.name`.
+`platform/charts/telemetry-init/files/chess-dashboards.ndjson` holds five dashboards, split by audience and by the question they answer rather than one wall of panels. A links bar on each one jumps to the others and keeps the time range and filters; the **Service** control filters by `resource.attributes.service.name`.
 
 | Dashboard                        | For                 | Default range              | Content                                                                                                                                    |
 | -------------------------------- | ------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -228,9 +279,9 @@ Kubernetes and Postgres metrics are collected (see [Cluster metrics](#cluster-me
 
 To change the dashboard or a rule, edit it in Kibana, export it (Stack Management → Saved objects → Export, or `POST /api/saved_objects/_export`) and replace the NDJSON file. Keep the ids (`chess-backend`, `chess-game`, `chess-messaging`, `chess-runtime`, `chess-troubleshooting`, `chess-metrics-otel`, rule ids `chess-*`) so imports overwrite instead of duplicating.
 
-Headlamp sign-in: `deploy/k8s/headlamp-token.sh` copies the token of ServiceAccount `kube-system/headlamp-admin` (bound to `cluster-admin` by the `headlamp` release) to the clipboard, or prints it when piped. The token comes from the Secret `headlamp-admin-token` (type `kubernetes.io/service-account-token`), so it never expires and survives restarts: convenient locally, wrong for a shared cluster, where you would use `kubectl create token headlamp-admin -n kube-system --duration=1h`, a narrower ClusterRole (`view`), or OIDC. Rotate it with `kubectl -n kube-system delete secret headlamp-admin-token` and a `helmfile -l name=headlamp apply`. The Headlamp pod's own ServiceAccount `headlamp` has no binding, so a shell in that pod does not get cluster-admin.
+Headlamp sign-in: `kubectl --context minikube -n kube-system create token headlamp-admin --duration=8h | pbcopy` issues a token for ServiceAccount `kube-system/headlamp-admin` (bound to `cluster-admin` by the `headlamp` release) through the TokenRequest API. It expires after the given duration and is never stored in the cluster, so there is nothing to rotate or leak from etcd; sign in again when it expires. For a shared cluster use a narrower ClusterRole (`view`) or OIDC. The Headlamp pod's own ServiceAccount `headlamp` has no binding, so a shell in that pod does not get cluster-admin.
 
-Dead events: `kubectl -n chess exec statefulset/redis -- redis-cli -a "$REDIS_PASSWORD" XRANGE '{chess}:events:dead' - +`.
+Dead events: `kubectl -n chess-dev exec statefulset/redis -- redis-cli -a "$REDIS_PASSWORD" XRANGE '{chess}:events:dead' - +`.
 
 ## Alerts
 
@@ -248,7 +299,7 @@ Domain rejections such as "Not your turn" count as outcome `error`, not `timeout
 
 ### Kibana ES|QL rules
 
-The alerts are Elasticsearch query rules in ES|QL mode (`apps/backend/observability/kibana/chess-alerts.rules.ndjson`, ids `chess-*`, tags `chess` + severity). Each runs every minute over a 2m (clock leader) or 5m window and fires when the query returns a row; `ChessEventLag` creates one alert per consumer group (`groupBy: row`). They were ported from the removed `PrometheusRule chess`: Prometheus `for:` maps to the rule's alert delay (consecutive matching runs): 1 for the clock leader, 10 for move latency, 5 for the rest. The clock-leader query `COALESCE`s a missing series to 0, which replaces `absent()`.
+The alerts are Elasticsearch query rules in ES|QL mode (`platform/charts/telemetry-init/files/chess-alerts.rules.ndjson`, ids `chess-*`, tags `chess` + severity). Each runs every minute over a 2m (clock leader) or 5m window and fires when the query returns a row; `ChessEventLag` creates one alert per consumer group (`groupBy: row`). They were ported from the removed `PrometheusRule chess`: Prometheus `for:` maps to the rule's alert delay (consecutive matching runs): 1 for the clock leader, 10 for move latency, 5 for the rest. The clock-leader query `COALESCE`s a missing series to 0, which replaces `absent()`.
 
 | PromQL (removed)                                                            | ES\|QL                                                                                                                             |
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -321,43 +372,45 @@ spec:
         - name: OTEL_SEMCONV_STABILITY_OPT_IN
           value: http
         - name: OTEL_RESOURCE_ATTRIBUTES
-          value: service.namespace=chess,k8s.pod.name=$(POD_NAME)
+          value: service.namespace=chess,deployment.environment.name=$(DEPLOYMENT_ENVIRONMENT),k8s.pod.name=$(POD_NAME)
 ```
 
-The agent only tails `/var/log/pods/chess_*`; add a namespace to `config.receivers.file_log.include` in `platform/values/otel-agent.yaml` to collect it.
+The agent only tails `/var/log/pods/chess-*_*` (every env namespace); add a pattern to `config.receivers.file_log.include` in `platform/values/otel-agent.yaml` to collect another namespace. The Postgres scrape in `platform/values/otel-cluster.yaml` lists the env namespaces too.
 
 ## Secrets and variables
 
-No script and no plaintext file is needed: `helmfile apply` creates every Secret inside the cluster, and skaffold only references them.
+No secret material is in Git and no plaintext file is needed beyond the optional `secrets.local.yaml`: passwords are generated in the cluster, and the env manifests only reference Secrets by name.
 
 | Secret / config | Keys | Created by |
 | --- | --- | --- |
-| `chess/chess-secrets` | `JWT_SECRET`, `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `SG_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_SECRET` (envFrom in core) | `bootstrap`: `JWT_SECRET` generated once; the rest from `app:` in `deploy/k8s/secrets.local.yaml`, empty when the file is missing |
-| `chess/redis-credentials` | `password`, `uri` (`REDIS_URL` of core and game-svc; Redis `--requirepass`) | `bootstrap`, generated once |
-| `chess/postgres-app` | `username`, `password`, `uri`, `host`, `dbname`, ... (`DATABASE_URL` of core and migrate) | CloudNativePG |
-| `monitoring/otel-writer-user`, `otel-writer-role` | Elasticsearch file-realm user and role for `otel-gateway` | `bootstrap`, generated once |
+| `<env>/redis-credentials` | `password`, `uri` (`REDIS_URL` of core and game-svc; Redis `--requirepass`) | `ExternalSecret` from `Password` generator `redis-password`, `refreshPolicy: CreatedOnce` |
+| `<env>/chess-jwt` | `JWT_SECRET` (envFrom in core) | `ExternalSecret` from generator `jwt-secret`, created once |
+| `<env>/chess-third-party` | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `SG_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_SECRET` (envFrom in core) | `ExternalSecret` copying `secrets/chess-third-party` through `ClusterSecretStore local`, refreshed hourly |
+| `<env>/ghcr-pull` | `.dockerconfigjson` (`imagePullSecrets` of every pod) | `ExternalSecret` templating `secrets/ghcr-pull`, refreshed hourly |
+| `<env>/postgres-app` | `username`, `password`, `uri`, `host`, `dbname`, ... (`DATABASE_URL` of core and migrate) | CloudNativePG |
+| `<env>/chess-config-<hash>` | `ENV`, `DEPLOYMENT_ENVIRONMENT`, JWT lifetimes, `GAME_SVC_GRPC_TARGET`, OTel intervals, redirect URLs | `configMapGenerator` in `base/`, merged by the overlay |
+| `secrets/chess-third-party`, `secrets/ghcr-pull` | source values for the env Secrets above | `bootstrap`, from `app:` and `ghcr:` in `secrets.local.yaml` (empty when the file is missing) |
+| `argocd/chess-repo` | `type`, `url`, `sshPrivateKey` (label `argocd.argoproj.io/secret-type: repository`) | `bootstrap`, from `argocd:` in `secrets.local.yaml`, only when a key is set |
+| `monitoring/otel-writer-user`, `otel-writer-role` | Elasticsearch file-realm user and role for `otel-gateway` | `telemetry` app: `ExternalSecret` from generator `otel-writer-password`, created once; the role is a plain Secret in Git |
 | `monitoring/elasticsearch-es-elastic-user` | Kibana `elastic` password | ECK |
-| `kube-system/headlamp-admin-token` | Headlamp token | Token controller |
-| `chess/chess-config` | `ENV`, JWT lifetimes, `GAME_SVC_GRPC_TARGET`, OTel intervals, redirect URLs | `apps/config.yaml` |
 | Pod env | `PORT`, `HEALTH_PORT`, `GRPC_PORT`, `OTEL_*`, `POD_NAME` | Deployments |
 
-Third-party keys (only for payments, mail or Google sign-in):
+Change a third-party key or the GHCR token:
 
 ```bash
-cp deploy/k8s/secrets.local.example.yaml deploy/k8s/secrets.local.yaml   # gitignored; fill in
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl -l name=bootstrap apply
-kubectl -n chess rollout restart deploy/core                                # pods read Secrets only at start
+helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl -l name=bootstrap apply                        # after editing secrets.local.yaml
+kubectl -n chess-dev annotate externalsecret chess-third-party force-sync="$(date +%s)" --overwrite  # instead of waiting up to 1h
+kubectl -n chess-dev rollout restart deploy/core                                                     # pods read Secrets only at start
 ```
 
-Read a generated value: `kubectl -n chess get secret redis-credentials -o jsonpath='{.data.password}' | base64 -d`. Rotate one: delete the Secret and re-apply `bootstrap` (for Redis also `kubectl -n chess rollout restart statefulset/redis`, it keeps the password it started with).
+Rotate a generated password: delete the target Secret (`kubectl -n chess-dev delete secret redis-credentials`); ESO generates a new one. Then restart Redis and the apps (Redis keeps the password it started with).
 
-The Secret names and keys are the contract with the apps. For production, `secrets.mode` in the chart is the switch: `generate` (default) renders the Secrets above; an `external` mode would render External Secrets Operator `ExternalSecret`s with the same names and keys instead, and nothing in `apps/` changes.
+Why ESO with generators instead of a Helm `lookup` that reuses an existing Secret: it works under Argo CD (which renders without cluster access), every env gets its own passwords from the same manifest, and the source store is swappable: replace `ClusterSecretStore local` with Vault, AWS Secrets Manager or GCP Secret Manager and no `ExternalSecret` changes. Trade-offs: a generated password exists only in its cluster (recreating an env generates new ones, which is fine because Redis keeps none on disk and CloudNativePG owns the Postgres credentials), and ESO becomes a dependency of every rollout of a new env. Alternatives: Sealed Secrets (encrypted in Git, re-seal everything when the cluster key changes), SOPS with KSOPS or helm-secrets (encrypted in Git, the key lives with CI and Argo CD).
 
 ## Local development
 
-There is no docker compose stack any more: the cluster is the only local environment, so dev and k8s cannot drift (one telemetry pipeline, one set of manifests, one secret source).
+Day-to-day development runs on the host: `docker compose up -d --wait` (root `compose.yaml`: Postgres, Redis, `--profile otel` for Grafana LGTM) and `pnpm dev` (`turbo watch`). The cluster is for testing deployments, not for the edit loop.
 
-- `skaffold dev` from the repo root after `helmfile ... apply`: rebuilds only the images whose inputs changed and redeploys. A backend change rebuilds the production image (`turbo prune` + `pnpm install` layers stay cached), which is slower than `start:dev` with a mounted `src/`.
-- Run a service on the host against the cluster: `kubectl -n chess port-forward svc/redis 6379` and `kubectl -n chess port-forward svc/postgres-rw 5432`, then `pnpm --filter backend start:dev` with `DATABASE_URL` / `REDIS_URL` pointing at `localhost` and the URLs from `kubectl -n chess get secret postgres-app -o jsonpath='{.data.uri}' | base64 -d` and `redis-credentials` (replace the host with `localhost`). OTLP: `kubectl -n monitoring port-forward svc/otel-agent 4318` (logs stay on your terminal, use `LOG_FORMAT=pretty`).
-- Integration tests still use `apps/backend/test/docker-compose-db.yml` (throwaway Postgres for `test:integration:local`); CI uses service containers.
-- The full stack requests about 8 GiB; start minikube with at least `--memory 11g` (Docker Desktop needs that much plus its own overhead).
+- Run a service on the host against an env: `kubectl -n chess-dev port-forward svc/redis 6379` and `kubectl -n chess-dev port-forward svc/postgres-rw 5432`, then `pnpm --filter api start:dev` (and `pnpm --filter game-svc start:dev`) with `DATABASE_URL` / `REDIS_URL` pointing at `localhost` and the URLs from `kubectl -n chess-dev get secret postgres-app -o jsonpath='{.data.uri}' | base64 -d` and `redis-credentials` (replace the host with `localhost`). OTLP: `kubectl -n monitoring port-forward svc/otel-agent 4318` (logs stay on your terminal, use `LOG_FORMAT=pretty`).
+- Integration tests: `pnpm test:integration` recreates the compose `postgres-test` / `redis-test` containers (profile `test`, tmpfs) and runs every package's `test:integration`; CI runs the same compose services.
+- The platform plus two envs requests about 9 GiB; start minikube with at least `--memory 11g` (Docker Desktop needs that much plus its own overhead). `components/local-sizing` keeps each env at roughly 0.7 GiB of requests.

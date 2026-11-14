@@ -8,7 +8,7 @@ Shared language between frontend and backend. Owned by the backend team.
 - `src/socket/types.ts`: payload types per event, plus `ServerToClientEvents` / `ClientToServerEvents` maps for typed sockets.
 - `src/rest/`: request/response types per REST route (auth, user, payments).
 
-Not here: the gRPC `.proto` (internal core <-> game-svc, stays in `apps/backend/src/proto`), `class-validator` DTOs, Nest or Prisma types. Zero runtime dependencies; the only runtime code is the enums.
+Not here: the gRPC `.proto` (internal core <-> game-svc, lives in `packages/game-protocol`), `class-validator` DTOs, Nest or Prisma types. Zero runtime dependencies; the only runtime code is the enums.
 
 ## Rules
 

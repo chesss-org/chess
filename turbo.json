@@ -7,8 +7,12 @@
     },
     "build": {
       "dependsOn": ["^build", "generate"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "storybook-static/**"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
       "env": ["NEXT_PUBLIC_*"]
+    },
+    "build-storybook": {
+      "dependsOn": ["^build"],
+      "outputs": ["storybook-static/**"]
     },
     "typecheck": {
       "dependsOn": ["^build", "generate"]
@@ -19,8 +23,20 @@
     "test:unit": {
       "dependsOn": ["^build", "generate"]
     },
+    "db:test": {
+      "dependsOn": ["generate"],
+      "cache": false
+    },
+    "test:integration": {
+      "dependsOn": ["^build", "generate", "db:test"],
+      "cache": false
+    },
+    "test:e2e": {
+      "dependsOn": ["^build", "generate", "db:test"],
+      "cache": false
+    },
     "dev": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "generate"],
       "cache": false,
       "persistent": true
     }

@@ -1,8 +1,19 @@
 # chess_backend
 
-NestJS 12 API + Socket.IO game server for an online chess app, deployed as two processes from one codebase: core (`src/main.ts`: REST, Socket.IO gateway, game history) and game-svc (`src/game-service/main.ts`: game rules, Redis state, clocks, gRPC server). core calls game-svc over gRPC; game-svc answers through gRPC replies, Redis Stream events and Socket.IO emits via Redis. Postgres via Prisma 7, Redis (state, read models, streams, pub/sub), Stripe top-ups, Google OAuth, OpenTelemetry (traces, metrics, logs). Frontend lives in `../chess_frontend`.
+NestJS 12 backend for an online chess app: one workspace package per service, each with its own `package.json`, image and k8s workload. `api/` (package `api`, k8s workload `core`: REST, Socket.IO gateway, game history, Postgres via Prisma 7, Stripe, Google OAuth) calls `game-svc/` (package `game-svc`: game rules, Redis state, clocks, gRPC server) over gRPC; game-svc answers through gRPC replies, Redis Stream events and Socket.IO emits via Redis. Shared code lives in packages, never in a sibling app:
 
-See [MAP.md](MAP.md) for the module layout, REST routes, WebSocket events and data model. Workspace-wide rules, the cross-repo contract and shared agents/commands are in [../CLAUDE.md](../CLAUDE.md).
+| Package | What goes there |
+| --- | --- |
+| `@chess/backend-kit` (`packages/backend-kit`) | Service-agnostic Nest infrastructure: `/logger`, `/telemetry`, `/otel` (side-effect import, first line of every `main.ts`), `/redis` (client, keys, errors), `/health` (`HealthModule.forRoot({ probes })`, `ReadinessProbe`), `/messaging` (`EventStream`, integration events) |
+| `@chess/game-protocol` (`packages/game-protocol`) | What api and game-svc agree on: `proto/` + `src/generated` (`/generated/*`), `/grpc` (proto paths, loader/channel options, HttpException <-> gRPC status), and from the root entry the command types (`GameCommands`, `ClientIdentity`), command DTOs, read-model views, socket rooms and namespace types |
+| `@chess/backend-config` (`packages/backend-config`) | `tsconfig.base.json` and the ESLint base (`backendConfig(dirname, ...extra)`) every backend package extends |
+| `@chess/contract` (`packages/contract`) | Frontend <-> backend socket and REST types |
+
+`contract-tests/` (package `backend-contract-tests`) holds the integration tests that need both services' code in one process: gRPC round trip (game-svc server + api `GameClient`), Redis emitter -> Redis adapter, views rebuild -> `GameReadModel`. It depends on both apps, so turbo reruns it when either changes. Apps never import each other in `src/`.
+
+A new service: copy `game-svc/` (package.json, nest-cli, tsconfig, eslint.config.mjs, Dockerfile, `.env.sample`), depend on `@chess/backend-kit` and only the protocol packages it speaks, add a Deployment to `deploy/k8s/base` (and its `kustomization.yaml`), its image to both overlays, and a row to the `images` matrix and `IMAGES` in `.github/workflows/ci.yml`.
+
+See [MAP.md](MAP.md) for the module layout, REST routes, WebSocket events and data model. Workspace-wide rules, the cross-repo contract and shared agents/commands are in [../../CLAUDE.md](../../CLAUDE.md).
 
 ## Purpose and review stance
 
@@ -14,24 +25,26 @@ This is an **educational** pet project; the owner is studying system design and 
 
 ## Commands
 
+From the repo root (each app reads its own `.env`, copied from its `.env.sample`, whose URLs match `compose.yaml`):
+
 ```bash
-npm run start:dev          # core in watch mode, needs .env (copy .env.sample)
-npm run start:game-svc     # game-svc in watch mode (gRPC on GRPC_PORT 50051, health on HEALTH_PORT 9300)
-npm run proto              # buf lint + regenerate src/generated from src/proto
-npm run views:rebuild      # after build: rebuild Redis read models from game snapshots
-npm run build              # nest build -> dist/
-npm run typecheck          # tsc --noEmit over src, test, prisma
-npm run lint               # eslint (flat config, type-aware); lint:fix to autofix
-npm run test:unit          # jest, test/**/*.test.ts, no DB needed
-npm run test:integration   # *.int-test.ts, needs Postgres at DATABASE_URL
-npm run test:integration:local  # spins up test/docker-compose-db.yml, uses test/.env
-npm run test:e2e           # *.e2e-test.ts, needs running server + DB
-npx prisma generate        # after editing prisma/schema.prisma
-npx prisma migrate dev     # create a migration
-npx prisma db seed -- --env test
+docker compose up -d --wait                  # Postgres + Redis for dev
+pnpm dev                                     # turbo watch: api + game-svc (+ frontend), restarts on @chess/* rebuilds
+pnpm --filter api start:dev                  # core in watch mode, apps/backend/api/.env
+pnpm --filter game-svc start:dev             # game-svc in watch mode (gRPC on GRPC_PORT 50051, health on HEALTH_PORT 9300), apps/backend/game-svc/.env
+pnpm --filter @chess/game-protocol proto     # buf lint + regenerate src/generated from proto/
+pnpm --filter game-svc views:rebuild         # after build: rebuild Redis read models from game snapshots
+pnpm turbo run build --filter=api            # builds @chess/* deps first, then nest build -> dist/
+pnpm turbo run typecheck lint test:unit --filter=api --filter=game-svc --filter=@chess/backend-kit --filter=@chess/game-protocol
+pnpm test:integration                        # fresh compose postgres-test (:5433, tmpfs) + redis-test (:6391), api db:test, every *.int-test.ts
+pnpm turbo run test:e2e --filter=api         # *.e2e-test.ts on the same test DB; 9 of 20 fail today, not run in CI
+pnpm --filter api test:cov                   # unit tests with coverage of src/
+pnpm --filter api generate                   # after editing api/prisma/schema.prisma
+pnpm --filter api exec prisma migrate dev    # create a migration
+pnpm --filter api exec prisma db seed -- --env test
 ```
 
-Single test file: `NODE_OPTIONS=--experimental-vm-modules npx jest test/game/game.service.test.ts`. Redis-backed `*.int-test.ts` files (repository, clock, event stream, gRPC round trip, socket emitter, views rebuild) only need `REDIS_URL` (Redis ≥ 8.2 for `XADD … ACKED`).
+Single test file: `cd apps/backend/game-svc && NODE_OPTIONS=--experimental-vm-modules npx jest test/game/game.service.test.ts`. Redis-backed `*.int-test.ts` files (repository, clock, event stream, gRPC round trip, socket emitter, views rebuild) only need `REDIS_URL` (Redis ≥ 8.2 for `XADD … ACKED`). Every `test:integration` / `test:e2e` script loads the root `integration.env` (`node --env-file`, test-only values, OTel off); variables already set in the shell win. Tests import `@chess/*` packages from `dist/`, so build them first (turbo does it through `^build`).
 
 ## Toolchain facts that bite
 
@@ -40,29 +53,30 @@ Single test file: `NODE_OPTIONS=--experimental-vm-modules npx jest test/game/gam
 - `tsconfig.json` uses `module: nodenext` + `isolatedModules`. Re-export types with `export type`, and use `import type` for types that only appear in decorated signatures (TS1272).
 - CommonJS deps that tests spy on (`bcrypt`, `@sendgrid/mail`) are imported with a default import (`import bcrypt from 'bcrypt'`), not `import * as`. Namespace imports produce frozen objects and break `jest.spyOn`.
 - Prisma 7: the connection URL lives in `prisma.config.ts`, not in `schema.prisma`. `PrismaService` and `prisma/seed.ts` connect through `@prisma/adapter-pg`.
-- Cache is `@nestjs/cache-manager` + Keyv (`@keyv/redis`), configured in `src/app.module.ts`.
+- Cache is `@nestjs/cache-manager` + Keyv (`@keyv/redis`), configured in `api/src/app.module.ts`.
+- Shared packages are compiled (`dist/`) and must stay single-instance with the apps: `@nestjs/*`, `class-validator`, `@grpc/grpc-js` and `rxjs` are `peerDependencies` there (plus `devDependencies` for their own build), never plain `dependencies`. Two copies of `@nestjs/common` break `instanceof HttpException` in filters; two copies of `class-validator` make `ValidationPipe` skip the DTO rules silently. Check with `node -p "require('fs').realpathSync(require.resolve('@nestjs/common/package.json'))"` from each package.
 - `StripeService.stripe` is created lazily, because Stripe 23 throws on an empty key. `apiVersion` is pinned to `2022-11-15` via a cast; changing it changes webhook payload shapes.
 - Do not enable `@typescript-eslint/consistent-type-imports` here: with `emitDecoratorMetadata`, turning a DI constructor param into `import type` silently breaks Nest injection.
 
 ## Conventions
 
-- One Nest module per domain: `auth`, `user`, `gateway`, `payments`, `game-history` in core; `game` + `game-service` in game-svc. Each has `*.controller.ts` / `*.gateway.ts`, `*.service.ts`, and a `model.ts` / `*.model.ts` that wraps Prisma.
+- One Nest module per domain: `auth`, `user`, `gateway`, `payments`, `game-history`, `game-read`, `health` in api; `game` + `transport` in game-svc. Each has `*.controller.ts` / `*.gateway.ts`, `*.service.ts`, and a `model.ts` / `*.model.ts` that wraps Prisma.
 - DTOs are `class-validator` classes in `<module>/dto/`, re-exported from `dto/index.ts`.
 - Live game state is in Redis (`GameRepository`), never in process memory, so any instance can serve any socket. Change a game only through `GameRepository.update(id, mutate)`: `mutate` may run several times on conflict, so keep it free of side effects (emit and record metrics after it returns).
-- `src/game` must not import from `src/gateway` (and vice versa, except types in `game.contract.ts`, `dto` and `src/domain`). core writes only through `GameClient` commands and reads only through `GameReadModel` (`src/game-read`), never game snapshot keys; add a command by extending `GameCommands` in `game.contract.ts`, a handler in `game-service/game.commands.ts`, and a method in `gateway/game.client.ts`. A new read model goes into the save script in `infrastructure/game/game.repository.ts` (same transaction as the snapshot) and into `views.rebuild.ts`.
-- Game pushes come from game-svc: mutate the aggregate through a `Game` method that records a `GameDomainEvent`, and map the event to emits in `game-service/socket.publisher.ts` (Redis emitter -> Redis adapter on core). The core gateway emits no game events itself; `SocketNotifier` only covers connect/reconnect presence. Address emits to `user:<id>` / `game:<id>` rooms, never socket references.
+- api and game-svc share only `@chess/game-protocol` and `@chess/backend-kit`. core writes only through `GameClient` commands and reads only through `GameReadModel` (`api/src/game-read`), never game snapshot keys; add a command by extending `GameCommands` in `game-protocol/src/game.contract.ts` (+ the rpc in `proto/`), a handler in `game-svc/src/transport/game.commands.ts`, and a method in `api/src/gateway/game.client.ts`. A new read model gets its shape in `game-protocol/src/views.ts`, goes into the save script in `game-svc/src/infrastructure/game/game.repository.ts` (same transaction as the snapshot) and into `game-svc/src/views.rebuild.ts`. The game aggregate (`game-svc/src/domain`) is private to game-svc; api has its own `Client` (`api/src/gateway/entities/Client.ts`) and talks in `ClientIdentity`.
+- Game pushes come from game-svc: mutate the aggregate through a `Game` method that records a `GameDomainEvent`, and map the event to emits in `game-svc/src/transport/socket.publisher.ts` (Redis emitter -> Redis adapter on core). The core gateway emits no game events itself; `SocketNotifier` only covers connect/reconnect presence. Address emits to `user:<id>` / `game:<id>` rooms, never socket references.
 - A game turning `ended` appends `game.v1.ended` to `{chess}:events` in the same Lua script (`MAXLEN ~ … ACKED`, Redis ≥ 8.2). `GameHistoryConsumer` (consumer group `history`, via `EventStream`) persists it, only if both players are authorized. A new consumer is a new group name; a new event is a new `EventType` value, versioned (`game.v2.…`) when its payload changes incompatibly.
 - Redis must run with AOF (`appendonly yes`), or stream entries and live games are lost on a Redis restart.
-- gRPC contract: edit `src/proto/**`, run `npm run proto` (buf lint + ts-proto into `src/generated`, committed), and keep it wire-compatible (`npm run proto:breaking`). Never reuse a field number. Map proto <-> contract types in `game.grpc.controller.ts` (server) and `game.client.ts` (client); keep `HttpException`s in game-svc, `HttpToGrpcFilter` carries them to core.
+- gRPC contract: edit `packages/game-protocol/proto/**`, run `pnpm --filter @chess/game-protocol proto` (buf lint + ts-proto into `src/generated`, committed), and keep it wire-compatible (`pnpm --filter @chess/game-protocol proto:breaking`, against `dev`). Never reuse a field number. Map proto <-> contract types in `game.grpc.controller.ts` (server) and `game.client.ts` (client); keep `HttpException`s in game-svc, `HttpToGrpcFilter` carries them to core.
 - `@nestjs/microservices` must match the exact version of `@nestjs/core`; a newer microservices calls core methods that don't exist yet. The gRPC microservice is connected with `deferInitialization: true`, otherwise global filters/interceptors added after `connectMicroservice` are silently ignored.
 - Commands are not idempotent: the client retries only on `UNAVAILABLE` (call never reached a server). Never add `DEADLINE_EXCEEDED` to `retryableStatusCodes`.
-- Layers: `src/domain` (pure game model), `src/<module>` (application/transport), `src/infrastructure` (Redis, Prisma, gRPC, streams, OTel, Stripe, mail, sockets). `src/domain` must not import infrastructure, generated code or app modules.
-- Service and layer boundaries are enforced by `eslint-plugin-boundaries` in `eslint.config.mjs` (`boundaries/dependencies`, default disallow, last matching policy wins). Elements: `domain`, `generated`, `infra` (`src/infrastructure/*`), `game-infra` (`src/infrastructure/game`), `game`, `game-svc` (`src/game-service`), `module` (every other `src/*`), `root` (`src/*.ts`). File categories: `controller` (`*.controller.ts`, `*.gateway.ts`), `service` (`src/*/*.service.ts`), `repository` (`*.model.ts`, `model.ts`, `*.repository.ts`). A new top-level folder in `src` is a new element: classify it there first.
+- Layers in game-svc: `src/domain` (pure game model), `src/game` (application), `src/transport` (gRPC controllers, filter, interceptor, socket emitter/publisher), `src/infrastructure/game` (Redis store, clock, events, metrics). In api: `src/<module>` (application/transport) and `src/infrastructure` (Prisma, Stripe, mail, Socket.IO adapter). `src/domain` must not import `@chess/backend-kit`, `@chess/game-protocol`, infrastructure libraries or other layers.
+- Service and layer boundaries are enforced by `eslint-plugin-boundaries` in each app's `eslint.config.mjs` (`boundaries/dependencies`, default disallow, last matching policy wins). game-svc elements: `domain`, `game`, `transport`, `game-infra` (`src/infrastructure/game`), `root` (`src/*.ts`). api elements: `infra` (`src/infrastructure/*`), `module` (every other `src/*`), `root`. File categories: `controller` (`*.controller.ts`, `*.gateway.ts`), `service` (`src/*/*.service.ts`), `repository` (`*.model.ts`, `model.ts`, `*.repository.ts`). A new top-level folder in `src` is a new element: classify it there first. Importing a sibling app (`api`, `game-svc`) from `src/` is a lint error.
 - Boundary rules have no exceptions: no `eslint-disable` for `boundaries/*` or `max-classes-per-file`. If a new rule needs a baseline, use ESLint bulk suppressions (`--suppress-rule`) and prune them as the code gets fixed.
-- `src/infrastructure/telemetry/otel.ts` must stay the first import in `src/main.ts`, or auto-instrumentation misses modules required before it.
+- `import '@chess/backend-kit/otel'` must stay the first import in every service's `src/main.ts`, or auto-instrumentation misses modules required before it.
 - Logs go to stdout as one JSON line per entry (`LoggerService`, winston); the OTel SDK sends only traces and metrics. `instrumentation-winston` injects `trace_id`/`span_id` and has `disableLogSending: true`. Never add a log exporter or file transport: the node agent tails stdout. `LOG_FORMAT=pretty` is for a local terminal only.
 - Socket.IO event names, socket payload types and REST request/response types come from `@chess/contract` (`packages/contract`, owned by backend); never hardcode event strings. `class-validator` DTOs stay here and `implements` the contract type, so drift is a compile error. Contract changes are additive only; rebuild it (`pnpm --filter @chess/contract build`) before typecheck/test when running outside turbo.
-- Prettier: single quotes, trailing commas. Tests live in `test/` and mirror `src/`.
+- Prettier: single quotes, trailing commas. Tests live in each package's `test/` and mirror its `src/`; a test that needs both services goes to `contract-tests/`.
 
 ## Single responsibility and SOLID
 

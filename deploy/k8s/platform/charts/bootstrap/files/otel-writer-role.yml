@@ -1,5 +1,0 @@
-otel_writer:
-  cluster: [monitor]
-  indices:
-    - names: ['logs-*', 'metrics-*', 'traces-*']
-      privileges: [auto_configure, create_doc]

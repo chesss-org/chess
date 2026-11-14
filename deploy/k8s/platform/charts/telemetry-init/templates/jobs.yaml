@@ -13,7 +13,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/scripts: {{ .root.Values.scripts | toJson | sha256sum }}
+        checksum/scripts: {{ (.root.Files.Glob "files/*").AsConfig | sha256sum }}
     spec:
       restartPolicy: Never
       containers:

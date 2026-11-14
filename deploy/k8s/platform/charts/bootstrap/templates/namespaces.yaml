@@ -1,4 +1,4 @@
-{{- range list "chess" "monitoring" }}
+{{- range list "secrets" }}
 ---
 apiVersion: v1
 kind: Namespace

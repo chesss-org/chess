@@ -1,0 +1,74 @@
+{
+  "name": "game-svc",
+  "version": "0.0.1",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "prebuild": "rimraf dist",
+    "build": "nest build",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "start": "nest start",
+    "dev": "nest start",
+    "start:dev": "nest start --watch",
+    "start:debug": "nest start --debug --watch",
+    "start:prod": "node dist/main",
+    "views:rebuild": "node dist/views.rebuild",
+    "lint": "eslint \"{src,test}/**/*.ts\"",
+    "lint:fix": "eslint \"{src,test}/**/*.ts\" --fix",
+    "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest --verbose --detectOpenHandles --forceExit",
+    "test:unit:watch": "NODE_OPTIONS=--experimental-vm-modules jest --watch --verbose --detectOpenHandles",
+    "test:integration": "node --env-file=../../../integration.env --experimental-vm-modules node_modules/jest/bin/jest.js -c ./test/jest-integration.json --verbose --detectOpenHandles",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@chess/backend-kit": "workspace:*",
+    "@chess/contract": "workspace:*",
+    "@chess/game-protocol": "workspace:*",
+    "@grpc/grpc-js": "^1.14.6",
+    "@grpc/proto-loader": "^0.8.1",
+    "@nestjs/common": "^12.1.2",
+    "@nestjs/config": "^12.0.1",
+    "@nestjs/core": "^12.1.2",
+    "@nestjs/microservices": "^12.1.2",
+    "@nestjs/platform-express": "^12.1.2",
+    "@opentelemetry/api": "^1.9.1",
+    "@socket.io/redis-emitter": "^5.1.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "ioredis": "^5.11.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@chess/backend-config": "workspace:*",
+    "@faker-js/faker": "^10.6.0",
+    "@nestjs/cli": "^12.0.8",
+    "@nestjs/schematics": "^12.0.6",
+    "@nestjs/testing": "^12.1.2",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.15.0",
+    "eslint": "^10.12.0",
+    "eslint-import-resolver-typescript": "^4.4.5",
+    "eslint-plugin-boundaries": "^7.4.1",
+    "jest": "^30.5.2",
+    "prettier": "^3.9.10",
+    "rimraf": "^6.1.3",
+    "ts-jest": "^29.4.14",
+    "typescript": "~6.0.2"
+  },
+  "jest": {
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "rootDir": "test",
+    "transform": {
+      "^.+\\.(t|j)s$": "ts-jest"
+    },
+    "testEnvironment": "node"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
