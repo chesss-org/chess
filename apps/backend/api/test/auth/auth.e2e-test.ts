@@ -11,7 +11,6 @@ import { PrismaService } from '../../src/infrastructure/prisma/prisma.service';
 import { faker } from '@faker-js/faker';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 
-jest.mock('axios', () => null);
 jest.mock('bcrypt');
 
 describe('Auth e2e', () => {

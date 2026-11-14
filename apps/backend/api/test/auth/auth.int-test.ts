@@ -10,7 +10,6 @@ jest.mock('googleapis', () => {
     },
   };
 });
-jest.mock('axios', () => null);
 import { JwtModule } from '@nestjs/jwt';
 import bcrypt from 'bcrypt';
 import { Test } from '@nestjs/testing';

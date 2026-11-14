@@ -1,4 +1,4 @@
-import { Test } from '@nestjs/testing';
+import { Test, TestingModule } from '@nestjs/testing';
 
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { GameGateway } from '../../src/gateway/game.gateway';
@@ -10,8 +10,6 @@ import { LoggerService } from '@chess/backend-kit/logger';
 import { EventStream } from '@chess/backend-kit/messaging';
 import { Game, Lobby, User } from '@chess/contract';
 
-jest.mock('axios', () => null);
-
 describe('Socket connection (integration)', () => {
   let gateway: GameGateway;
   let authService: AuthService;
@@ -19,8 +17,12 @@ describe('Socket connection (integration)', () => {
   let views: GameReadModel;
   let store: ClientStore;
   let socket: any;
+  let moduleRef: TestingModule;
+  afterEach(async () => {
+    await moduleRef?.close();
+  });
   beforeEach(async () => {
-    const moduleRef = await Test.createTestingModule({
+    moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     })
       .overrideProvider(CACHE_MANAGER)
