@@ -9,8 +9,6 @@ import { LoggerService } from '@chess/backend-kit/logger';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { EventStream } from '@chess/backend-kit/messaging';
 
-jest.mock('axios', () => null);
-
 describe('AuthController unit', () => {
   let service: AuthService;
   let app: INestApplication;

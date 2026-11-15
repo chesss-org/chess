@@ -1,4 +1,4 @@
-import { Test } from '@nestjs/testing';
+import { Test, TestingModule } from '@nestjs/testing';
 
 import { faker } from '@faker-js/faker';
 import { ConflictException } from '@nestjs/common';
@@ -8,14 +8,16 @@ import { UserService } from '../../src/user/user.service';
 import { PrismaService } from '../../src/infrastructure/prisma/prisma.service';
 import { AppModule } from '../../src/app.module';
 
-jest.mock('axios', () => null);
-
 describe('UserService', () => {
   let service: UserService;
   let prisma: PrismaService;
   let tokenService: TokenService;
+  let module: TestingModule;
+  afterAll(async () => {
+    await module?.close();
+  });
   beforeAll(async () => {
-    const module = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       imports: [AppModule],
     })
       .overrideProvider(CACHE_MANAGER)

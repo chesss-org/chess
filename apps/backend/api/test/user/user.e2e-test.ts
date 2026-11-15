@@ -9,8 +9,6 @@ import { PrismaService } from '../../src/infrastructure/prisma/prisma.service';
 import { checkTokens } from '../utils/checkTokens';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 
-jest.mock('axios', () => null);
-
 describe('User e2e', () => {
   let app: INestApplication;
   let server: any;
