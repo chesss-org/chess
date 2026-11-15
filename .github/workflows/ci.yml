@@ -75,14 +75,14 @@ jobs:
 
   images:
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.arch.runner }}
     needs: [build, test_integration]
     permissions:
       contents: read
       packages: write
     strategy:
       matrix:
-        include:
+        app:
           - image: chess-api
             file: apps/backend/api/Dockerfile
             target: runtime
@@ -95,6 +95,11 @@ jobs:
           - image: chess-frontend
             file: apps/frontend/Dockerfile
             target: runtime
+        arch:
+          - name: amd64
+            runner: ubuntu-latest
+          - name: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -106,17 +111,42 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          file: ${{ matrix.file }}
-          target: ${{ matrix.target }}
+          file: ${{ matrix.app.file }}
+          target: ${{ matrix.app.target }}
+          platforms: linux/${{ matrix.arch.name }}
           push: true
-          tags: ${{ env.REGISTRY }}/${{ matrix.image }}:${{ github.sha }}
+          provenance: false
+          tags: ${{ env.REGISTRY }}/${{ matrix.app.image }}:${{ github.sha }}-${{ matrix.arch.name }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          cache-from: type=gha,scope=${{ matrix.app.image }}-${{ matrix.arch.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app.image }}-${{ matrix.arch.name }}
+
+  manifests:
+    runs-on: ubuntu-latest
+    needs: images
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        image: [chess-api, chess-api-migrate, chess-game-svc, chess-frontend]
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Merge the per-arch images into one multi-arch tag
+        run: >-
+          docker buildx imagetools create
+          -t ${{ env.REGISTRY }}/${{ matrix.image }}:${{ github.sha }}
+          ${{ env.REGISTRY }}/${{ matrix.image }}:${{ github.sha }}-amd64
+          ${{ env.REGISTRY }}/${{ matrix.image }}:${{ github.sha }}-arm64
 
   deploy_dev:
     runs-on: ubuntu-latest
-    needs: images
+    needs: manifests
     permissions:
       contents: write
     steps:
