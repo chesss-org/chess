@@ -24,13 +24,13 @@ patches:
 images:
 - name: chess-api
   newName: ghcr.io/danyla1203/chess-api
-  newTag: e04675baf66c3dd090003c7648e67b2383cccc72
+  newTag: 71e7ae53e24bec1ccb4c20975e4955065821140a
 - name: chess-api-migrate
   newName: ghcr.io/danyla1203/chess-api-migrate
-  newTag: e04675baf66c3dd090003c7648e67b2383cccc72
+  newTag: 71e7ae53e24bec1ccb4c20975e4955065821140a
 - name: chess-frontend
   newName: ghcr.io/danyla1203/chess-frontend
-  newTag: e04675baf66c3dd090003c7648e67b2383cccc72
+  newTag: 71e7ae53e24bec1ccb4c20975e4955065821140a
 - name: chess-game-svc
   newName: ghcr.io/danyla1203/chess-game-svc
-  newTag: e04675baf66c3dd090003c7648e67b2383cccc72
+  newTag: 71e7ae53e24bec1ccb4c20975e4955065821140a
