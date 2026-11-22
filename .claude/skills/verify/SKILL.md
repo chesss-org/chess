@@ -5,18 +5,17 @@ description: Check the platform apps and the chess envs (chess-dev, chess-stage)
 
 # Verify on the local cluster
 
-Context is `minikube` (default of the helmfile). Commands from the repo root. Everything comes from Argo CD: root `Application platform` (from `main`, `deploy/k8s/platform/argocd/`, one app per tool, sync waves) and `ApplicationSet chess` (`chess-dev` <- branch `dev`, `chess-stage` <- `main`, path `deploy/k8s/overlays/<env>`). helmfile only bootstraps Argo CD, the Secrets and the root app.
+Context is `minikube`. Commands from the repo root. Everything comes from Argo CD: root `Application platform` (from `main`, `deploy/k8s/platform/argocd/`, one app per tool, sync waves) and `ApplicationSet chess` (`chess-dev` <- branch `dev`, `chess-stage` <- `main`, path `deploy/k8s/overlays/<env>`). The cluster is bootstrapped by hand (`deploy/k8s/README.md`, Bootstrap): `helm install argo-cd`, Secret `argocd/chess-repo`, `kubectl apply -f deploy/k8s/platform/root.yaml`.
 
 ```bash
 minikube status
-helm --kube-context minikube ls -A                                  # argo-cd and bootstrap present? else:
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl apply
+helm --kube-context minikube ls -n argocd                           # argo-cd present? else bootstrap by hand (README)
 kubectl --context minikube -n argocd get applications               # SYNC Synced, HEALTH Healthy per tool and env
 kubectl --context minikube -n argocd get application platform -o jsonpath='{.status.operationState.message}'   # which wave the root waits on
 kubectl --context minikube -n argocd get application chess-dev -o jsonpath='{.status.conditions}'   # repo or render errors
 ```
 
-`Repository not found` / `authentication required`: the repo is private and `argocd/chess-repo` is missing; the user adds a deploy key to `deploy/k8s/secrets.local.yaml` and applies `-l name=bootstrap`. Never read `secrets.local.yaml` or Secret values.
+`Repository not found` / `authentication required`: the repo is private and `argocd/chess-repo` is missing; the user creates it from the deploy key (README, Bootstrap). Never read Secret values or Secret Manager versions.
 
 ## Unpushed changes
 
@@ -39,7 +38,7 @@ curl localhost:18090/ -H 'Host: argocd.localhost'                         # Argo
 
 Routing per env: `/api/*` -> core with the prefix stripped, `/socket.io` -> core, the rest -> frontend. Socket.IO is websocket-only; test with a curl `Upgrade: websocket` to `/socket.io/?EIO=4&transport=websocket`, expect 101.
 
-Secrets: `kubectl -n chess-dev get externalsecret` (all `SecretSynced`), `kubectl get clustersecretstore local` (`Ready`).
+Secrets: `kubectl -n chess-dev get externalsecret` (all `SecretSynced`), `kubectl get clustersecretstore gcp` (`Ready`; GKE only, on minikube it is not Ready and `chess-third-party` / `ghcr-pull` do not sync).
 
 Core pod direct: container port is `9200`, not 3000 (`port-forward pod/core-... 18081:9200`).
 

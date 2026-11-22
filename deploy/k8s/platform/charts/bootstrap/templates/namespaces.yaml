@@ -1,8 +1,0 @@
-{{- range list "secrets" }}
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: {{ . }}
-  {{- include "bootstrap.keep" $ | nindent 2 }}
-{{- end }}

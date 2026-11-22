@@ -1,0 +1,2 @@
+compartment_ocid = "ocid1.tenancy.oc1..replace-me"
+api_allowed_cidr = "203.0.113.10/32"
