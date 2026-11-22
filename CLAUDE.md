@@ -14,7 +14,7 @@ Online chess app. One git repo, pnpm workspaces + Turborepo. Default branch `mai
 | [apps/frontend](apps/frontend/CLAUDE.md) | `frontend` | Next.js 16 App Router, React 19, socket.io-client | frontend | [MAP.md](apps/frontend/MAP.md) |
 | [packages/contract](packages/contract/CLAUDE.md) | `@chess/contract` | Socket event enums, payload types, REST types. Compiled with tsc to `dist/` | backend | |
 | [packages/ui](packages/ui/CLAUDE.md) | `@chess/ui` | Design system: HeroUI theme, tokens, Tailwind 4 styles, generic components, Storybook 10 | frontend | |
-| [deploy/k8s](deploy/k8s/README.md) | | Platform: one Argo CD `Application` per tool in `platform/argocd/` (operators, telemetry, Gateway, External Secrets, Argo CD itself), app of apps from `main`; `platform/helmfile.yaml.gotmpl` only bootstraps Argo CD and the Secrets. Envs as kustomize `base/` + `overlays/{dev,stage}`, synced by Argo CD | backend | |
+| [deploy/k8s](deploy/k8s/README.md) | | Platform: one Argo CD `Application` per tool in `platform/argocd/` (operators, telemetry, Gateway, External Secrets, Argo CD itself), app of apps from `main`; a cluster is bootstrapped by hand: `helm install` Argo CD, the repo credential, `platform/root.yaml`. Envs as kustomize `base/` + `overlays/{dev,stage}`, synced by Argo CD | backend | |
 
 Read the package's own CLAUDE.md (and MAP.md) before touching it. Node 24 (`.nvmrc`). Ownership is enforced by [.github/CODEOWNERS](.github/CODEOWNERS).
 
@@ -42,7 +42,8 @@ pnpm --filter frontend dev                   # Next.js
 pnpm --filter @chess/ui storybook            # Storybook on :6006
 pnpm turbo run build-storybook               # static Storybook (not part of build)
 pnpm test:integration                        # recreates compose postgres-test/redis-test, then turbo test:integration; env from integration.env
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl apply   # bootstrap a cluster (minikube): Argo CD, Secrets, root app; Argo CD then installs the platform by sync waves
+kubectl apply -f deploy/k8s/platform/root.yaml               # last bootstrap step (after helm install argo-cd and the repo credential, see deploy/k8s/README.md); Argo CD then installs the platform by sync waves
+terraform -chdir=deploy/terraform/gcp plan                   # GKE cluster, Secret Manager secrets (no values), IAM for External Secrets
 kubectl --context minikube -n argocd get applications        # every platform tool and env: SYNC, HEALTH
 minikube tunnel                              # own terminal (sudo): gateway on 127.0.0.1:80 -> http://{dev,stage}.chess.localhost, argocd/kibana/headlamp.localhost
 kubectl kustomize deploy/k8s/overlays/dev | kubectl --context minikube diff --server-side -f -   # what Argo CD would change in chess-dev
@@ -65,12 +66,12 @@ Turbo task graph (`turbo.json`): `generate` (prisma generate in `api`) and `^bui
 - GitOps: Argo CD `ApplicationSet` syncs `deploy/k8s/overlays/dev` from branch `dev` into `chess-dev` and `overlays/stage` from `main` into `chess-stage`. The platform too: root `Application platform` syncs `deploy/k8s/platform/argocd/` from `main`, one `Application` per tool ordered by sync waves; add or remove a tool by adding or deleting its file. Never `kubectl apply` manifests by hand (self-heal reverts it); change Git.
 - CI on a push to `dev` builds all images as `ghcr.io/<owner>/chess-*:<sha>`, sets them in `overlays/dev` with `kustomize edit set image` and commits to `dev`, then opens or updates the PR `promote/stage` with the same tags in `overlays/stage`; merging it promotes to stage, which never rebuilds. All of it is declaration in `ci.yml`, no repo scripts.
 - Same-origin routing per env: `<env>.chess.localhost` with `/api/*` -> core (prefix stripped), `/socket.io` -> core, the rest -> frontend. The frontend bundle defaults to `/api` (Dockerfile `ARG`s), so one image runs in every env. Roll back by reverting the deploy commit or promotion merge; one service alone by setting its `newTag` to an older SHA.
-- Env Secrets come from External Secrets (`Password` generators, `ClusterSecretStore local` over namespace `secrets`); the only local file is gitignored `deploy/k8s/secrets.local.yaml` (deploy key, GHCR token, third-party keys).
+- Env Secrets come from External Secrets (`Password` generators, `ClusterSecretStore gcp` over GCP Secret Manager, Workload Identity, GKE only); third-party keys, the GHCR token and the Argo CD deploy key live in Secret Manager, values added with `gcloud secrets versions add`, never through Terraform or Git.
 - CI: [.github/workflows/ci.yml](.github/workflows/ci.yml), `--affected` on PRs, integration tests with Postgres + Redis.
 
 ## Working rules
 
-- Never read or print `.env` files, `deploy/k8s/secrets.local.yaml` or Secret values; use `.env.sample` / `.env.example` / `deploy/k8s/secrets.local.example.yaml`.
+- Never read or print `.env` files, Terraform state or `*.tfvars`, Secret values or Secret Manager versions (`gcloud secrets versions access`); use `.env.sample` / `.env.example` / `terraform.tfvars.example`.
 - Never edit `packages/game-protocol/src/generated` by hand.
 - Done means `pnpm turbo run typecheck lint test:unit --affected` passes (`/check`).
 - Dependencies: add with `pnpm --filter <pkg> add <dep>`. Native build scripts must be allowed in `pnpm-workspace.yaml` `allowBuilds`. `overrides` there pin `socket.io` and `@opentelemetry/api` to single copies; keep them single.

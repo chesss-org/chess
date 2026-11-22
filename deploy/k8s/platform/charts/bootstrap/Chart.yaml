@@ -1,5 +1,0 @@
-apiVersion: v2
-name: bootstrap
-description: Namespaces and credentials every other release needs; passwords are generated once and kept across upgrades and uninstalls
-type: application
-version: 0.2.0

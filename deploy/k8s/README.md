@@ -5,12 +5,12 @@ Two layers, both synced by Argo CD from Git:
 - **Platform** (`platform/argocd/`, one Argo CD `Application` per tool, follows `main`): operators, telemetry, the shared Gateway, External Secrets and Argo CD itself. One per cluster.
 - **Environments** (`base/`, `components/`, `overlays/<env>/`): the chess services and their data stores, one namespace per environment. `chess-dev` follows the `dev` branch, `chess-stage` follows `main`.
 
-helmfile (`platform/helmfile.yaml.gotmpl`) only bootstraps a cluster: it installs Argo CD and the `bootstrap` chart (the Secrets from `secrets.local.yaml` and the root `Application platform`). Argo CD installs everything else and keeps it equal to Git, like a migration runner that also undoes hand edits.
+A cluster is bootstrapped by hand (see [Bootstrap](#bootstrap)): `helm install` Argo CD, create its repository credential, `kubectl apply -f deploy/k8s/platform/root.yaml`. Argo CD installs everything else and keeps it equal to Git, like a migration runner that also undoes hand edits.
 
 | Component                         | Namespace              | What it is for                                                                                                                |
 | --------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Argo CD                           | `argocd`               | GitOps controller. `Application platform` installs one `Application` per platform tool from `platform/argocd/`; `ApplicationSet chess` renders one `Application` per environment from `overlays/<env>`. Auto-sync, prune, self-heal everywhere |
-| External Secrets Operator         | `external-secrets`, `secrets` | Creates each environment's Secrets: random passwords from `Password` generators, third-party keys and the GHCR pull token copied from the `secrets` namespace through `ClusterSecretStore local` |
+| External Secrets Operator         | `external-secrets`     | Creates each environment's Secrets: random passwords from `Password` generators, third-party keys and the GHCR pull token read from GCP Secret Manager through `ClusterSecretStore gcp` |
 | `otel-agent` (OTel Collector)     | `monitoring`           | DaemonSet. Tails pod stdout from `/var/log/pods`, receives OTLP traces/metrics from pods on its node, collects node and container metrics (`kubeletstats`, `hostmetrics`), adds k8s metadata, produces to Kafka |
 | `otel-cluster` (OTel Collector)   | `monitoring`           | Deployment, 1 replica. Cluster-wide state (`k8s_cluster`), Kubernetes events (`k8s_events`) and the CloudNativePG metrics port of every env (`prometheus/cnpg`), produces to Kafka |
 | Strimzi + `Kafka telemetry`       | `strimzi-system`, `monitoring` | KRaft Kafka (1 node locally). Topics `otlp_logs`, `otlp_spans`, `otlp_metrics`, 6 partitions, 24h or 320 MiB per partition retention. Buffer between agents and storage |
@@ -22,25 +22,38 @@ helmfile (`platform/helmfile.yaml.gotmpl`) only bootstraps a cluster: it install
 | Envoy Gateway + `GatewayClass eg` | `envoy-gateway-system` | Gateway API implementation; one `Gateway chess` serves every env (by hostname) and the platform UIs                         |
 | Kibana saved objects              | `monitoring`           | 5 **Chess** dashboards and the same 5 alerts as ES\|QL rules, imported from `platform/charts/telemetry-init/files/`           |
 
-Requires `kubectl`, `helm`, `helmfile` (bootstrap only), `kustomize` and a cluster with a default StorageClass (`brew install helmfile kustomize`; optional `helm plugin install https://github.com/databus23/helm-diff` for `helmfile apply`). Nothing is minikube-specific except the `minikube tunnel` used to reach the gateway and the Gateway health override below.
+Requires `kubectl`, `helm`, `kustomize`, `gcloud` and `terraform` (`deploy/terraform/gcp`), and a cluster with a default StorageClass. The secret store needs GKE Workload Identity; nothing else is GKE-specific. `minikube tunnel` and the Gateway health override below only matter on minikube.
 
-Everything here lives at the repo root (`deploy/`), not inside an app, and every command below runs from the repo root. Passwords are generated inside the cluster (ESO generators, CloudNativePG). The only local file is the optional, gitignored `deploy/k8s/secrets.local.yaml`: the Argo CD deploy key, the GHCR pull token and third-party keys (see [Secrets and variables](#secrets-and-variables)).
+Everything here lives at the repo root (`deploy/`), not inside an app, and every command below runs from the repo root. Passwords are generated inside the cluster (ESO generators, CloudNativePG). Third-party keys, the GHCR pull token and the Argo CD deploy key live in GCP Secret Manager; no secret file exists locally (see [Secrets and variables](#secrets-and-variables)).
 
 ```bash
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl apply          # bootstrap: Argo CD, Secrets, root Application (needs helm-diff)
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl sync           # same without helm-diff
-KUBE_CONTEXT=kind-chess helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl apply   # another cluster
 kubectl --context minikube -n argocd get applications -w            # watch the waves: SYNC and HEALTH per tool and env
 ```
 
 ### Bootstrap
 
-| Release | Chart | Notes |
-| --- | --- | --- |
-| `argo-cd` | `argo/argo-cd`, version read from `platform/argocd/argo-cd.yaml` | First install only. Afterwards `Application argo-cd` upgrades Argo CD from the same values file, `platform/values/argo-cd.yaml` |
-| `bootstrap` | `platform/charts/bootstrap`, after `argo-cd` | Namespace `secrets`. Secrets `secrets/chess-third-party` and `secrets/ghcr-pull` (from `secrets.local.yaml`), `argocd/chess-repo` (repository credential, only when a deploy key is set), all with `helm.sh/resource-policy: keep`. The root `Application platform` (`files/root.yaml`): syncs `platform/argocd/` from `main` |
+Argo CD cannot do three things itself: exist before it installs anything, read this private repository without a deploy key, and know that `platform/argocd/` is its source. Once per cluster (`gcloud` set to the cluster's project):
 
-These are the only things Argo CD cannot do itself: it has to exist before it installs anything, and the Secrets never go to Git. On a host without helmfile the same three steps are `helm install argo-cd argo/argo-cd -n argocd --create-namespace --version <version> -f deploy/k8s/platform/values/argo-cd.yaml`, creating the Secrets, and `kubectl apply -f deploy/k8s/platform/charts/bootstrap/files/root.yaml`.
+```bash
+terraform -chdir=deploy/terraform/gcp apply                          # cluster, empty Secret Manager secrets, IAM for External Secrets
+gcloud container clusters get-credentials chess-dev --zone europe-west4-a   # exact command: terraform output kubeconfig_command
+gcloud secrets versions add chess-third-party --data-file=<json>     # {"STRIPE_KEY":"","STRIPE_SECRET":"","STRIPE_WEBHOOK_SECRET":"","SG_API_KEY":"","GOOGLE_CLIENT_ID":"","GOOGLE_SECRET":""}
+gcloud secrets versions add ghcr-pull --data-file=<json>             # {"username":"<github user>","token":"<classic token, read:packages>"}
+gcloud secrets versions add argocd-repo-key --data-file=$HOME/.ssh/argocd-chess
+helm repo add argo https://argoproj.github.io/argo-helm
+helm install argo-cd argo/argo-cd -n argocd --create-namespace --version 10.11.6 -f deploy/k8s/platform/values/argo-cd.yaml --wait
+gcloud secrets versions access latest --secret argocd-repo-key | kubectl -n argocd create secret generic chess-repo --from-literal=type=git --from-literal=url=git@github.com:danyla1203/chess.git --from-file=sshPrivateKey=/dev/stdin
+kubectl -n argocd label secret chess-repo argocd.argoproj.io/secret-type=repository
+kubectl apply -f deploy/k8s/platform/root.yaml                       # root Application platform: syncs platform/argocd/ from main
+```
+
+| Step | Notes |
+| --- | --- |
+| `helm install argo-cd` | First install only. Release name, namespace, values file and `--version` must equal `platform/argocd/argo-cd.yaml` (`targetRevision`): `Application argo-cd` adopts the release and upgrades Argo CD from then on, so a different version here is changed right after the first sync |
+| `argocd/chess-repo` | The only Secret created by hand; nothing in Git recreates it. It cannot come from an `ExternalSecret`: Argo CD needs it to clone the repository that installs External Secrets |
+| `platform/root.yaml` | Applied once. Afterwards change it in Git and apply again; it is not part of what it syncs |
+
+Without Secret Manager values the platform still installs; the two `ExternalSecret`s that read them stay in `SecretSyncedError` and `core` waits for `chess-third-party`.
 
 ### Platform applications
 
@@ -51,7 +64,7 @@ These are the only things Argo CD cannot do itself: it has to exist before it in
 | -10 | `AppProject platform`, Secret `envoyproxy-oci` | – | The project every platform app uses: any repo, any namespace, cluster-scoped kinds allowed. `envoyproxy-oci` declares the OCI Helm repo `docker.io/envoyproxy` (no credentials) |
 | -5 | `Namespace monitoring` | – | Strimzi creates RoleBindings there before `telemetry` exists. `Prune=false` |
 | -3 | `cert-manager`, `elastic-operator`, `strimzi`, `cnpg`, `envoy-gateway` (release `eg`), `external-secrets` | upstream charts, version in each file | Operators and their CRDs |
-| -2 | `gateway`, `secret-store` | `platform/gateway`, `platform/secret-store` | `GatewayClass eg`, `Gateway chess` + `EnvoyProxy chess` (fixed proxy Service name `chess-gateway`), accepts routes only from `chess-dev`, `chess-stage`, `monitoring`, `kube-system`, `argocd`. `ClusterSecretStore local`: Kubernetes provider reading namespace `secrets` as ServiceAccount `eso-reader` (a Role that can only read Secrets there), usable only from `chess-dev` and `chess-stage` (`conditions`) |
+| -2 | `gateway`, `secret-store` | `platform/gateway`, `platform/secret-store` | `GatewayClass eg`, `Gateway chess` + `EnvoyProxy chess` (fixed proxy Service name `chess-gateway`), accepts routes only from `chess-dev`, `chess-stage`, `monitoring`, `kube-system`, `argocd`. `ClusterSecretStore gcp`: GCP Secret Manager provider with no `auth`, so it reads as the controller's own ServiceAccount `external-secrets/external-secrets`, which Terraform grants `secretAccessor` on two secrets through Workload Identity Federation for GKE (no Google service account, no key); usable only from `chess-dev` and `chess-stage` (`conditions`) |
 | -1 | `telemetry` | `platform/telemetry` (kustomize) | Kafka, Elasticsearch, Kibana, and the `otel-writer` file-realm user (`Password` generator + `ExternalSecret`, created once) and role. Kafka, its node pool and Elasticsearch carry `Prune=false` |
 | 0 | `telemetry-init` | `platform/charts/telemetry-init` | Hook Jobs `elastic-setup` (ILM, component templates, `chess-alerts-history`) then `kibana-import` (dashboards, rules, enable). Scripts and saved objects live in the chart's `files/` |
 | 0 | `otel-agent`, `otel-cluster`, `metrics-server`, `headlamp` | upstream charts, values in `platform/values/` | Headlamp `extraManifests`: ServiceAccount `headlamp-admin`, ClusterRoleBinding `headlamp-admin` (`cluster-admin`); sign-in tokens are short-lived (`kubectl create token`) |
@@ -66,7 +79,7 @@ Health checks the waves depend on (`configs.cm` in `platform/values/argo-cd.yaml
 
 - `argoproj.io/Application`: Argo CD dropped the built-in Application health in 1.8, so without it the root does not wait between waves. This check also requires the child's last sync, hooks included, to have succeeded; that is what makes `otel-gateway` wait for `telemetry-init`. A failed sync reports Degraded.
 - `gateway.networking.k8s.io/Gateway`: the built-in check stays Progressing until the Gateway has an address, which on minikube needs `minikube tunnel`, so wave -2 would never finish. The override reports Healthy once the Gateway is Accepted and only lacks an address. On a real host that hides a load balancer that never comes up.
-- Kafka, Elasticsearch, ExternalSecret, ClusterSecretStore, CNPG `Cluster` and HTTPRoute checks are built into Argo CD; they replace the `kubectl wait` hooks the helmfile had.
+- Kafka, Elasticsearch, ExternalSecret, ClusterSecretStore, CNPG `Cluster` and HTTPRoute checks are built into Argo CD.
 
 Add a tool: copy a file in `platform/argocd/` (`cnpg.yaml` for a chart with inline values, `headlamp.yaml` for a chart plus a values file in `platform/values/`), set the chart, version, namespace and wave, and merge into `main`. Argo CD polls every 60s; Refresh in the UI is immediate. Remove a tool: delete its file; the finalizer deletes its resources. CRDs a chart keeps on uninstall and PVs with reclaim policy `Retain` stay behind. Pushes that touch only `deploy/k8s/platform/**` or Markdown skip CI.
 
@@ -74,7 +87,6 @@ Add a tool: copy a file in `platform/argocd/` (`cnpg.yaml` for a chart with inli
 - Helm hooks: Argo CD maps `post-install`/`post-upgrade` to PostSync and `hook-weight` to their order, and runs them on every sync of that app; the scripts only `PUT`, so reruns are safe. `telemetry-init` syncs only when its own chart changes: after wiping Elasticsearch, sync it by hand (UI → `telemetry-init` → Sync). Logs: `kubectl -n monitoring logs job/elastic-setup`, `job/kibana-import`.
 - `SkipDryRunOnMissingResource=true` on `gateway`, `secret-store` and `telemetry`: their kinds come from operators.
 - Webhook `caBundle` fields that cert-manager, ESO or CNPG fill in do not show as drift: server-side diff compares only fields Argo CD owns. Add `ignoreDifferences` to an app only if it stays OutOfSync.
-- `KUBE_CONTEXT` (default `minikube`) pins the kube context for helmfile.
 - The Gateway lives in the platform, not in an env: every env and the platform UIs attach routes to it, so it must exist without them, and deleting an env must not tear down the proxy every UI goes through. Envs only own their `HTTPRoute` (Gateway API role split: cluster operator owns the Gateway, app teams own routes).
 - Why explicit files and not an `ApplicationSet` over the folder: waves, sync options and values differ per tool, which an ApplicationSet only expresses through `templatePatch`. Alternatives: Flux `HelmRelease` with `dependsOn` (ordering across releases built in, a second GitOps tool), Argo CD with a helmfile plugin (few changes, a plugin sidecar to maintain), or keeping the platform on helmfile (it changes rarely; many teams install cluster add-ons outside GitOps).
 
@@ -126,10 +138,10 @@ One-time GitHub setup: Settings → Actions → General → Workflow permissions
 
 ### Local cluster (minikube)
 
+`ClusterSecretStore gcp` only works on GKE. On minikube `chess-third-party` and `ghcr-pull` never sync, so `core` does not start (its `envFrom` requires `chess-third-party`) until those two Secrets are created by hand in each env namespace. Bootstrap as in [Bootstrap](#bootstrap) without the `terraform` and `gcloud` lines, creating `chess-repo` from the key file.
+
 ```bash
 minikube start --cpus 8 --memory 11g                                  # docker driver
-cp deploy/k8s/secrets.local.example.yaml deploy/k8s/secrets.local.yaml # gitignored: deploy key, GHCR token, third-party keys
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl apply            # Argo CD, Secrets, root Application; Argo CD installs the rest by wave
 minikube tunnel                                                       # own terminal, asks for sudo; gateway on 127.0.0.1:80
 kubectl --context minikube -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d | pbcopy   # Argo CD user admin
 kubectl --context minikube -n kube-system create token headlamp-admin --duration=8h | pbcopy   # Headlamp sign-in token
@@ -143,7 +155,7 @@ The repository is private, so Argo CD needs a read-only deploy key and the clust
 ssh-keygen -t ed25519 -N '' -C argocd-chess -f ~/.ssh/argocd-chess   # GitHub → repo Settings → Deploy keys → add ~/.ssh/argocd-chess.pub, read-only
 ```
 
-Put the private key into `argocd.sshPrivateKey` (YAML block scalar `|`) and a classic token with only `read:packages` into `ghcr.token` (`ghcr.username`: your GitHub user), then `helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl -l name=bootstrap apply`. A deploy key reads one repository and never expires; a fine-grained token would expire, and GHCR still does not accept fine-grained tokens.
+Store the private key in Secret Manager as `argocd-repo-key` and a classic token with only `read:packages` in `ghcr-pull` (see [Bootstrap](#bootstrap)). A deploy key reads one repository and never expires; a fine-grained token would expire, and GHCR still does not accept fine-grained tokens.
 
 Reaching the gateway: on the minikube docker driver the node IP is not routable from macOS and the gateway's `LoadBalancer` Service stays `<pending>` (Gateway `Programmed=False AddressNotAssigned`) until something assigns an address:
 
@@ -379,18 +391,18 @@ The agent only tails `/var/log/pods/chess-*_*` (every env namespace); add a patt
 
 ## Secrets and variables
 
-No secret material is in Git and no plaintext file is needed beyond the optional `secrets.local.yaml`: passwords are generated in the cluster, and the env manifests only reference Secrets by name.
+No secret material is in Git or in a local file: passwords are generated in the cluster, third-party values come from GCP Secret Manager, and the env manifests only reference Secrets by name.
 
 | Secret / config | Keys | Created by |
 | --- | --- | --- |
 | `<env>/redis-credentials` | `password`, `uri` (`REDIS_URL` of core and game-svc; Redis `--requirepass`) | `ExternalSecret` from `Password` generator `redis-password`, `refreshPolicy: CreatedOnce` |
 | `<env>/chess-jwt` | `JWT_SECRET` (envFrom in core) | `ExternalSecret` from generator `jwt-secret`, created once |
-| `<env>/chess-third-party` | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `SG_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_SECRET` (envFrom in core) | `ExternalSecret` copying `secrets/chess-third-party` through `ClusterSecretStore local`, refreshed hourly |
-| `<env>/ghcr-pull` | `.dockerconfigjson` (`imagePullSecrets` of every pod) | `ExternalSecret` templating `secrets/ghcr-pull`, refreshed hourly |
+| `<env>/chess-third-party` | `STRIPE_KEY`, `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `SG_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_SECRET` (envFrom in core) | `ExternalSecret` extracting the JSON keys of Secret Manager secret `chess-third-party` through `ClusterSecretStore gcp`, refreshed hourly |
+| `<env>/ghcr-pull` | `.dockerconfigjson` (`imagePullSecrets` of every pod) | `ExternalSecret` templating Secret Manager secret `ghcr-pull` (`username`, `token`), refreshed hourly |
 | `<env>/postgres-app` | `username`, `password`, `uri`, `host`, `dbname`, ... (`DATABASE_URL` of core and migrate) | CloudNativePG |
 | `<env>/chess-config-<hash>` | `ENV`, `DEPLOYMENT_ENVIRONMENT`, JWT lifetimes, `GAME_SVC_GRPC_TARGET`, OTel intervals, redirect URLs | `configMapGenerator` in `base/`, merged by the overlay |
-| `secrets/chess-third-party`, `secrets/ghcr-pull` | source values for the env Secrets above | `bootstrap`, from `app:` and `ghcr:` in `secrets.local.yaml` (empty when the file is missing) |
-| `argocd/chess-repo` | `type`, `url`, `sshPrivateKey` (label `argocd.argoproj.io/secret-type: repository`) | `bootstrap`, from `argocd:` in `secrets.local.yaml`, only when a key is set |
+| Secret Manager `chess-third-party`, `ghcr-pull` | one JSON object each: the source values for the env Secrets above | `deploy/terraform/gcp/secrets.tf` creates them empty and grants External Secrets `secretAccessor` on these two only; values are added with `gcloud secrets versions add`, never through Terraform (they would land in the state file) |
+| `argocd/chess-repo` | `type`, `url`, `sshPrivateKey` (label `argocd.argoproj.io/secret-type: repository`) | by hand at bootstrap, from Secret Manager secret `argocd-repo-key` (External Secrets has no access to it) |
 | `monitoring/otel-writer-user`, `otel-writer-role` | Elasticsearch file-realm user and role for `otel-gateway` | `telemetry` app: `ExternalSecret` from generator `otel-writer-password`, created once; the role is a plain Secret in Git |
 | `monitoring/elasticsearch-es-elastic-user` | Kibana `elastic` password | ECK |
 | Pod env | `PORT`, `HEALTH_PORT`, `GRPC_PORT`, `OTEL_*`, `POD_NAME` | Deployments |
@@ -398,14 +410,14 @@ No secret material is in Git and no plaintext file is needed beyond the optional
 Change a third-party key or the GHCR token:
 
 ```bash
-helmfile -f deploy/k8s/platform/helmfile.yaml.gotmpl -l name=bootstrap apply                        # after editing secrets.local.yaml
+gcloud secrets versions add chess-third-party --data-file=<json>                                   # a new version; the store reads `latest`
 kubectl -n chess-dev annotate externalsecret chess-third-party force-sync="$(date +%s)" --overwrite  # instead of waiting up to 1h
 kubectl -n chess-dev rollout restart deploy/core                                                     # pods read Secrets only at start
 ```
 
 Rotate a generated password: delete the target Secret (`kubectl -n chess-dev delete secret redis-credentials`); ESO generates a new one. Then restart Redis and the apps (Redis keeps the password it started with).
 
-Why ESO with generators instead of a Helm `lookup` that reuses an existing Secret: it works under Argo CD (which renders without cluster access), every env gets its own passwords from the same manifest, and the source store is swappable: replace `ClusterSecretStore local` with Vault, AWS Secrets Manager or GCP Secret Manager and no `ExternalSecret` changes. Trade-offs: a generated password exists only in its cluster (recreating an env generates new ones, which is fine because Redis keeps none on disk and CloudNativePG owns the Postgres credentials), and ESO becomes a dependency of every rollout of a new env. Alternatives: Sealed Secrets (encrypted in Git, re-seal everything when the cluster key changes), SOPS with KSOPS or helm-secrets (encrypted in Git, the key lives with CI and Argo CD).
+Why ESO with generators instead of a Helm `lookup` that reuses an existing Secret: it works under Argo CD (which renders without cluster access), every env gets its own passwords from the same manifest, and the source store is swappable: replace `ClusterSecretStore gcp` with Vault or AWS Secrets Manager and only `secretStoreRef.name` changes in the two `ExternalSecret`s. Before Secret Manager the store was the Kubernetes provider over a `secrets` namespace filled by a bootstrap chart. Trade-offs: a generated password exists only in its cluster (recreating an env generates new ones, which is fine because Redis keeps none on disk and CloudNativePG owns the Postgres credentials), and ESO becomes a dependency of every rollout of a new env. Alternatives: Sealed Secrets (encrypted in Git, re-seal everything when the cluster key changes), SOPS with KSOPS or helm-secrets (encrypted in Git, the key lives with CI and Argo CD).
 
 ## Local development
 

@@ -112,7 +112,7 @@ packages/game-protocol/              `@chess/game-protocol`, compiled to dist/; 
 └── src/socket/                      rooms (`game:<id>`, `user:<id>`), GameNamespace / GameSocket / GameEmitter types
 
 packages/backend-config/             `@chess/backend-config`: tsconfig.base.json, eslint.base.mjs
-../../deploy/k8s/                    (repo root) platform as Argo CD apps in platform/argocd/ (Kibana dashboards, alert rules and Elasticsearch setup in platform/charts/telemetry-init/files/), helmfile bootstrap; env manifests in base/ (core, game-svc + headless `game-svc-grpc` Service, frontend, Postgres, Redis, ExternalSecrets) + overlays/{dev,stage}; see its README
+../../deploy/k8s/                    (repo root) platform as Argo CD apps in platform/argocd/ (Kibana dashboards, alert rules and Elasticsearch setup in platform/charts/telemetry-init/files/), manual bootstrap (platform/root.yaml); env manifests in base/ (core, game-svc + headless `game-svc-grpc` Service, frontend, Postgres, Redis, ExternalSecrets) + overlays/{dev,stage}; see its README
 ```
 
 ## REST routes
