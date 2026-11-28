@@ -9,9 +9,9 @@ configMapGenerator:
 - behavior: merge
   literals:
   - DEPLOYMENT_ENVIRONMENT=stage
-  - GOOGLE_REDIRECT_URL=http://stage.chess.localhost/authorization/google
-  - STRIPE_CHECKOUT_SESSION_SUCCESS_URL=http://stage.chess.localhost/user/payment?success=true
-  - STRIPE_CHECKOUT_SESSION_CANCEL_URL=http://stage.chess.localhost/user/payment?success=false
+  - GOOGLE_REDIRECT_URL=http://stage.chess.localhost:8090/authorization/google
+  - STRIPE_CHECKOUT_SESSION_SUCCESS_URL=http://stage.chess.localhost:8090/user/payment?success=true
+  - STRIPE_CHECKOUT_SESSION_CANCEL_URL=http://stage.chess.localhost:8090/user/payment?success=false
   name: chess-config
 patches:
 - patch: |-

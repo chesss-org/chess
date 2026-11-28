@@ -33,7 +33,6 @@ The gateway proxy Service is `envoy-gateway-system/chess-gateway`. With `minikub
 kubectl --context minikube -n envoy-gateway-system port-forward svc/chess-gateway 18090:80 &
 curl localhost:18090/api/health/ready -H 'Host: dev.chess.localhost'      # core: {"redis":"up","database":"up"}
 curl localhost:18090/ -H 'Host: stage.chess.localhost'                    # frontend
-curl localhost:18090/ -H 'Host: argocd.localhost'                         # Argo CD UI
 ```
 
 Routing per env: `/api/*` -> core with the prefix stripped, `/socket.io` -> core, the rest -> frontend. Socket.IO is websocket-only; test with a curl `Upgrade: websocket` to `/socket.io/?EIO=4&transport=websocket`, expect 101.
@@ -51,11 +50,11 @@ Core pod direct: container port is `9200`, not 3000 (`port-forward pod/core-... 
 
 ## Startup races
 
-Cold start: after `minikube start` every pod comes back without init waits; core and game-svc tolerate missing Redis/Postgres, migrate is retried by the kubelet. First sync of a new env uses sync waves: ExternalSecrets (-2), Postgres and Redis (-1), apps (0). A new cluster's platform installs by the root's waves (-10 project, -5 namespace, -3 operators, -2 gateway and secret store, -1 telemetry, 0 collectors and envs, 1 otel-gateway and UI routes, 2 argo-cd); a wave starts once the previous one is Healthy.
+Cold start: after `minikube start` every pod comes back without init waits; core and game-svc tolerate missing Redis/Postgres, migrate is retried by the kubelet. First sync of a new env uses sync waves: ExternalSecrets (-2), Postgres and Redis (-1), apps (0). A new cluster's platform installs by the root's waves (-10 project, -5 namespace, -3 operators, -2 gateway and secret store, -1 telemetry, 0 collectors and envs, 1 otel-gateway, 2 argo-cd); a wave starts once the previous one is Healthy.
 
 ## Headlamp
 
-`kubectl --context minikube -n kube-system create token headlamp-admin --duration=8h | pbcopy` (short-lived token of `kube-system/headlamp-admin`, cluster-admin), sign in at http://headlamp.localhost.
+`kubectl --context minikube -n kube-system create token headlamp-admin --duration=8h | pbcopy` (short-lived token of `kube-system/headlamp-admin`, cluster-admin), sign in at http://localhost:4466 after `deploy/k8s/admin-ui.sh` (admin UIs have no public route).
 
 ## Gotchas
 

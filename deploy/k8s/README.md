@@ -70,7 +70,6 @@ Without Secret Manager values the platform still installs; the two `ExternalSecr
 | 0 | `otel-agent`, `otel-cluster`, `metrics-server`, `headlamp` | upstream charts, values in `platform/values/` | Headlamp `extraManifests`: ServiceAccount `headlamp-admin`, ClusterRoleBinding `headlamp-admin` (`cluster-admin`); sign-in tokens are short-lived (`kubectl create token`) |
 | 0 | `chess.yaml` | – | `AppProject chess` (this repo only, namespaces `chess-dev` and `chess-stage` only, the only cluster-scoped kind is `Namespace`) and `ApplicationSet chess` |
 | 1 | `otel-gateway` | upstream chart | Starts after `telemetry-init` succeeded, so the first backing indices already carry the retention policy |
-| 1 | `ui-routes` | `platform/ui-routes` | HTTPRoutes for Kibana, Headlamp and Argo CD, after their backends exist (an HTTPRoute with a missing backend is Degraded and would block its wave) |
 | 2 | `argo-cd` | `argo/argo-cd` | Argo CD manages itself, last so a broken self-upgrade blocks no other tool. No Dex, no notifications, plain HTTP behind the gateway (`server.insecure`), server-side diff, 60s reconcile, small requests |
 
 Every child app syncs automatically with prune and self-heal, `CreateNamespace=true`, `ServerSideApply=true` (the ECK, Strimzi, Envoy Gateway and CNPG CRDs are bigger than the 256 KiB annotation client-side apply stores) and retries 5 times with backoff up to 3m. Each carries `resources-finalizer.argocd.argoproj.io`, so deleting its file deletes what the tool installed. The root, `argo-cd` and the `chess` objects have none: deleting them must not cascade.
@@ -136,6 +135,19 @@ push to dev ─> CI: lint, typecheck, build, unit + integration tests
 
 One-time GitHub setup: Settings → Actions → General → Workflow permissions "Read and write" and "Allow GitHub Actions to create and approve pull requests" (the promotion PR). The packages `ghcr.io/<owner>/chess-*` are created private on the first push; the cluster pulls them with the `ghcr-pull` token.
 
+### Access (GKE)
+
+Nothing in the cluster is reachable from the internet. The gateway proxy Service is `ClusterIP` (`envoyService.type` in `platform/gateway/chess-gateway.yaml`), so GKE creates no load balancer and no public IP; the Gateway only accepts routes from `chess-dev` and `chess-stage`. The only public endpoint is the GKE API, limited to `api_allowed_cidr` plus Google IAM, and every way in goes through it:
+
+```bash
+deploy/k8s/admin-ui.sh     # envs http://{dev,stage}.chess.localhost:8090 (gateway), Argo CD :8080, Kibana :5601, Headlamp :4466
+```
+
+- Each forward listens on `127.0.0.1` only and restarts when its pod restarts; Ctrl+C stops all of them. Browsers resolve `*.localhost` to `127.0.0.1`, so no DNS or `/etc/hosts` is needed.
+- The env redirect URLs (`GOOGLE_REDIRECT_URL`, `STRIPE_CHECKOUT_SESSION_*` in the overlays) carry port `8090` to match the forward. Google sign-in needs `http://<env>.chess.localhost:8090/authorization/google` registered on the OAuth client.
+- Stripe webhooks cannot reach a private cluster; for payment tests forward them with the Stripe CLI (`stripe listen --forward-to`) to core through `localhost:8090`.
+- Why private: one user, and every public admin login page or app endpoint faces scanners and future CVEs; Certificate Transparency logs publish any hostname a certificate covers, so obscure names hide nothing. Going public later means a reserved IP, a LoadBalancer Service, HTTPS (cert-manager) and real hostnames; the admin UIs would then still stay behind a second gate (Google sign-in on Envoy, an IP allowlist, IAP or a VPN).
+
 ### Local cluster (minikube)
 
 `ClusterSecretStore gcp` only works on GKE. On minikube `chess-third-party` and `ghcr-pull` never sync, so `core` does not start (its `envFrom` requires `chess-third-party`) until those two Secrets are created by hand in each env namespace. Bootstrap as in [Bootstrap](#bootstrap) without the `terraform` and `gcloud` lines, creating `chess-repo` from the key file.
@@ -147,7 +159,7 @@ kubectl --context minikube -n argocd get secret argocd-initial-admin-secret -o j
 kubectl --context minikube -n kube-system create token headlamp-admin --duration=8h | pbcopy   # Headlamp sign-in token
 ```
 
-With the tunnel running: http://dev.chess.localhost, http://stage.chess.localhost, http://argocd.localhost, http://kibana.localhost, http://headlamp.localhost. Browsers resolve `*.localhost` to `127.0.0.1`.
+With the tunnel running: http://dev.chess.localhost, http://stage.chess.localhost. Browsers resolve `*.localhost` to `127.0.0.1`.
 
 The repository is private, so Argo CD needs a read-only deploy key and the cluster a token for GHCR:
 
@@ -192,7 +204,6 @@ Kubernetes has no `depends_on`, and ordering would only help at boot anyway. Ins
 | Redis readiness | `redis-cli ping \| grep -qx PONG`: `redis-cli` exits 0 even for `-LOADING` or a wrong password, so the old probe published the endpoint before the AOF was loaded |
 | Argo CD sync | Sync waves: ExternalSecrets (-2), Postgres and Redis (-1), apps (0). A wave starts when the previous one is healthy, so on a first sync the Secrets exist before any pod references them. Only the first sync; after that the behaviour above applies |
 | Platform tools | Sync waves of `Application platform`, see [Platform applications](#platform-applications) |
-| UI routes -> Gateway and their backends | `Gateway chess` in `gateway` (wave -2), routes in `ui-routes` (wave 1) |
 | `strimzi` -> `monitoring` namespace | `Namespace monitoring` in wave -5 |
 
 Not coupled on purpose:
@@ -257,11 +268,13 @@ The listener is plain HTTP; for TLS add an HTTPS listener to `platform/gateway/c
 
 ## Web interfaces
 
+Not public: none of these has a route on the gateway. `deploy/k8s/admin-ui.sh` port-forwards them (and the gateway for the envs) on `127.0.0.1` through the current kube context; see [Access (GKE)](#access-gke).
+
 | UI       | Open with                                                                                                                           | Use it for                                                                                                                                                  |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kibana   | http://kibana.localhost (with `minikube tunnel`; fallback `kubectl -n monitoring port-forward svc/kibana-kb-http 5601`)              | Traces and service map (Observability → APM), logs (Discover, `logs-*`), metrics (`metrics-*`). Dashboards **Chess overview** and the rest of the Chess set, rules under Stack Management → Rules. User `elastic` |
-| Headlamp | http://headlamp.localhost (fallback `kubectl -n kube-system port-forward svc/headlamp 4466:80`)                                      | Live pod state, restarts, events, container logs, shell into a pod                                                                                          |
-| Argo CD  | http://argocd.localhost, user `admin`, password from `argocd-initial-admin-secret` (see [Local cluster](#local-cluster-minikube))     | Sync state and diff per env, resource tree, rollout history, manual sync or rollback                                                                        |
+| Kibana   | http://localhost:5601, user `elastic` (password below) | Traces and service map (Observability → APM), logs (Discover, `logs-*`), metrics (`metrics-*`). Dashboards **Chess overview** and the rest of the Chess set, rules under Stack Management → Rules. User `elastic` |
+| Headlamp | http://localhost:4466, token from `kubectl -n kube-system create token headlamp-admin --duration=8h` | Live pod state, restarts, events, container logs, shell into a pod                                                                                          |
+| Argo CD  | http://localhost:8080, user `admin`, password from `argocd-initial-admin-secret` | Sync state and diff per env, resource tree, rollout history, manual sync or rollback                                                                        |
 
 Kibana `elastic` password:
 

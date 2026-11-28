@@ -45,7 +45,8 @@ pnpm test:integration                        # recreates compose postgres-test/r
 kubectl apply -f deploy/k8s/platform/root.yaml               # last bootstrap step (after helm install argo-cd and the repo credential, see deploy/k8s/README.md); Argo CD then installs the platform by sync waves
 terraform -chdir=deploy/terraform/gcp plan                   # GKE cluster, Secret Manager secrets (no values), IAM for External Secrets
 kubectl --context minikube -n argocd get applications        # every platform tool and env: SYNC, HEALTH
-minikube tunnel                              # own terminal (sudo): gateway on 127.0.0.1:80 -> http://{dev,stage}.chess.localhost, argocd/kibana/headlamp.localhost
+minikube tunnel                              # own terminal (sudo): gateway on 127.0.0.1:80 -> http://{dev,stage}.chess.localhost
+deploy/k8s/admin-ui.sh                       # envs :8090 (gateway), Argo CD :8080, Kibana :5601, Headlamp :4466 via port-forward (current kube context)
 kubectl kustomize deploy/k8s/overlays/dev | kubectl --context minikube diff --server-side -f -   # what Argo CD would change in chess-dev
 kubectl --context minikube -n kube-system create token headlamp-admin --duration=8h | pbcopy   # Headlamp sign-in token
 ```
@@ -65,6 +66,7 @@ Turbo task graph (`turbo.json`): `generate` (prisma generate in `api`) and `^bui
 - Images build from the repo root context using `turbo prune <app> --docker`: `apps/backend/api/Dockerfile` (targets `migrate`, `runtime`), `apps/backend/game-svc/Dockerfile`, `apps/frontend/Dockerfile` (Next standalone). Images: `chess-api`, `chess-api-migrate`, `chess-game-svc`, `chess-frontend`; the k8s workload and OTel service name of `api` stay `core` / `chess-core`.
 - GitOps: Argo CD `ApplicationSet` syncs `deploy/k8s/overlays/dev` from branch `dev` into `chess-dev` and `overlays/stage` from `main` into `chess-stage`. The platform too: root `Application platform` syncs `deploy/k8s/platform/argocd/` from `main`, one `Application` per tool ordered by sync waves; add or remove a tool by adding or deleting its file. Never `kubectl apply` manifests by hand (self-heal reverts it); change Git.
 - CI on a push to `dev` builds all images as `ghcr.io/<owner>/chess-*:<sha>`, sets them in `overlays/dev` with `kustomize edit set image` and commits to `dev`, then opens or updates the PR `promote/stage` with the same tags in `overlays/stage`; merging it promotes to stage, which never rebuilds. All of it is declaration in `ci.yml`, no repo scripts.
+- Nothing is public on GKE: the gateway proxy Service is `ClusterIP`, no load balancer, no public IP. `deploy/k8s/admin-ui.sh` port-forwards the gateway (envs on `http://<env>.chess.localhost:8090`) and the admin UIs (Argo CD, Kibana, Headlamp).
 - Same-origin routing per env: `<env>.chess.localhost` with `/api/*` -> core (prefix stripped), `/socket.io` -> core, the rest -> frontend. The frontend bundle defaults to `/api` (Dockerfile `ARG`s), so one image runs in every env. Roll back by reverting the deploy commit or promotion merge; one service alone by setting its `newTag` to an older SHA.
 - Env Secrets come from External Secrets (`Password` generators, `ClusterSecretStore gcp` over GCP Secret Manager, Workload Identity, GKE only); third-party keys, the GHCR token and the Argo CD deploy key live in Secret Manager, values added with `gcloud secrets versions add`, never through Terraform or Git.
 - CI: [.github/workflows/ci.yml](.github/workflows/ci.yml), `--affected` on PRs, integration tests with Postgres + Redis.
