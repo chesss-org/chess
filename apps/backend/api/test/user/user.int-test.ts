@@ -2,7 +2,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 import { faker } from '@faker-js/faker';
 import { ConflictException } from '@nestjs/common';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { TokenService } from '../../src/auth/tokens/token.service';
 import { UserService } from '../../src/user/user.service';
 import { PrismaService } from '../../src/infrastructure/prisma/prisma.service';
@@ -19,16 +18,7 @@ describe('UserService', () => {
   beforeAll(async () => {
     module = await Test.createTestingModule({
       imports: [AppModule],
-    })
-      .overrideProvider(CACHE_MANAGER)
-      .useValue({
-        provide: CACHE_MANAGER,
-        useValue: {
-          get: () => null,
-          set: () => jest.fn(),
-        },
-      })
-      .compile();
+    }).compile();
 
     tokenService = module.get(TokenService);
     service = module.get(UserService);

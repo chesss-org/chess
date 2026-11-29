@@ -8,11 +8,13 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { CacheTTL } from '@nestjs/cache-manager';
 import { UserService } from './user.service';
 import { CreateUserDto, UpdateUserDto } from './dto';
 import { AuthGuard } from '../auth';
 import { UserCacheInterceptor } from './interceptors/UserCache.interceptor';
 @UseInterceptors(UserCacheInterceptor)
+@CacheTTL(60_000)
 @Controller('user')
 export class UserController {
   constructor(private readonly userService: UserService) {}
