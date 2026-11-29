@@ -17,6 +17,7 @@ resource "google_container_cluster" "this" {
   network             = google_compute_network.this.id
   subnetwork          = google_compute_subnetwork.nodes.id
   networking_mode     = "VPC_NATIVE"
+  datapath_provider   = "ADVANCED_DATAPATH"
   deletion_protection = false
   initial_node_count  = 0
 
