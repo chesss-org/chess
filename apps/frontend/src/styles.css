@@ -1,0 +1,3 @@
+@import '@chess/ui/styles.css';
+@import './view/game/pieces.css';
+@source './';

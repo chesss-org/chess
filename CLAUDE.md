@@ -11,9 +11,9 @@ Online chess app. One git repo, pnpm workspaces + Turborepo. Default branch `mai
 | packages/backend-kit | `@chess/backend-kit` | Nest infrastructure shared by services: logger, OTel, Redis, health probes, Redis Streams. Compiled to `dist/` | backend | |
 | packages/game-protocol | `@chess/game-protocol` | api <-> game-svc contract: `.proto`, generated gRPC code, gRPC options/errors, command types and DTOs, read-model views, socket rooms/types. Compiled to `dist/` | backend | |
 | packages/backend-config | `@chess/backend-config` | Shared tsconfig and ESLint base for backend packages | backend | |
-| [apps/frontend](apps/frontend/CLAUDE.md) | `frontend` | Next.js 16 App Router, React 19, socket.io-client | frontend | [MAP.md](apps/frontend/MAP.md) |
+| [apps/frontend](apps/frontend/CLAUDE.md) | `frontend` | SPA: Vite, TypeScript, Lit, @preact/signals-core, socket.io-client; layers config/data/vm/view; served by Fastify | frontend | [MAP.md](apps/frontend/MAP.md) |
 | [packages/contract](packages/contract/CLAUDE.md) | `@chess/contract` | Socket event enums, payload types, REST types. Compiled with tsc to `dist/` | backend | |
-| [packages/ui](packages/ui/CLAUDE.md) | `@chess/ui` | Design system: HeroUI theme, tokens, Tailwind 4 styles, generic components, Storybook 10 | frontend | |
+| [packages/ui](packages/ui/CLAUDE.md) | `@chess/ui` | Design system: Tailwind 4 tokens and styles, generic Lit web components (`chess-*`), Storybook 10 (web-components) | frontend | |
 | [deploy/k8s](deploy/k8s/README.md) | | Platform: one Argo CD `Application` per tool in `platform/argocd/` (operators, telemetry, Gateway, External Secrets, Argo CD itself), app of apps from `main`; a cluster is bootstrapped by hand: `helm install` Argo CD, the repo credential, `platform/root.yaml`. Envs as kustomize `base/` + `overlays/{dev,stage}`, synced by Argo CD | backend | |
 
 Read the package's own CLAUDE.md (and MAP.md) before touching it. Node 24 (`.nvmrc`). Ownership is enforced by [.github/CODEOWNERS](.github/CODEOWNERS).
@@ -38,7 +38,7 @@ pnpm turbo run <task> --filter=api          # one package; also game-svc, fronte
 pnpm turbo run <task> --affected             # only packages changed vs main
 pnpm --filter api start:dev                  # core: REST + Socket.IO (needs apps/backend/api/.env)
 pnpm --filter game-svc start:dev             # game-svc: gRPC (needs apps/backend/game-svc/.env)
-pnpm --filter frontend dev                   # Next.js
+pnpm --filter frontend dev                   # Fastify :3000 + Vite HMR; proxies /api, /socket.io to core :9200
 pnpm --filter @chess/ui storybook            # Storybook on :6006
 pnpm turbo run build-storybook               # static Storybook (not part of build)
 pnpm test:integration                        # recreates compose postgres-test/redis-test, then turbo test:integration; env from integration.env
@@ -63,7 +63,7 @@ Turbo task graph (`turbo.json`): `generate` (prisma generate in `api`) and `^bui
 
 ## Deploy
 
-- Images build from the repo root context using `turbo prune <app> --docker`: `apps/backend/api/Dockerfile` (targets `migrate`, `runtime`), `apps/backend/game-svc/Dockerfile`, `apps/frontend/Dockerfile` (Next standalone). Images: `chess-api`, `chess-api-migrate`, `chess-game-svc`, `chess-frontend`; the k8s workload and OTel service name of `api` stay `core` / `chess-core`.
+- Images build from the repo root context using `turbo prune <app> --docker`: `apps/backend/api/Dockerfile` (targets `migrate`, `runtime`), `apps/backend/game-svc/Dockerfile`, `apps/frontend/Dockerfile` (Vite `dist/` + Fastify, `pnpm deploy --prod`). Images: `chess-api`, `chess-api-migrate`, `chess-game-svc`, `chess-frontend`; the k8s workload and OTel service name of `api` stay `core` / `chess-core`.
 - GitOps: Argo CD `ApplicationSet` syncs `deploy/k8s/overlays/dev` from branch `dev` into `chess-dev` and `overlays/stage` from `main` into `chess-stage`. The platform too: root `Application platform` syncs `deploy/k8s/platform/argocd/` from `main`, one `Application` per tool ordered by sync waves; add or remove a tool by adding or deleting its file. Never `kubectl apply` manifests by hand (self-heal reverts it); change Git.
 - CI on a push to `dev` builds all images as `ghcr.io/<owner>/chess-*:<sha>`, sets them in `overlays/dev` with `kustomize edit set image` and commits to `dev`, then opens or updates the PR `promote/stage` with the same tags in `overlays/stage`; merging it promotes to stage, which never rebuilds. All of it is declaration in `ci.yml`, no repo scripts.
 - Nothing is public on GKE: the gateway proxy Service is `ClusterIP`, no load balancer, no public IP. `deploy/k8s/admin-ui.sh` port-forwards the gateway (envs on `http://<env>.chess.localhost:8090`) and the admin UIs (Argo CD, Kibana, Headlamp).

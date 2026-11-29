@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Emit, Game, Lobby, type GameData } from '@chess/contract';
+import { FakeChannel } from './fake-channel.ts';
+import { LobbyVm } from './lobby.vm.ts';
+
+const game = (id: number, name: string): GameData => ({
+  id,
+  players: [{ userId: id, name, side: 'w' }],
+  config: { side: 'rand', time: 300_000, timeIncrement: 3_000, bet: 0 },
+});
+
+test('keeps the lobby list in sync with update, added and removed', () => {
+  const channel = new FakeChannel();
+  const vm = new LobbyVm(channel);
+  channel.push(Lobby.update, [game(1, 'magnus')]);
+  channel.push(Lobby.added, game(2, 'hikaru'));
+  channel.push(Lobby.added, game(1, 'magnus2'));
+  assert.deepEqual(
+    vm.games.value.map((g) => [g.id, g.opponent, g.time, g.inc]),
+    [
+      [2, 'hikaru', 5, 3],
+      [1, 'magnus2', 5, 3],
+    ],
+  );
+  channel.push(Lobby.removed, { gameId: 2 });
+  assert.deepEqual(
+    vm.games.value.map((g) => g.id),
+    [1],
+  );
+});
+
+test('tracks the pending game until it starts or ends', () => {
+  const channel = new FakeChannel();
+  const vm = new LobbyVm(channel);
+  channel.push(Game.pendingGame, { gameId: 9 });
+  assert.equal(vm.pendingGame.value, 9);
+  channel.push(Game.end, {} as never);
+  assert.equal(vm.pendingGame.value, null);
+});
+
+test('create sends integer milliseconds and cents', () => {
+  const channel = new FakeChannel();
+  const vm = new LobbyVm(channel);
+  vm.create('w', 0.5, 15, 0.3);
+  assert.deepEqual(channel.emitted, [
+    {
+      event: Emit.createGame,
+      args: [{ side: 'w', time: 30_000, timeIncrement: 15_000, bet: 30 }],
+    },
+  ]);
+});

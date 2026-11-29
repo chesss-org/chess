@@ -1,0 +1,25 @@
+import { config } from './config/config.ts';
+import { Http } from './data/http.ts';
+import { AuthRepository } from './data/auth.repository.ts';
+import { UserRepository } from './data/user.repository.ts';
+import { PaymentsRepository } from './data/payments.repository.ts';
+import { TokenStore } from './data/token.store.ts';
+import { AnonGamesStore } from './data/anon-games.store.ts';
+import { GameSocket } from './data/game.socket.ts';
+import { AppVm } from './vm/app.vm.ts';
+import './view/app.view.ts';
+
+const http = new Http(config.apiHost);
+const app = new AppVm({
+  auth: new AuthRepository(http),
+  users: new UserRepository(http),
+  payments: new PaymentsRepository(http),
+  tokens: new TokenStore(),
+  anonGames: new AnonGamesStore(),
+  socket: new GameSocket(config.wsHost),
+});
+
+const shell = document.querySelector('app-shell');
+if (!shell) throw new Error('<app-shell> is missing from index.html');
+Object.assign(shell, { vm: app });
+void app.start();

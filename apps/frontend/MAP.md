@@ -1,96 +1,87 @@
 # Frontend map
 
-Next.js 16 App Router. Every page is client-rendered in practice: the root providers show `<Loader/>` until the profile and socket are ready. Backend: `NEXT_PUBLIC_API_HOST` (REST) and `NEXT_PUBLIC_WS_HOST` (Socket.IO `/game`).
+Vite SPA, Lit + signals, served by Fastify. Every page is client-rendered: `index.html` loads `src/main.ts`, which wires the layers and hands `AppVm` to `<app-shell>`. Backend: `config.apiHost` (REST, default `/api`) and `config.wsHost` (Socket.IO namespace `/game`, default same origin).
 
-## Provider tree (`app/layout.tsx`)
+## Runtime topology
 
 ```
-HeroUIProviders            app/heroui.provider.tsx   HeroUI + next-themes (dark)
-└─ UserProvider            lib/context/UserContext   loads profile with accessToken (refreshes on failure)
-   └─ WebSocketProvider    lib/context/SocketContext opens io(`${WS_HOST}/game?Authorization=<access|anon-token>`)
-      └─ NotificationProvider                        toast list, auto-dismiss after 3 s
-         ├─ Notifications                            renders toasts
-         └─ GameListProvider                         lobby list, pending game, join/rejoin/leave
-            ├─ NavbarMenu
-            └─ {page}
+browser ── /api/*, /socket.io ──> gateway (k8s) ──> core           (frontend pods never see API or socket traffic)
+        └─ everything else ─────> gateway ──> frontend (Fastify: dist/, SPA fallback)
+
+local dev: browser ──> Fastify :3000 ── /api/* (prefix stripped), /socket.io (ws) ──> core :9200
+                                    └─ rest ──> Vite middleware (HMR on :24678)
 ```
 
-## Routes (`app/`)
+## Composition (`src/main.ts`)
 
-| Route                                             | File                             | What it does                                                                                  |
-| ------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------- |
-| `/`                                               | `page.tsx`                       | `GameList` (lobby table, click to join) + `CreateGame` (time/increment/bet sliders, W/B/Rand) |
-| `/game?action=join\|rejoin&id=`                   | `game/page.tsx`                  | emits `join`/`rejoin`, waits for `game:init-data`, renders Chat + Board + RightMenu           |
-| `/authorization`                                  | `authorization/page.tsx`         | login by email or name, Google OAuth button                                                   |
-| `/authorization/google?code=`                     | `authorization/google/page.tsx`  | OAuth callback → login or redirect to complete signup                                         |
-| `/authorization/signup`                           | `signup/page.tsx` + `EmailInput` | request verification code                                                                     |
-| `/authorization/signup/confirm-code?email=&code=` | `confirm-code/`                  | submit code                                                                                   |
-| `/authorization/signup/complete-signup?email=`    | `complete-signup/`               | choose name + password → tokens                                                               |
-| `/authorization/signup/mail-sent`                 | `mail-sent/page.tsx`             | placeholder                                                                                   |
-| `/user`                                           | `user/page.tsx`                  | profile card, W/L/D, balance + Stripe top-up, rename, games table, invoices                   |
-| `/user/payment?success=`                          | `user/payment/`                  | Stripe redirect target: Success / Failed                                                      |
+```
+config ──> Http ──> AuthRepository, UserRepository, PaymentsRepository
+           TokenStore, AnonGamesStore, GameSocket(wsHost)
+AppVm
+├─ NotificationsVm     toasts, auto-dismiss after 3 s
+├─ SessionVm           profile (load + refresh retry), socket identity and status, signIn/signOut
+├─ LobbyVm             lobby list, pending game, create, leave
+├─ AuthVm              login, Google OAuth, signup steps -> SessionVm.signIn
+├─ ProfileVm           rename, Stripe checkout URL
+└─ game() -> GameVm    one per /game visit, disposed on leave
+   ├─ BoardVm          board, selection + move hints (moves.ts), strikes, shah/mate
+   ├─ ClockVm          anchor + projection at 10 Hz, mm:ss computed (repaints at most 1/s)
+   └─ ChatVm
+```
 
-`loading.tsx` shows the global `Loader`.
+## Views and routes (`src/view/`)
+
+`app-shell` (`app.view.ts`) shows `chess-loader` until the session is ready, a "Connection lost" + Retry screen when the socket fails, else notifications, `app-navbar` and the page for `router.route`.
+
+| Route | Element | What it does |
+| --- | --- | --- |
+| `/` | `app-lobby-page` -> `app-game-list`, `app-create-game` | lobby table (click to join), time/increment/bet sliders, W/B/Rand |
+| `/game?action=join\|rejoin&id=` | `app-game-page` -> `app-chat`, `app-board`, `app-side-panel` (`app-timers`) | emits `join`/`rejoin`, waits for `game:init-data` |
+| `/authorization` | `app-login-page` | login by email or name, Google OAuth button |
+| `/authorization/google?code=` | `app-google-callback-page` | OAuth callback -> login or complete signup |
+| `/authorization/signup` | `app-signup-page` | request verification code |
+| `/authorization/signup/confirm-code?email=&code=` | `app-confirm-code-page` | submit code |
+| `/authorization/signup/complete-signup?email=` | `app-complete-signup-page` | choose name + password -> tokens |
+| `/authorization/signup/mail-sent` | inline | placeholder |
+| `/user` | `app-profile-page` -> `app-balance`, `app-change-name`, `app-games-table`, `app-invoices` | profile, W/L/D, balance + Stripe top-up, rename, games, invoices, logout |
+| `/user/payment?success=` | `app-payment-page` | Stripe redirect target |
+
+`router.ts` is a History API router: a `route` signal, `navigate()`, and a document click handler that turns same-origin `<a>` clicks (also inside shadow roots, via `composedPath`) into `pushState`. `/game` and `/authorization/google` are `keyed` on the query, so a new query mounts a fresh page and VM.
 
 ## Directory guide
 
 ```
-app/
-├── components/            app-wired UI, barrel-exported from components/index.ts (also re-exports Loader, GithubIcon, GoogleIcon from @chess/ui)
-│   ├── Navbar/            NavbarMenu, Profile -> AnonymousMenu | AuthorizedMenu (DropdownUi from @chess/ui)
-│   ├── Gamelist/          lobby table fed by GameListContext
-│   ├── CreateGame/        emits `create`, then pushes /game
-│   ├── PendingGame/       "Pending Game" button (rejoin / leave)
-│   └── Notification/      Notifications: NotificationContext -> NotificationStack from @chess/ui
-├── game/
-│   ├── page.tsx           wires GameProvider around Chat, BoardController, RightMenu
-│   ├── Board.controller.tsx  selection + click-to-move, highlights legal targets
-│   ├── Board.tsx, Cell.tsx   8x8 render; orientation flips for white
-│   ├── SelectCellLogic.ts    client-side move hints (HighlightedCels); server is authoritative
-│   ├── Chat.tsx              in-game chat
-│   ├── RightMenu/            captured pieces, clocks (+time), surrender/draw controls
-│   ├── chessPieces.scss      piece sprites as base64 SVG backgrounds
-│   ├── types.ts              UI-only selection type; shared UI types (Profile, Invoice, restructured results) are in lib/types.ts; wire types come from @chess/contract
-│   └── context/              per-game providers, nested in this order:
-│       index.tsx             GameProvider: config (gameId, side, maxTime) from game:init-data; stores anon results
-│       PlayersGameInteraction.tsx  surrender, draw propose/accept/reject
-│       Board.tsx             board state, applies game:board-update, check/mate flags
-│       Striked.tsx           captured pieces per side
-│       Timer.tsx             local countdown anchored on `clock` from game:init-data / game:board-update / game:add-time; freezes on game:end
-│       Chat.tsx              messages from game:chat-message (+ "Game is over" on game:end)
-│       PlayerConnection.tsx  opponent online flag
-├── lib/
-│   ├── context/           User, Socket (typed GameSocket), Notification, GameList
-│   ├── request/           one function per REST call, built on req() in utis.ts
-│   └── utils.ts           deviceId(), anonymous game stats, restructGameResult()
-├── user/                  profile page pieces
-├── globals.css            imports @chess/ui/styles.css (Tailwind 4 entry + HeroUI plugin) + @source for app/
-├── heroui.provider.tsx
-├── layout.tsx, page.tsx, loading.tsx
-eslint.config.mjs          flat config
-postcss.config.mjs         @tailwindcss/postcss
+index.html               <html class="dark">, <app-shell>, styles + main entry
+vite.config.ts           @tailwindcss/vite, optimizeDeps @chess/contract
+server/main.ts           Fastify: dist/ + immutable /assets cache + SPA fallback; --dev: Vite middleware + http-proxy
+server/config.ts         PORT, HOST, CORE_URL, --dev
+public/login.svg         login page illustration
+src/main.ts              composition root
+src/styles.css           @import @chess/ui/styles.css + pieces.css, @source for src/
+src/config/config.ts     VITE_API_HOST, VITE_WS_HOST
+src/data/                http.ts (Failable<T>), *.repository.ts, token.store.ts, anon-games.store.ts, game.socket.ts, device.ts
+src/vm/                  app, session, auth, lobby, notifications, profile(.vm), format, game/*, *.test.ts, fake-channel.ts (tests)
+src/view/                view.ts (base), router.ts, app/navbar/pending-game, lobby/, game/, auth/, profile/, payment/
 ```
 
-Design system (`packages/ui`, `@chess/ui`): HeroUI plugin + tokens (`src/theme/`), Tailwind entry `styles.css`, generic components (`DropdownUi`, `Loader`, `GithubIcon`, `GoogleIcon`, `NotificationStack`/`NotificationItem`) with Storybook. See `packages/ui/CLAUDE.md`.
+## REST calls (`src/data/`)
 
-## REST calls (`app/lib/request/`)
-
-| Function              | Backend                                                                                                 |
-| --------------------- | ------------------------------------------------------------------------------------------------------- |
-| `userLogin`           | `POST /auth/login/{email\|name}` (picks by regex)                                                       |
-| `getProfile`          | `GET /user`, `GET /user/games`, `GET /user/payment/history`; on error `PUT /auth/use-refresh` and retry |
-| `emailVerification`   | `POST /auth/send-verification-mail`                                                                     |
-| `codeConfirm`         | `PATCH /auth/verify-email`                                                                              |
-| `createUser`          | `POST /user/signup`, then `getProfile`                                                                  |
-| `userLogout`          | `DELETE /auth/logout`                                                                                   |
-| `getGooguleOauthLink` | `GET /auth/google/oauth/link`                                                                           |
-| `getGoogleProfile`    | `POST /auth/google/oauth`                                                                               |
-| `stripeCheckout`      | `GET /payments/checkout-session`                                                                        |
-| `updateUserName`      | `PATCH /user` (axios)                                                                                   |
+| Method | Backend |
+| --- | --- |
+| `AuthRepository.login` | `POST /auth/login/{email\|name}` (picks by regex) |
+| `AuthRepository.logout` | `DELETE /auth/logout` |
+| `AuthRepository.refresh` | `PUT /auth/use-refresh` |
+| `AuthRepository.sendVerificationMail` | `POST /auth/send-verification-mail` |
+| `AuthRepository.verifyEmail` | `PATCH /auth/verify-email` |
+| `AuthRepository.googleLink` / `googleLogin` | `GET /auth/google/oauth/link`, `POST /auth/google/oauth` |
+| `UserRepository.profile` / `games` / `invoices` | `GET /user`, `GET /user/games`, `GET /user/payment/history` (`SessionVm` refreshes tokens once on failure) |
+| `UserRepository.signup` | `POST /user/signup` |
+| `UserRepository.rename` | `PATCH /user` |
+| `PaymentsRepository.checkout` | `GET /payments/checkout-session` |
 
 ## Socket contract
 
-Enums, payload types and the `ServerToClientEvents`/`ClientToServerEvents` maps live in `@chess/contract` (`packages/contract/src/socket`); the socket is typed as `GameSocket` in `lib/context/SocketContext.tsx`. `Emit` = client → server (`create`, `join`, `rejoin`, `move`, `chat-message`, `add_time`, `surrender`, `draw_propose`, `draw_reject`, `draw_accept`, `leave`). `Game`/`Lobby`/`User` = server → client, matching `apps/backend/src/domain/game/EmitTypes.ts`. `rejoin` and `leave` carry no payload. REST types are in `packages/contract/src/rest` and used by `lib/request/`.
+Enums, payload types and the `ServerToClientEvents`/`ClientToServerEvents` maps live in `@chess/contract` (`packages/contract/src/socket`); `GameChannel` in `data/game.socket.ts` is typed with them. `Emit` = client -> server (`create`, `join`, `rejoin`, `move`, `chat-message`, `add_time`, `surrender`, `draw_propose`, `draw_reject`, `draw_accept`, `leave`), always `volatile`. `Game`/`Lobby`/`User` = server -> client. Connection: `io(wsHost + '/game', { transports: ['websocket'], query: { Authorization: <access | anon-token> } })`, reconnection 5 attempts.
 
 Figure ids come from the backend: `K1/K2` are **knights** and `Kn` is the **king**.
 
