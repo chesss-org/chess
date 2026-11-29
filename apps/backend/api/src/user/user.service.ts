@@ -4,12 +4,14 @@ import { CreateUserDto } from './dto';
 import { UserModel } from './model';
 import { AuthService, Tokens } from '../auth';
 import { UserGames } from './entities';
+import { UserCache } from './user.cache';
 
 @Injectable()
 export class UserService {
   constructor(
     private readonly model: UserModel,
     private readonly authService: AuthService,
+    private readonly cache: UserCache,
   ) {}
 
   public async create(createUserDto: CreateUserDto): Promise<Tokens> {
@@ -86,11 +88,15 @@ export class UserService {
   public async updateUserName(id: number, name: string) {
     const userWithProvidedName = await this.model.findUserByName(name);
     if (userWithProvidedName) throw new ConflictException('This name is taken');
-    return this.model.updateUser(id, name);
+    const user = await this.model.updateUser(id, name);
+    await this.cache.invalidate(id);
+    return user;
   }
 
-  public topUpBalance(id: number, amount: number) {
-    return this.model.updateUserBalance(id, amount);
+  public async topUpBalance(id: number, amount: number) {
+    const result = await this.model.updateUserBalance(id, amount);
+    await this.cache.invalidate(id);
+    return result;
   }
 
   public async getUserInvoices(id: number) {
