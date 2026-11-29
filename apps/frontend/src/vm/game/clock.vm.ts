@@ -1,0 +1,89 @@
+import { computed, signal } from '@preact/signals-core';
+import { Emit, Game, type ClockState } from '@chess/contract';
+import type { GameChannel } from '../../data/game.socket.ts';
+import { clock as formatClock } from '../format.ts';
+
+export const TICK_MS = 100;
+
+type Anchor = { clock: ClockState; receivedAt: number };
+
+export const project = ({ clock, receivedAt }: Anchor, at: number) => {
+  const elapsed = at - receivedAt;
+  return {
+    w: clock.running === 'w' ? Math.max(0, clock.w - elapsed) : clock.w,
+    b: clock.running === 'b' ? Math.max(0, clock.b - elapsed) : clock.b,
+  };
+};
+
+export class ClockVm {
+  #channel: GameChannel;
+  #gameId: () => number | undefined;
+  #now: () => number;
+  #anchor: Anchor;
+  #w = signal(0);
+  #b = signal(0);
+  #off: (() => void)[];
+  #timer: ReturnType<typeof setInterval>;
+  readonly w = computed(() => formatClock(this.#w.value));
+  readonly b = computed(() => formatClock(this.#b.value));
+
+  constructor(
+    channel: GameChannel,
+    gameId: () => number | undefined,
+    now: () => number = () => performance.now(),
+  ) {
+    this.#channel = channel;
+    this.#gameId = gameId;
+    this.#now = now;
+    this.#anchor = {
+      clock: { w: 0, b: 0, running: null, serverNow: 0 },
+      receivedAt: now(),
+    };
+    this.#off = [
+      channel.on(Game.init, ({ clock }) => this.apply(clock)),
+      channel.on(Game.boardUpdate, ({ clock }) => this.apply(clock)),
+      channel.on(Game.addTime, (clock) => this.apply(clock)),
+      channel.on(Game.end, () => this.stop()),
+    ];
+    this.#timer = setInterval(() => this.tick(), TICK_MS);
+  }
+
+  get millis() {
+    return { w: this.#w.value, b: this.#b.value };
+  }
+
+  tick() {
+    const { w, b } = project(this.#anchor, this.#now());
+    this.#w.value = w;
+    this.#b.value = b;
+  }
+
+  apply(clock?: ClockState) {
+    if (!clock || clock.serverNow < this.#anchor.clock.serverNow) return;
+    this.#anchor = { clock, receivedAt: this.#now() };
+    this.tick();
+  }
+
+  stop() {
+    const now = this.#now();
+    this.#anchor = {
+      clock: {
+        ...project(this.#anchor, now),
+        running: null,
+        serverNow: this.#anchor.clock.serverNow,
+      },
+      receivedAt: now,
+    };
+    this.tick();
+  }
+
+  addTime() {
+    const gameId = this.#gameId();
+    if (gameId !== undefined) this.#channel.emit(Emit.addTime, { gameId });
+  }
+
+  dispose() {
+    clearInterval(this.#timer);
+    this.#off.forEach((off) => off());
+  }
+}

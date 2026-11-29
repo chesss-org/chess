@@ -112,7 +112,7 @@ Overlays only say what differs; the component is the reusable "small cluster" de
 | `redis`    | StatefulSet                               | 1        | AOF every second, `noeviction`. Holds live games, read models and `{chess}:events`; must not lose writes |
 | `core`     | Deployment + Service + HPA + PDB          | 1        | REST + Socket.IO on port 9200. Init container runs `prisma migrate deploy`                                            |
 | `game-svc` | Deployment + headless Service + HPA + PDB | 1        | gRPC commands on port 50051 (`game-svc-grpc`, `clusterIP: None`); HTTP health on 9300; gRPC readiness probe |
-| `frontend` | Deployment + Service                      | 1        | Next.js standalone server on port 3000 (Service port 80). Probes on `/`                                               |
+| `frontend` | Deployment + Service                      | 1        | Fastify serving the Vite SPA on port 3000 (Service port 80). Probes on `/`                                             |
 | `chess`    | HTTPRoute                                 | –        | Host `<env>.chess.localhost` on the platform Gateway, see [Routing](#routing)                                          |
 
 Every pod pulls with `imagePullSecrets: ghcr-pull`, and `OTEL_RESOURCE_ATTRIBUTES` carries `deployment.environment.name` from `DEPLOYMENT_ENVIRONMENT`, so Kibana can tell the envs apart (and by `k8s.namespace.name`).
@@ -221,21 +221,20 @@ All images build from the **repo root** as context, because the apps depend on w
 | `chess-api`         | `apps/backend/api/Dockerfile` target `runtime`   | `pnpm deploy --prod` output + `dist` + generated Prisma client; runs `core`              |
 | `chess-api-migrate` | `apps/backend/api/Dockerfile` target `migrate`   | Full workspace install; runs `prisma migrate deploy` (init container of `core`)          |
 | `chess-game-svc`    | `apps/backend/game-svc/Dockerfile`               | `pnpm deploy --prod` output + `dist`; no Prisma, Stripe or Google SDKs (about a third of the api `node_modules`) |
-| `chess-frontend`    | `apps/frontend/Dockerfile`                       | Next.js standalone output; `node apps/frontend/server.js` on port 3000 as user `node`; same-origin bundle, one image for every env |
+| `chess-frontend`    | `apps/frontend/Dockerfile`                       | `pnpm deploy --prod` output (fastify, @fastify/static) + Vite `dist`; `node server/main.ts` on port 3000 as user `node`; same-origin bundle, one image for every env |
 
 A new deployable service needs a Deployment in `base/`, its image in both overlays, a row in the `images` matrix and an entry in `IMAGES` in `.github/workflows/ci.yml`.
 
 ### Frontend build-time variables
 
-Next.js inlines every `NEXT_PUBLIC_*` variable into the JavaScript bundle during `next build`; setting them on the running container does nothing. The defaults in `apps/frontend/Dockerfile` make the bundle host-independent:
+Vite inlines every `VITE_*` variable into the JavaScript bundle during `vite build`; setting them on the running container does nothing. The defaults in `apps/frontend/Dockerfile` make the bundle host-independent:
 
-| Build arg              | Default | Effect |
-| ---------------------- | ------- | ------ |
-| `NEXT_PUBLIC_API_HOST` | `/api`  | REST calls go to `/api/...` on the page's own origin |
-| `NEXT_PUBLIC_WS_HOST`  | empty   | Socket.IO connects to the page's origin, namespace `/game`, path `/socket.io` |
-| `NEXT_PUBLIC_HOST`     | empty   | Links back into the app are relative |
+| Build arg       | Default | Effect |
+| --------------- | ------- | ------ |
+| `VITE_API_HOST` | `/api`  | REST calls go to `/api/...` on the page's own origin |
+| `VITE_WS_HOST`  | empty   | Socket.IO connects to the page's origin, namespace `/game`, path `/socket.io` |
 
-Pass build args only for a split-origin deployment (API on its own domain); `pnpm dev` keeps absolute URLs from `apps/frontend/.env.local`. The backend side of the public URLs is per env in the overlays' `configMapGenerator` (`GOOGLE_REDIRECT_URL`, `STRIPE_CHECKOUT_SESSION_SUCCESS_URL`, `STRIPE_CHECKOUT_SESSION_CANCEL_URL`); each env's Google redirect URL must also be registered in the Google console.
+Pass build args only for a split-origin deployment (API on its own domain); `pnpm dev` needs none: the frontend's Fastify dev server proxies `/api` and `/socket.io` to core. The backend side of the public URLs is per env in the overlays' `configMapGenerator` (`GOOGLE_REDIRECT_URL`, `STRIPE_CHECKOUT_SESSION_SUCCESS_URL`, `STRIPE_CHECKOUT_SESSION_CANCEL_URL`); each env's Google redirect URL must also be registered in the Google console.
 
 ### Routing
 

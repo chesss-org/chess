@@ -1,8 +1,7 @@
 @import 'tailwindcss';
-@plugin './theme/hero.mjs';
-@source '../node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}';
+@import './theme/tokens.css';
 @source './';
-@source not './**/*.stories.tsx';
+@source not './**/*.stories.ts';
 @custom-variant dark (&:is(.dark *));
 
 @layer base {
@@ -12,5 +11,10 @@
   ::backdrop,
   ::file-selector-button {
     border-color: var(--color-gray-200, currentcolor);
+  }
+
+  html {
+    color: var(--color-foreground);
+    background-color: var(--color-background);
   }
 }

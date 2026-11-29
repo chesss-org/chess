@@ -4,7 +4,6 @@
     "lib": ["dom", "dom.iterable", "esnext"],
     "module": "esnext",
     "moduleResolution": "bundler",
-    "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
@@ -14,11 +13,6 @@
     "allowJs": false,
     "types": []
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.tsx",
-    ".storybook/**/*.ts",
-    ".storybook/**/*.tsx"
-  ],
+  "include": ["src/**/*.ts", ".storybook/**/*.ts"],
   "exclude": ["node_modules", "storybook-static"]
 }

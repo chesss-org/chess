@@ -3,8 +3,7 @@ RUN apk add --no-cache libc6-compat \
   && npm install -g corepack@latest \
   && corepack enable
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-  TURBO_TELEMETRY_DISABLED=1 \
-  NEXT_TELEMETRY_DISABLED=1
+  TURBO_TELEMETRY_DISABLED=1
 
 FROM base AS prune
 WORKDIR /repo
@@ -21,26 +20,26 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 COPY --from=prune /repo/out/full/ ./
 
 FROM installer AS build
-ARG NEXT_PUBLIC_API_HOST=/api
-ARG NEXT_PUBLIC_WS_HOST=
-ARG NEXT_PUBLIC_HOST=
-ENV NEXT_PUBLIC_API_HOST=$NEXT_PUBLIC_API_HOST \
-  NEXT_PUBLIC_WS_HOST=$NEXT_PUBLIC_WS_HOST \
-  NEXT_PUBLIC_HOST=$NEXT_PUBLIC_HOST
-RUN pnpm turbo run build --filter=frontend \
-  && mkdir -p apps/frontend/public
+ARG VITE_API_HOST=/api
+ARG VITE_WS_HOST=
+ENV VITE_API_HOST=$VITE_API_HOST \
+  VITE_WS_HOST=$VITE_WS_HOST
+RUN pnpm turbo run build --filter=frontend
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+  pnpm --filter frontend deploy --prod --legacy --store-dir /pnpm/store /out \
+  && cp -r apps/frontend/dist /out/dist
 
 FROM node:24-alpine AS runtime
 RUN apk add --no-cache tini
 WORKDIR /app
 ENV NODE_ENV=production \
-  NEXT_TELEMETRY_DISABLED=1 \
   PORT=3000 \
-  HOSTNAME=0.0.0.0
-COPY --from=build /repo/apps/frontend/.next/standalone ./
-COPY --from=build /repo/apps/frontend/.next/static ./apps/frontend/.next/static
-COPY --from=build /repo/apps/frontend/public ./apps/frontend/public
+  HOST=0.0.0.0
+COPY --from=build /out/package.json ./package.json
+COPY --from=build /out/node_modules ./node_modules
+COPY --from=build /out/server ./server
+COPY --from=build /out/dist ./dist
 USER node
 EXPOSE 3000
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["node", "apps/frontend/server.js"]
+CMD ["node", "server/main.ts"]

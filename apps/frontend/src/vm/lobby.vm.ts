@@ -1,0 +1,70 @@
+import { signal, type ReadonlySignal } from '@preact/signals-core';
+import {
+  Emit,
+  Game,
+  Lobby,
+  type CreateGame,
+  type GameData,
+} from '@chess/contract';
+import type { GameChannel } from '../data/game.socket.ts';
+
+export type LobbyGame = {
+  id: number;
+  opponent: string;
+  time: number;
+  inc: number;
+  sidepick: string;
+};
+
+const toLobbyGame = (g: GameData): LobbyGame => ({
+  id: g.id,
+  opponent: g.players[0]?.name ?? '',
+  time: Math.floor(g.config.time / (1000 * 60)),
+  inc: Math.floor(g.config.timeIncrement / 1000),
+  sidepick: g.config.side,
+});
+
+export class LobbyVm {
+  #channel: GameChannel;
+  #games = signal<LobbyGame[]>([]);
+  #pendingGame = signal<number | null>(null);
+  readonly games: ReadonlySignal<LobbyGame[]> = this.#games;
+  readonly pendingGame: ReadonlySignal<number | null> = this.#pendingGame;
+
+  constructor(channel: GameChannel) {
+    this.#channel = channel;
+    const clearPending = () => (this.#pendingGame.value = null);
+    channel.on(Lobby.update, (games) => {
+      this.#games.value = games.map(toLobbyGame);
+    });
+    channel.on(Lobby.added, (game) => {
+      const added = toLobbyGame(game);
+      this.#games.value = [
+        ...this.#games.value.filter((g) => g.id !== added.id),
+        added,
+      ];
+    });
+    channel.on(Lobby.removed, ({ gameId }) => {
+      this.#games.value = this.#games.value.filter((g) => g.id !== gameId);
+    });
+    channel.on(Game.pendingGame, ({ gameId }) => {
+      this.#pendingGame.value = gameId;
+    });
+    channel.on(Game.end, clearPending);
+    channel.on(Game.playerReconected, clearPending);
+    channel.on(Game.init, clearPending);
+  }
+
+  create(side: CreateGame['side'], minutes: number, inc: number, bet: number) {
+    this.#channel.emit(Emit.createGame, {
+      side,
+      time: Math.round(minutes * 60 * 1000),
+      timeIncrement: Math.round(inc * 1000),
+      bet: Math.round(bet * 100),
+    });
+  }
+
+  leave() {
+    this.#channel.emit(Emit.leave);
+  }
+}
