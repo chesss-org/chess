@@ -21,11 +21,12 @@ import {
   CreateGameDto,
   TurnBody,
   ChatMessage,
+  GameRefBody,
   room,
 } from '@chess/game-protocol';
 import type { GameNamespace, GameSocket } from '@chess/game-protocol';
 import { Emit, Game, Lobby, User } from '@chess/contract';
-import type { ConnectToGame, GameRef } from '@chess/contract';
+import type { ConnectToGame } from '@chess/contract';
 import { GameReadModel } from '../game-read';
 import { annotateActiveSpan } from '@chess/backend-kit/telemetry';
 import { ConnectionPatchProvider } from './connection.provider';
@@ -177,7 +178,7 @@ export class GameGateway
   @SubscribeMessage(Emit.surrender)
   async surrender(
     @ConnectedSocket() socket: GameSocket,
-    @MessageBody() { gameId }: GameRef,
+    @MessageBody() { gameId }: GameRefBody,
   ): Promise<void> {
     annotateActiveSpan({ 'chess.game.id': gameId });
     await this.games.surrender(this.clientStore.getClient(socket), gameId);
@@ -186,7 +187,7 @@ export class GameGateway
   @SubscribeMessage(Emit.drawPropose)
   async drawPropose(
     @ConnectedSocket() socket: GameSocket,
-    @MessageBody() { gameId }: GameRef,
+    @MessageBody() { gameId }: GameRefBody,
   ): Promise<void> {
     await this.games.proposeDraw(this.clientStore.getClient(socket), gameId);
   }
@@ -194,7 +195,7 @@ export class GameGateway
   @SubscribeMessage(Emit.drawAccept)
   async acceptPropose(
     @ConnectedSocket() socket: GameSocket,
-    @MessageBody() { gameId }: GameRef,
+    @MessageBody() { gameId }: GameRefBody,
   ): Promise<void> {
     await this.games.acceptDraw(this.clientStore.getClient(socket), gameId);
   }
@@ -202,7 +203,7 @@ export class GameGateway
   @SubscribeMessage(Emit.drawReject)
   async rejectPropose(
     @ConnectedSocket() socket: GameSocket,
-    @MessageBody() { gameId }: GameRef,
+    @MessageBody() { gameId }: GameRefBody,
   ): Promise<void> {
     await this.games.rejectDraw(this.clientStore.getClient(socket), gameId);
   }
@@ -210,7 +211,7 @@ export class GameGateway
   @SubscribeMessage(Emit.addTime)
   async addTime(
     @ConnectedSocket() socket: GameSocket,
-    @MessageBody() { gameId }: GameRef,
+    @MessageBody() { gameId }: GameRefBody,
   ): Promise<void> {
     await this.games.addTime(this.clientStore.getClient(socket), gameId);
   }
