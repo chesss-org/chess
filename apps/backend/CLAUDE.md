@@ -11,7 +11,7 @@ NestJS 12 backend for an online chess app: one workspace package per service, ea
 
 `contract-tests/` (package `backend-contract-tests`) holds the integration tests that need both services' code in one process: gRPC round trip (game-svc server + api `GameClient`), Redis emitter -> Redis adapter, views rebuild -> `GameReadModel`. It depends on both apps, so turbo reruns it when either changes. Apps never import each other in `src/`.
 
-A new service: copy `game-svc/` (package.json, nest-cli, tsconfig, eslint.config.mjs, Dockerfile, `.env.sample`), depend on `@chess/backend-kit` and only the protocol packages it speaks, add a Deployment to `deploy/k8s/base` (and its `kustomization.yaml`), its image to both overlays, and a row to the `images` matrix and `IMAGES` in `.github/workflows/ci.yml`.
+A new service: copy `game-svc/` (package.json, nest-cli, tsconfig, eslint.config.mjs, Dockerfile, `.env.sample`), depend on `@chess/backend-kit` and only the protocol packages it speaks, add a Deployment to `base/` (and its `kustomization.yaml`) and its image to both overlays in `../chess-gitops`, and a row to the `images` matrix and `IMAGES` in `.github/workflows/ci.yml`.
 
 See [MAP.md](MAP.md) for the module layout, REST routes, WebSocket events and data model. Workspace-wide rules, the cross-repo contract and shared agents/commands are in [../../CLAUDE.md](../../CLAUDE.md).
 

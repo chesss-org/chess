@@ -4,7 +4,6 @@ on:
   push:
     branches: ['main', 'dev']
     paths-ignore:
-      - 'deploy/k8s/platform/**'
       - '**/*.md'
   pull_request:
     branches: ['main', 'dev']
@@ -160,41 +159,53 @@ jobs:
     runs-on: ubuntu-latest
     needs: [manifests, test_integration]
     permissions:
-      contents: write
+      contents: read
     steps:
+      - uses: actions/create-github-app-token@v2
+        id: token
+        with:
+          app-id: ${{ vars.GITOPS_APP_ID }}
+          private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+          repositories: chess-gitops
       - uses: actions/checkout@v4
         with:
-          ref: dev
+          repository: ${{ github.repository_owner }}/chess-gitops
+          token: ${{ steps.token.outputs.token }}
       - name: Point the dev overlay at this commit's images
-        working-directory: deploy/k8s/overlays/dev
+        working-directory: overlays/dev
         run: kustomize edit set image $IMAGES
       - uses: stefanzweifel/git-auto-commit-action@v7
         with:
-          commit_message: Deploy ${{ github.sha }} to dev
-          file_pattern: deploy/k8s/overlays/dev/kustomization.yaml
+          commit_message: Deploy ${{ github.repository }}@${{ github.sha }} to dev
+          file_pattern: overlays/dev/kustomization.yaml
 
   stage_pr:
     runs-on: ubuntu-latest
     needs: deploy_dev
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
+      - uses: actions/create-github-app-token@v2
+        id: token
+        with:
+          app-id: ${{ vars.GITOPS_APP_ID }}
+          private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+          repositories: chess-gitops
       - uses: actions/checkout@v4
         with:
-          ref: main
+          repository: ${{ github.repository_owner }}/chess-gitops
+          token: ${{ steps.token.outputs.token }}
       - name: Point the stage overlay at the images running in dev
-        if: hashFiles('deploy/k8s/overlays/stage/kustomization.yaml') != ''
-        working-directory: deploy/k8s/overlays/stage
+        working-directory: overlays/stage
         run: kustomize edit set image $IMAGES
       - name: Open or update the promotion PR
-        if: hashFiles('deploy/k8s/overlays/stage/kustomization.yaml') != ''
         uses: peter-evans/create-pull-request@v8
         with:
+          token: ${{ steps.token.outputs.token }}
           branch: promote/stage
           base: main
-          add-paths: deploy/k8s/overlays/stage/kustomization.yaml
+          add-paths: overlays/stage/kustomization.yaml
           commit-message: Promote ${{ github.sha }} to stage
           title: Promote ${{ github.sha }} to stage
-          body: Images tagged `${{ github.sha }}`, already running in chess-dev. Merge to roll them out to chess-stage.
+          body: Images tagged `${{ github.sha }}` from https://github.com/${{ github.repository }}/commit/${{ github.sha }}, already running in chess-dev. Merge to roll them out to chess-stage.
           delete-branch: true

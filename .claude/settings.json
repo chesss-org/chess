@@ -18,7 +18,6 @@
       "Read(./**/.env)",
       "Read(./**/.env.local)",
       "Read(./**/.env.docker)",
-      "Read(./deploy/k8s/secrets.env)",
       "Bash(git push:*)",
       "Bash(git filter-repo:*)",
       "Bash(git filter-branch:*)",
