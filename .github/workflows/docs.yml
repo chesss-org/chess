@@ -1,0 +1,42 @@
+name: Docs
+
+on:
+  push:
+    branches: ['main', 'dev']
+    paths: ['**/*.md', 'architecture/**', '.github/workflows/docs.yml']
+  pull_request:
+    branches: ['main', 'dev']
+    paths: ['**/*.md', 'architecture/**', '.github/workflows/docs.yml']
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mermaid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+      - name: Validate LikeC4 model
+        run: npx -y likec4@1.62.0 validate architecture
+      - name: Generated diagrams are current
+        run: node architecture/gen-docs.mjs --check
+      - name: Render Mermaid diagrams
+        run: |
+          echo '{"args":["--no-sandbox"]}' > "$RUNNER_TEMP/puppeteer.json"
+          status=0
+          while IFS= read -r -d '' f; do
+            echo "::group::$f"
+            npx -y @mermaid-js/mermaid-cli@12.2.0 -q -p "$RUNNER_TEMP/puppeteer.json" \
+              -i "$f" -o "$RUNNER_TEMP/$(echo "$f" | tr / _)" \
+              || { echo "::error file=$f::Mermaid diagram failed to render"; status=1; }
+            echo "::endgroup::"
+          done < <(git grep -lz '^```mermaid' -- '*.md')
+          exit $status

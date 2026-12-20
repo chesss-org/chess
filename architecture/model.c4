@@ -1,0 +1,340 @@
+model {
+  player = person 'Player' {
+    description 'Plays in the browser, anonymous or signed in'
+  }
+
+  thirdParty = external 'Third-party services' {
+    description 'SaaS APIs core calls over the public internet: Stripe, Google OAuth, SendGrid. Open for details'
+
+    stripe = external 'Stripe' {
+      technology 'stripe SDK, HTTPS, signed webhooks'
+      description 'Balance top-up. core creates a Checkout session, the player pays on Stripe, Stripe calls the webhook, core credits the balance'
+      metadata {
+        calledBy 'core.payments; frontend redirects the player'
+        config 'STRIPE_KEY, STRIPE_SECRET, STRIPE_WEBHOOK_SECRET, STRIPE_CHECKOUT_SESSION_SUCCESS_URL, STRIPE_CHECKOUT_SESSION_CANCEL_URL'
+        ifDown 'top-up fails; games and login keep working'
+      }
+    }
+    google = external 'Google OAuth' {
+      technology 'OAuth 2.0 authorization code, HTTPS'
+      description 'Sign-in with Google. core builds the consent link, exchanges the returned code for a token and reads the email'
+      metadata {
+        calledBy 'core.auth; the player is redirected to Google for consent'
+        config 'GOOGLE_CLIENT_ID, GOOGLE_SECRET, GOOGLE_REDIRECT_URL'
+        ifDown 'Google sign-in fails; email login keeps working'
+      }
+    }
+    sendgrid = external 'SendGrid' {
+      #notImplemented
+      technology 'SendGrid Mail API'
+      description 'Verification mail on signup. Sending is commented out, the API returns the code in the response instead'
+      metadata {
+        calledBy 'core.auth (disabled)'
+        ifDown 'nothing today; once enabled, signup cannot be confirmed'
+      }
+    }
+  }
+
+  chess = system 'Chess' {
+    description 'Online chess with time control and money bets'
+
+    frontend = webapp 'frontend' {
+      technology 'Vite, Lit, signals, Fastify :3000'
+      description 'SPA. Layers: view -> vm -> data. Served by Fastify with SPA fallback'
+      link ../apps/frontend 'code'
+
+      pages = component 'Views and router' {
+        technology 'Lit web components'
+        description 'app-shell, lobby, game, auth, profile, payment pages. History API router'
+        link ../apps/frontend/src/view
+      }
+      vms = component 'View models' {
+        technology '@preact/signals-core'
+        description 'AppVm: Session, Lobby, Auth, Profile, Notifications. GameVm per game: Board, Clock (10 Hz projection), Chat'
+        link ../apps/frontend/src/vm
+      }
+      http = component 'REST repositories' {
+        technology 'fetch, Bearer token'
+        description 'AuthRepository, UserRepository, PaymentsRepository, TokenStore'
+        link ../apps/frontend/src/data
+      }
+      gameSocket = component 'GameSocket' {
+        technology 'socket.io-client, websocket only'
+        description 'Namespace /game, access token in handshake query Authorization'
+        link ../apps/frontend/src/data/game.socket.ts
+      }
+
+      pages -[sync]-> vms 'binds to signals'
+      vms -[sync]-> http 'calls'
+      vms -[sync]-> gameSocket 'emits, subscribes'
+    }
+
+    core = app 'core' {
+      technology 'NestJS, package api, :9200'
+      description 'REST, Socket.IO gateway, auth, payments, game history. Stateless for game state'
+      link ../apps/backend/api 'code'
+
+      auth = component 'Auth' {
+        technology 'JWT HS256, bcrypt, googleapis'
+        description 'AuthController, AuthService, TokenService, AuthGuard. Sessions per user and device, refresh rotation'
+        link ../apps/backend/api/src/auth
+      }
+      user = component 'User' {
+        description 'UserController, UserService, UserModel, UserCache (Keyv, GET /user, /user/games, /user/payment/history)'
+        link ../apps/backend/api/src/user
+      }
+      payments = component 'Payments' {
+        technology 'stripe SDK'
+        description 'PaymentsController, StripeService. Checkout session, webhook, balance top-up'
+        link ../apps/backend/api/src/payments
+      }
+      gateway = component 'GameGateway' {
+        technology 'Socket.IO namespace /game'
+        description 'ConnectionPatchProvider, ClientStore, IsBalanceEnough guard, SocketNotifier, RedisIoAdapter'
+        link ../apps/backend/api/src/gateway
+      }
+      gameClient = component 'GameClient' {
+        technology 'gRPC client, round_robin'
+        description 'Token GAME_SVC. 5 s deadline, retry only UNAVAILABLE, rebuilds HttpException from x-http-error-bin'
+        link ../apps/backend/api/src/gateway/game.client.ts
+      }
+      gameRead = component 'GameReadModel' {
+        description 'Reads lobby and per-user views written by game-svc'
+        link ../apps/backend/api/src/game-read
+      }
+      history = component 'Game history' {
+        description 'GameHistoryConsumer (group history), GameHistoryModel: idempotent save, bet settlement'
+        link ../apps/backend/api/src/game-history
+      }
+      health = component 'Health' {
+        description '/health/live, /health/ready: Redis ping + DatabaseProbe'
+        link ../apps/backend/api/src/health
+      }
+
+      gateway -[sync]-> gameClient 'game commands'
+      gateway -[sync]-> gameRead 'lobby, active game on connect'
+      gateway -[sync]-> auth 'checkoutUserSession on connect'
+      history -[sync]-> user 'UserCache.invalidate'
+      payments -[sync]-> user 'topUpBalance'
+    }
+
+    gameSvc = app 'game-svc' {
+      technology 'NestJS gRPC :50051, health :9300'
+      description 'Game engine. Live games in Redis, CAS updates, clock leader, socket pushes. No Postgres'
+      link ../apps/backend/game-svc 'code'
+
+      grpc = component 'gRPC transport' {
+        technology 'chess.game.v1.GameCommands'
+        description 'GameGrpcController, DeadlineInterceptor (504 if deadline passed), HttpToGrpcFilter, GrpcHealthController'
+        link ../apps/backend/game-svc/src/transport
+      }
+      commands = component 'GameCommandHandler' {
+        description 'Maps the 12 commands to GameService, requirePlayer() for in-game commands'
+        link ../apps/backend/game-svc/src/transport/game.commands.ts
+      }
+      service = component 'GameService' {
+        description 'create, join, move, draw, surrender, leave, addTime, endByTimeout. Publishes after a successful save'
+        link ../apps/backend/game-svc/src/game/game.service.ts
+      }
+      domain = component 'Game aggregate' {
+        technology 'custom engine'
+        description 'Game (lobby, active, ended, cancelled), GameProcess move rules, clocks, domain events'
+        link ../apps/backend/game-svc/src/domain/game
+      }
+      repository = component 'GameRepository' {
+        technology 'Lua SAVE_GAME'
+        description 'Optimistic CAS on version, up to 10 attempts. Writes snapshot, indexes, views and outbox in one script'
+        link ../apps/backend/game-svc/src/infrastructure/game/game.repository.ts
+      }
+      clock = component 'GameClock' {
+        description 'Every 1 s the lease holder ends overdue games. Lease {chess}:clock:leader, 3 s'
+        link ../apps/backend/game-svc/src/infrastructure/game/game.clock.ts
+      }
+      publisher = component 'SocketEventPublisher' {
+        technology '@socket.io/redis-emitter'
+        description 'Maps domain events to socket events for rooms game:<id> and user:<id>'
+        link ../apps/backend/game-svc/src/transport/socket.publisher.ts
+      }
+      adapter = component 'GameAdapter' {
+        description 'Maps the Game aggregate to contract DTOs returned over gRPC: InitedGameData, PlainBoardState, winner and draw results'
+        link ../apps/backend/game-svc/src/game/game.adapter.ts
+      }
+      projections = component 'Read-model projections' {
+        description 'lobbyView(game), written by SAVE_GAME. views.rebuild.ts drops lobby and user views and reprojects every live game'
+        link ../apps/backend/game-svc/src/game/game.views.ts
+      }
+
+      grpc -[sync]-> commands 'dispatch'
+      commands -[sync]-> service 'call'
+      service -[sync]-> domain 'mutate'
+      service -[sync]-> repository 'create, update(CAS)'
+      service -[sync]-> publisher 'publish events'
+      service -[sync]-> adapter 'map to DTOs'
+      repository -[sync]-> projections 'lobbyView inside SAVE_GAME'
+      clock -[sync]-> repository 'dueDeadlines'
+      clock -[sync]-> service 'endByTimeout'
+    }
+
+    postgres = store 'Postgres' {
+      technology 'Prisma 7, pg adapter'
+      description 'Durable data of core only'
+      link ../apps/backend/api/prisma/schema.prisma
+
+      users = dataset 'users' {
+        description 'User: balance, winningBalance (cents)'
+      }
+      sessions = dataset 'sessions' {
+        description 'Auth: refresh token per user and device, about 17 days. Confirmation'
+      }
+      payments = dataset 'payments' {
+        description 'Payment rows from Stripe top-ups'
+      }
+      games = dataset 'game history' {
+        description 'Game (matchId unique), UserInGame (side, isWinner, balanceChange)'
+      }
+    }
+
+    redis = store 'Redis' {
+      technology 'Redis 8, AOF, keys under hash tag {chess}'
+      description 'Live game state, read models, messaging, cache. One cluster slot by design'
+
+      gameState = dataset 'game state' {
+        description 'game:<id> hash data + version, TTL 600 s after end. game:seq'
+      }
+      indexes = dataset 'indexes' {
+        description 'lobby (zset), active (set), deadlines (zset)'
+      }
+      readViews = dataset 'read views' {
+        description 'view:lobby, view:user:<id>'
+      }
+      events = dataset 'event stream' {
+        technology 'Redis Streams'
+        description '{chess}:events, MAXLEN ~100000, dead letter {chess}:events:dead'
+      }
+      socketBus = dataset 'socket bus' {
+        technology 'pub/sub'
+        description 'socket.io adapter and emitter channels'
+      }
+      lease = dataset 'clock lease' {
+        description 'clock:leader, SET NX PX 3000'
+      }
+      cache = dataset 'HTTP cache' {
+        technology 'Keyv'
+        description 'user:<id>:<path> responses'
+      }
+    }
+  }
+
+  libs = system 'Shared packages' {
+    description 'pnpm workspace packages under packages/'
+
+    contract = library '@chess/contract' {
+      description 'Socket event enums, payload types, REST types'
+      link ../packages/contract
+    }
+    gameProtocol = library '@chess/game-protocol' {
+      description 'core <-> game-svc: .proto, generated gRPC code, options, error mapping, DTOs, views, rooms'
+      link ../packages/game-protocol
+    }
+    backendKit = library '@chess/backend-kit' {
+      description 'Logger, OTel bootstrap, RedisModule and keys, HealthModule, EventStream'
+      link ../packages/backend-kit
+    }
+    ui = library '@chess/ui' {
+      description 'Tailwind tokens, chess-* Lit components, Storybook'
+      link ../packages/ui
+    }
+  }
+
+  frontend -[uses]-> contract 'types'
+  frontend -[uses]-> ui 'components'
+  core -[uses]-> contract 'types'
+  core -[uses]-> gameProtocol 'gRPC client, views, rooms'
+  core -[uses]-> backendKit 'logger, otel, redis, health, EventStream'
+  gameSvc -[uses]-> gameProtocol 'gRPC server, views, rooms'
+  gameSvc -[uses]-> backendKit 'logger, otel, redis, health'
+  gameSvc -[uses]-> contract 'socket events'
+  gameProtocol -[uses]-> contract 'payload types'
+
+  player -[sync]-> frontend 'uses' {
+    technology 'HTTPS'
+  }
+  http -[sync]-> core.auth 'login, refresh, OAuth, signup' {
+    technology 'REST /api/auth'
+  }
+  http -[sync]-> core.user 'profile, games, invoices, rename' {
+    technology 'REST /api/user'
+  }
+  http -[sync]-> core.payments 'checkout session' {
+    technology 'REST /api/payments'
+  }
+  gameSocket -[sync]-> core.gateway 'create, join, move, chat, draw, rejoin' {
+    technology 'Socket.IO /game'
+  }
+  frontend -[sync]-> thirdParty.stripe 'redirect to Checkout'
+
+  core.gameClient -[sync]-> gameSvc.grpc 'game commands' {
+    technology 'gRPC unary, dns:///game-svc-grpc:50051'
+    metadata {
+      delivery 'at-most-once'
+      idempotent 'false'
+      timeout '5s'
+      retry 'UNAVAILABLE only, max 2 attempts'
+    }
+  }
+
+  gameSvc.repository -[sync]-> redis.gameState 'snapshot CAS' {
+    technology 'Lua SAVE_GAME'
+  }
+  gameSvc.repository -[sync]-> redis.indexes 'lobby, active, deadlines'
+  gameSvc.repository -[sync]-> redis.readViews 'lobby and user views'
+  gameSvc.repository -[async]-> redis.events 'XADD game.v1.ended' {
+    technology 'outbox in the same Lua script'
+  }
+  gameSvc.clock -[sync]-> redis.lease 'acquire, renew'
+  gameSvc.publisher -[async]-> redis.socketBus 'PUBLISH socket events' {
+    metadata {
+      delivery 'at-most-once'
+    }
+  }
+
+  redis.socketBus -[async]-> core.gateway 'deliver to local sockets' {
+    technology '@socket.io/redis-adapter'
+    metadata {
+      delivery 'at-most-once'
+      recovery 'client sends rejoin'
+    }
+  }
+  core.gateway -[sync]-> redis.socketBus 'fetchSockets, cross-pod rooms'
+  core.gameRead -[sync]-> redis.readViews 'read'
+  redis.events -[async]-> core.history 'XREADGROUP group history' {
+    technology 'EventStream, BLOCK 2 s, XAUTOCLAIM 30 s'
+    metadata {
+      delivery 'at-least-once'
+      idempotent 'true, unique Game.matchId'
+      deadLetter 'after 5 deliveries'
+    }
+  }
+  core.user -[sync]-> redis.cache 'cache GET responses'
+
+  core.auth -[sync]-> postgres.users 'find, create'
+  core.auth -[sync]-> postgres.sessions 'create, rotate, check on every request'
+  core.user -[sync]-> postgres.users 'profile, rename, balance'
+  core.payments -[sync]-> postgres.payments 'insert with balance increment'
+  core.gateway -[sync]-> postgres.users 'IsBalanceEnough: balance >= bet'
+  core.history -[sync]-> postgres.games 'Serializable tx: Game, UserInGame'
+  core.history -[sync]-> postgres.users 'settle bet: winner winningBalance += bet, loser balance -= bet' {
+    #defect
+  }
+
+  core.auth -[sync]-> thirdParty.google 'exchange code, read email'
+  core.payments -[sync]-> thirdParty.stripe 'create Checkout session'
+  thirdParty.stripe -[async]-> core.payments 'webhook checkout.session.completed' {
+    #defect
+    metadata {
+      delivery 'at-least-once'
+      idempotent 'false, a retry credits twice'
+    }
+  }
+  core.auth -[sync]-> thirdParty.sendgrid 'verification mail'
+}
