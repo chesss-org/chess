@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 
 const LIKEC4 = 'likec4@1.62.0'
 const args = process.argv.slice(2)
@@ -37,6 +37,22 @@ const walk = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
   )
+const deadLinks = walk(resolve('architecture'))
+  .filter((f) => f.endsWith('.c4'))
+  .flatMap((f) =>
+    [...readFileSync(f, 'utf8').matchAll(/^\s*link\s+(\.\S*)/gm)]
+      .filter((m) => !existsSync(resolve(dirname(f), m[1])))
+      .map((m) => `${relative('.', f)}: ${m[1]}`),
+  )
+if (deadLinks.length) {
+  console.error(`Dead links in the model:\n${deadLinks.join('\n')}`)
+  process.exit(1)
+}
+if (args.includes('--links')) {
+  console.log('model links ok')
+  process.exit(0)
+}
+
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').replace(/[;#]/g, ',').trim()
 const quote = (s) => `"${clean(s).replace(/"/g, "'")}"`
 const alias = (id) => 'n_' + id.replace(/\W/g, '_')

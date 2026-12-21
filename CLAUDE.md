@@ -49,6 +49,13 @@ Cluster, Argo CD and env commands: `../chess-gitops/CLAUDE.md`, `../chess-infra/
 
 Turbo task graph (`turbo.json`): `generate` (prisma generate in `api`) and `^build` (builds `@chess/contract`, `@chess/backend-kit`, `@chess/game-protocol`) run before `build`, `typecheck`, `lint`, `test:unit`, `test:integration`, `dev`. `db:test` (api: `prisma migrate deploy` + seed on the test DB) runs before `test:integration` and `test:e2e`. `dev` is `interruptible` in api and game-svc (`apps/backend/*/turbo.json`), so `turbo watch` restarts them after a dependency rebuild. Outside turbo, build those packages first.
 
+## Architecture model
+
+[architecture/](architecture/) holds the LikeC4 model of this repo (`model.c4`: services, components, stores, third-party services with code links and relationship metadata; `views.c4`). [docs/backend.md](docs/backend.md) is the readable version: Mermaid generated from the model plus game rules, flows and known defects. The model spans all three repos, see `../CLAUDE.md`.
+
+- Before work that crosses services, stores or the contract, read the matching section of `docs/backend.md` to find the parts involved; then read the code, which wins if they differ.
+- A change that adds, removes, renames or moves a service, component, store, relationship or linked path updates `architecture/*.c4` in the same change, then `node architecture/gen-docs.mjs`. CI fails on dead model links (`--links`, in `ci.yml`), an invalid model or stale docs (Docs workflow).
+
 ## Contract rules
 
 - Socket events, socket payloads and REST request/response types live only in `@chess/contract`. Apps never redefine them; backend DTO classes `implements` the contract type.
