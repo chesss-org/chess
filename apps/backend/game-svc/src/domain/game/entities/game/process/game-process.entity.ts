@@ -8,7 +8,7 @@ import {
   CellUpdate,
   GameStateSnapshot,
 } from '..';
-import { GameState } from './game.state';
+import { GameState } from './game-state.entity';
 import {
   CompletedMove,
   MateData,

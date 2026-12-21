@@ -1,4 +1,4 @@
-import { GameState } from '../../src/domain/game/entities/game/process/game.state';
+import { GameState } from '../../src/domain/game/entities/game/process/game-state.entity';
 import { boardFabric } from './utils';
 import { Cell, Figure } from '../../src/domain/game/entities/game';
 

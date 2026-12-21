@@ -1,8 +1,8 @@
 import { html } from 'lit';
-import type { Profile } from '../../vm/profile.ts';
+import type { Profile } from '../../vm/profile.model.ts';
 import type { ProfileVm } from '../../vm/profile.vm.ts';
-import { money } from '../../vm/format.ts';
-import { View } from '../view.ts';
+import { money } from '../../vm/format.util.ts';
+import { View } from '../base.view.ts';
 
 export class AppBalance extends View {
   static properties = {

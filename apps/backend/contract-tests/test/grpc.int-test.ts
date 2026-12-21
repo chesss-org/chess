@@ -14,15 +14,15 @@ import type { ClientGrpcProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { GameRepository } from 'game-svc/src/infrastructure/game/game.repository';
 import { GameService } from 'game-svc/src/game/game.service';
-import { GameClock } from 'game-svc/src/infrastructure/game/game.clock';
+import { GameClock } from 'game-svc/src/infrastructure/game/game-clock.service';
 import { GameMetrics } from 'game-svc/src/infrastructure/game/game.metrics';
 import { GamePublisher } from 'game-svc/src/game/game.publisher';
 import { GameAdapter } from 'game-svc/src/game/game.adapter';
 import { GameEnd } from '@chess/contract';
-import { GameCommandHandler } from 'game-svc/src/transport/game.commands';
+import { GameCommandHandler } from 'game-svc/src/game/game.command';
 import { GameGrpcController } from 'game-svc/src/transport/game.grpc.controller';
 import { GrpcHealthController } from 'game-svc/src/transport/grpc.health.controller';
-import { connectGrpc } from 'game-svc/src/transport/grpc.server';
+import { connectGrpc } from 'game-svc/src/transport/grpc-server.config';
 import { GameClient } from 'api/src/gateway/game.client';
 import { GameReadModel } from 'api/src/game-read';
 import {

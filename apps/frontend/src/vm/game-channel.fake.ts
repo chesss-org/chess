@@ -2,7 +2,7 @@ import type {
   ClientEvents,
   GameChannel,
   ServerEvents,
-} from '../data/game.socket.ts';
+} from '../data/game-socket.transport.ts';
 
 type Handler = (...args: unknown[]) => void;
 

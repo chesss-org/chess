@@ -1,7 +1,7 @@
 import { html } from 'lit';
 import type { ChessInput } from '@chess/ui';
 import type { ProfileVm } from '../../vm/profile.vm.ts';
-import { View } from '../view.ts';
+import { View } from '../base.view.ts';
 
 export class AppChangeName extends View {
   static properties = {

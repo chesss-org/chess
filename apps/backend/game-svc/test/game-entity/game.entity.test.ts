@@ -6,8 +6,8 @@ import {
   startedGame,
 } from '../game/generators';
 import { Client, Player } from '../../src/domain/game/entities';
-import { GameProcess } from '../../src/domain/game/entities/game/process/game.process';
-import { GameChat } from '../../src/domain/game/entities/game/game.chat';
+import { GameProcess } from '../../src/domain/game/entities/game/process/game-process.entity';
+import { GameChat } from '../../src/domain/game/entities/game/game-chat.entity';
 import { GameEnd } from '@chess/contract';
 
 describe('Game entity (unit)', () => {

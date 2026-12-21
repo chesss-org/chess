@@ -5,9 +5,9 @@ import {
   FiguresCellState,
   GameWithWinner,
 } from '../domain/game/entities/game/game.types';
-import { Game } from '../domain/game/entities/game/game';
+import { Game } from '../domain/game/entities/game/game.entity';
 import { GameAdapterI } from './game.adapter.interface';
-import { Player } from '../domain/game/entities/Player';
+import { Player } from '../domain/game/entities/player.entity';
 
 @Injectable()
 export class GameAdapter implements GameAdapterI {

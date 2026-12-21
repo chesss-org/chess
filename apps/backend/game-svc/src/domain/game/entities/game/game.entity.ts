@@ -1,9 +1,9 @@
 import { ConflictException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ClockState, CompletedMove, GameEnd } from '@chess/contract';
-import { GameProcess } from './process/game.process';
-import { Client } from '../Client';
-import { Player } from '../Player';
+import { GameProcess } from './process/game-process.entity';
+import { Client } from '../client.entity';
+import { Player } from '../player.entity';
 import {
   Cell,
   Config,
@@ -12,8 +12,8 @@ import {
   GameStatus,
   Move,
 } from './game.types';
-import { GameChat, Message } from './game.chat';
-import type { GameDomainEvent } from './game.domain-events';
+import { GameChat, Message } from './game-chat.entity';
+import type { GameDomainEvent } from './game-domain.event';
 
 export class Game {
   id: number;

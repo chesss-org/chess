@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Emit, Game } from '@chess/contract';
-import { FakeChannel } from '../fake-channel.ts';
+import { FakeChannel } from '../game-channel.fake.ts';
 import { ClockVm } from './clock.vm.ts';
 
 const setup = () => {

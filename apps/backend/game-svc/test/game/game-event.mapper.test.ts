@@ -1,7 +1,7 @@
 import {
   gameEndedEvent,
   gameEndedMessage,
-} from '../../src/infrastructure/game/game.events';
+} from '../../src/infrastructure/game/game-event.mapper';
 import { GameEnd } from '@chess/contract';
 import { EventType } from '@chess/backend-kit/messaging';
 import { generateConfig, startedGame } from './generators';

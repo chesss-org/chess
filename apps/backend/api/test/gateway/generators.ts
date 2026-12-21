@@ -1,6 +1,6 @@
 import { faker } from '@faker-js/faker';
 import type { GameConfig } from '@chess/contract';
-import { Client } from '../../src/gateway/entities/Client';
+import { Client } from '../../src/gateway/entities/client.entity';
 
 export const generateClient = (
   authorized = true,

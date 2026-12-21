@@ -3,14 +3,14 @@ import { Test } from '@nestjs/testing';
 import { GameGateway } from '../../src/gateway/game.gateway';
 import { GameClient } from '../../src/gateway/game.client';
 import { ConnectionPatchProvider } from '../../src/gateway/connection.provider';
-import { ClientStore } from '../../src/gateway/ClientStore';
+import { ClientStore } from '../../src/gateway/client.store';
 import { GatewayMetrics } from '../../src/gateway/gateway.metrics';
 import { SocketNotifier, userRoom } from '../../src/gateway/socket.notifier';
 import { IsBalanceEnough } from '../../src/gateway/guards';
 import { GameReadModel } from '../../src/game-read';
 import { Game, Lobby, User } from '@chess/contract';
 import { room } from '@chess/game-protocol';
-import { Client } from '../../src/gateway/entities/Client';
+import { Client } from '../../src/gateway/entities/client.entity';
 import { generateClient, generateConfig, generateSocket } from './generators';
 import { fakeNotifier } from './fakes';
 

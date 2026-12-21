@@ -1,4 +1,4 @@
-import { Client } from './Client';
-import { Player } from './Player';
+import { Client } from './client.entity';
+import { Player } from './player.entity';
 
 export { Client, Player };

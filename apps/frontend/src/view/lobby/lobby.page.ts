@@ -1,6 +1,6 @@
 import { html } from 'lit';
 import type { AppVm } from '../../vm/app.vm.ts';
-import { View } from '../view.ts';
+import { View } from '../base.view.ts';
 import './game-list.view.ts';
 import './create-game.view.ts';
 

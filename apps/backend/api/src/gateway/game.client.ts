@@ -18,7 +18,7 @@ import type {
   TurnBody,
 } from '@chess/game-protocol';
 import type { InitedGameData } from '@chess/contract';
-import type { Client } from './entities/Client';
+import type { Client } from './entities/client.entity';
 
 export const GAME_SVC = Symbol('GAME_SVC');
 

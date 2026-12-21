@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { annotateActiveSpan } from '@chess/backend-kit/telemetry';
-import { GameService } from '../game/game.service';
+import { GameService } from './game.service';
 import { GameMetrics } from '../infrastructure/game/game.metrics';
 import { Client } from '../domain/game/entities';
 import type {

@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/prisma/prisma.service';
 import { GameGateway } from './game.gateway';
 import { ConnectionPatchProvider } from './connection.provider';
-import { ClientStore } from './ClientStore';
+import { ClientStore } from './client.store';
 import { BalanceModel } from './balance.model';
 import { GatewayMetrics } from './gateway.metrics';
 import { SocketNotifier } from './socket.notifier';

@@ -4,7 +4,7 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { GameGateway } from '../../src/gateway/game.gateway';
 import { AuthService, TokenService } from '../../src/auth';
 import { GameReadModel } from '../../src/game-read';
-import { ClientStore } from '../../src/gateway/ClientStore';
+import { ClientStore } from '../../src/gateway/client.store';
 import { AppModule } from '../../src/app.module';
 import { LoggerService } from '@chess/backend-kit/logger';
 import { EventStream } from '@chess/backend-kit/messaging';

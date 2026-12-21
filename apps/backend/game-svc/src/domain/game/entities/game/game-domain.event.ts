@@ -1,5 +1,5 @@
 import type { CompletedMove, GameEnd } from '@chess/contract';
-import type { Message } from './game.chat';
+import type { Message } from './game-chat.entity';
 import type { Cell, Figure } from './game.types';
 
 export type GameDomainEvent =

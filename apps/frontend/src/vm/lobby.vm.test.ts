@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Emit, Game, Lobby, type GameData } from '@chess/contract';
-import { FakeChannel } from './fake-channel.ts';
+import { FakeChannel } from './game-channel.fake.ts';
 import { LobbyVm } from './lobby.vm.ts';
 
 const game = (id: number, name: string): GameData => ({

@@ -61,7 +61,7 @@ model {
       gameSocket = component 'GameSocket' {
         technology 'socket.io-client, websocket only'
         description 'Namespace /game, access token in handshake query Authorization'
-        link ../apps/frontend/src/data/game.socket.ts
+        link ../apps/frontend/src/data/game-socket.transport.ts
       }
 
       pages -[sync]-> vms 'binds to signals'
@@ -130,7 +130,7 @@ model {
       }
       commands = component 'GameCommandHandler' {
         description 'Maps the 12 commands to GameService, requirePlayer() for in-game commands'
-        link ../apps/backend/game-svc/src/transport/game.commands.ts
+        link ../apps/backend/game-svc/src/game/game.command.ts
       }
       service = component 'GameService' {
         description 'create, join, move, draw, surrender, leave, addTime, endByTimeout. Publishes after a successful save'
@@ -148,7 +148,7 @@ model {
       }
       clock = component 'GameClock' {
         description 'Every 1 s the lease holder ends overdue games. Lease {chess}:clock:leader, 3 s'
-        link ../apps/backend/game-svc/src/infrastructure/game/game.clock.ts
+        link ../apps/backend/game-svc/src/infrastructure/game/game-clock.service.ts
       }
       publisher = component 'SocketEventPublisher' {
         technology '@socket.io/redis-emitter'
@@ -160,8 +160,8 @@ model {
         link ../apps/backend/game-svc/src/game/game.adapter.ts
       }
       projections = component 'Read-model projections' {
-        description 'lobbyView(game), written by SAVE_GAME. views.rebuild.ts drops lobby and user views and reprojects every live game'
-        link ../apps/backend/game-svc/src/game/game.views.ts
+        description 'lobbyView(game), written by SAVE_GAME. views-rebuild.script.ts drops lobby and user views and reprojects every live game'
+        link ../apps/backend/game-svc/src/game/game-view.mapper.ts
       }
 
       grpc -[sync]-> commands 'dispatch'

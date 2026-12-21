@@ -2,13 +2,29 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import prettierRecommended from 'eslint-plugin-prettier/recommended';
+import boundaries from 'eslint-plugin-boundaries';
 
-const layer = (name) => [`**/${name}`, `**/${name}/**`];
+const ROLE_SUFFIXES = [
+  'config',
+  'transport',
+  'repository',
+  'store',
+  'vm',
+  'model',
+  'util',
+  'view',
+  'page',
+  'router',
+  'fake',
+  'test',
+];
+const LAYERS = ['config', 'data', 'vm', 'view'];
+const UI = ['lit', '@lit-labs/*', '@chess/ui'];
+
 const ENV = {
   selector: "MemberExpression[object.type='MetaProperty'][property.name='env']",
   message: 'Only src/config reads import.meta.env.',
 };
-const restrict = (patterns, message) => ({ group: patterns, message });
 const global = (name, message) => ({ name, message });
 
 const NET_GLOBALS = [
@@ -28,6 +44,9 @@ const DOM_GLOBALS = [
   'customElements',
   'HTMLElement',
 ].map((name) => global(name, 'View models have no DOM; it lives in src/view.'));
+
+const element = (type) => ({ element: { type } });
+const external = (source) => ({ module: { origin: 'external', source } });
 
 export default defineConfig([
   globalIgnores(['dist/**', 'node_modules/**']),
@@ -86,69 +105,120 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': ['error', ENV] },
   },
   {
-    files: ['src/config/**/*.ts'],
+    files: ['src/config/**/*.ts', 'src/vm/**/*.ts'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        { patterns: [restrict(['./*', '../*'], 'config imports nothing.')] },
-      ],
-      'no-restricted-globals': ['error', ...NET_GLOBALS, ...DOM_GLOBALS],
-    },
-  },
-  {
-    files: ['src/data/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            restrict(
-              [...layer('vm'), ...layer('view'), ...layer('config')],
-              'data depends on nothing but @chess/contract and its clients.',
-            ),
-            restrict(['lit', 'lit/*', '@chess/ui'], 'data has no UI.'),
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: ['src/vm/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            restrict(
-              [...layer('view'), ...layer('config')],
-              'View models get config and data injected; they never import views.',
-            ),
-            restrict(
-              ['lit', 'lit/*', '@lit-labs/*', '@chess/ui', 'socket.io-client'],
-              'View models are plain TS over signals and src/data types.',
-            ),
-          ],
-        },
-      ],
       'no-restricted-globals': ['error', ...NET_GLOBALS, ...DOM_GLOBALS],
     },
   },
   {
     files: ['src/view/**/*.ts'],
+    rules: { 'no-restricted-globals': ['error', ...NET_GLOBALS] },
+  },
+  {
+    files: ['src/**/*.ts'],
+    plugins: { boundaries },
+    settings: {
+      'boundaries/root-path': import.meta.dirname,
+      'boundaries/flag-as-external': {
+        customSourcePatterns: ['@chess/*', '@chess/*/**'],
+      },
+      'boundaries/elements': [
+        ...LAYERS.map((type) => ({
+          type,
+          pattern: `src/${type}`,
+          partialMatch: false,
+        })),
+        { type: 'root', pattern: 'src', partialMatch: false },
+      ],
+      'boundaries/files': [
+        {
+          category: 'role',
+          pattern: [
+            'src/main.ts',
+            'src/*.d.ts',
+            `src/**/*.{${ROLE_SUFFIXES.join(',')}}.ts`,
+          ],
+        },
+        { category: 'test', pattern: ['src/**/*.test.ts', 'src/**/*.fake.ts'] },
+      ],
+    },
     rules: {
-      'no-restricted-imports': [
+      'boundaries/no-unknown-files': 'error',
+      'boundaries/dependencies': [
         'error',
         {
-          patterns: [
-            restrict(
-              [...layer('data'), ...layer('config')],
-              'Views talk to view models only.',
-            ),
-            restrict(['socket.io-client'], 'Views talk to view models only.'),
+          default: 'disallow',
+          checkAllOrigins: true,
+          checkUnknownLocals: true,
+          checkInternals: true,
+          message:
+            '{{ from.element.type }} may not depend on {{ to.element.type }}: see the layer table in apps/frontend/CLAUDE.md.',
+          policies: [
+            { allow: { to: { module: { origin: ['external', 'core'] } } } },
+            { allow: { dependency: { relationship: { to: 'internal' } } } },
+            {
+              disallow: {
+                to: {
+                  module: { origin: 'local' },
+                  element: { isUnknown: true },
+                },
+              },
+              message: '{{ dependency.source }} is outside src/ layers.',
+            },
+            { from: element('root'), allow: { to: element(LAYERS) } },
+            {
+              from: element('config'),
+              disallow: { to: { module: { origin: 'local' } } },
+              message: 'config imports nothing.',
+            },
+            {
+              from: element('data'),
+              disallow: { to: external(UI) },
+              message: 'data has no UI.',
+            },
+            { from: element('vm'), allow: { to: element('data') } },
+            {
+              from: element('vm'),
+              disallow: {
+                to: element('data'),
+                dependency: { kind: ['value', 'typeof'] },
+              },
+              message:
+                'View models import only types from src/data; instances come through the constructor.',
+            },
+            {
+              from: element('vm'),
+              disallow: { to: external([...UI, 'socket.io-client']) },
+              message:
+                'View models are plain TS over signals and src/data types.',
+            },
+            { from: element('view'), allow: { to: element('vm') } },
+            {
+              from: element('view'),
+              disallow: { to: external('socket.io-client') },
+              message: 'Views talk to view models only.',
+            },
+            {
+              from: { file: { categories: { noneOf: ['test'] } } },
+              disallow: { to: { file: { categories: 'test' } } },
+              message: 'Only tests import *.test.ts and *.fake.ts.',
+            },
+            {
+              from: { file: { isUnknown: true } },
+              disallow: {
+                to: { module: { origin: ['local', 'external', 'core'] } },
+              },
+              message: `Every src file ends in a role suffix: ${ROLE_SUFFIXES.map((s) => `*.${s}.ts`).join(', ')}.`,
+            },
+            {
+              disallow: {
+                to: { module: { origin: 'local' }, file: { isUnknown: true } },
+              },
+              message: `{{ dependency.source }} has no role suffix: ${ROLE_SUFFIXES.map((s) => `*.${s}.ts`).join(', ')}.`,
+            },
           ],
         },
       ],
-      'no-restricted-globals': ['error', ...NET_GLOBALS],
     },
   },
 ]);

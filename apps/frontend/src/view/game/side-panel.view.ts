@@ -1,7 +1,7 @@
 import { html } from 'lit';
 import type { Figure, Side } from '@chess/contract';
 import type { GameVm } from '../../vm/game/game.vm.ts';
-import { View } from '../view.ts';
+import { View } from '../base.view.ts';
 import './timers.view.ts';
 
 const striked = (figures: Figure[], side: Side) =>

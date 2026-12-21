@@ -1,6 +1,6 @@
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import { Emit, Game, type ChatMessage } from '@chess/contract';
-import type { GameChannel } from '../../data/game.socket.ts';
+import type { GameChannel } from '../../data/game-socket.transport.ts';
 
 export class ChatVm {
   #channel: GameChannel;

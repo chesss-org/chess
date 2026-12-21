@@ -1,7 +1,7 @@
 import { html } from 'lit';
 import type { Side } from '@chess/contract';
 import type { ClockVm } from '../../vm/game/clock.vm.ts';
-import { View } from '../view.ts';
+import { View } from '../base.view.ts';
 
 export class AppTimers extends View {
   static properties = {

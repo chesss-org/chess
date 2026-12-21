@@ -1,8 +1,8 @@
 import { html } from 'lit';
 import type { TableColumn, TableRow } from '@chess/ui';
 import type { LobbyVm } from '../../vm/lobby.vm.ts';
-import { View } from '../view.ts';
-import { navigate } from '../router.ts';
+import { View } from '../base.view.ts';
+import { navigate } from '../app.router.ts';
 
 const COLUMNS: TableColumn[] = [
   { key: 'opponent', label: 'Player name' },

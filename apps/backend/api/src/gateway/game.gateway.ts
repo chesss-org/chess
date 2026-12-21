@@ -16,7 +16,7 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { WsValidationFilter } from '../infrastructure/socket/WsValidationFilter';
+import { WsValidationFilter } from '../infrastructure/socket/ws-validation.filter';
 import {
   CreateGameDto,
   TurnBody,
@@ -30,7 +30,7 @@ import type { ConnectToGame } from '@chess/contract';
 import { GameReadModel } from '../game-read';
 import { annotateActiveSpan } from '@chess/backend-kit/telemetry';
 import { ConnectionPatchProvider } from './connection.provider';
-import { ClientStore } from './ClientStore';
+import { ClientStore } from './client.store';
 import { IsBalanceEnough } from './guards';
 import { GatewayMetrics } from './gateway.metrics';
 import { SocketNotifier, userRoom } from './socket.notifier';

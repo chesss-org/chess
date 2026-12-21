@@ -1,7 +1,7 @@
 import { html } from 'lit';
 import type { Side } from '@chess/contract';
 import type { BoardVm } from '../../vm/game/board.vm.ts';
-import { View } from '../view.ts';
+import { View } from '../base.view.ts';
 
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const RANKS = [0, 1, 2, 3, 4, 5, 6, 7];

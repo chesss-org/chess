@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto';
-import { UserModel } from './model';
+import { UserModel } from './user.model';
 import { AuthService, Tokens } from '../auth';
 import { UserGames } from './entities';
 import { UserCache } from './user.cache';

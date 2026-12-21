@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Emit, Game, type BoardUpdate } from '@chess/contract';
-import { FakeChannel } from '../fake-channel.ts';
+import { FakeChannel } from '../game-channel.fake.ts';
 import { BoardVm } from './board.vm.ts';
 
 const clock = { w: 0, b: 0, running: null, serverNow: 0 };

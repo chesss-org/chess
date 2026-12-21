@@ -1,10 +1,10 @@
 import { html } from 'lit';
 import { googleIcon } from '@chess/ui';
 import type { AuthVm } from '../../vm/auth.vm.ts';
-import { View } from '../view.ts';
-import { navigate } from '../router.ts';
-import { inputValue } from './fields.ts';
-import { signInWithGoogle } from './google-button.ts';
+import { View } from '../base.view.ts';
+import { navigate } from '../app.router.ts';
+import { inputValue } from './fields.util.ts';
+import { signInWithGoogle } from './google-sign-in.util.ts';
 
 export class AppSignupPage extends View {
   static properties = {

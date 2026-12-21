@@ -6,8 +6,8 @@ import type {
   UserGamesResponse,
   UserProfileResponse,
 } from '@chess/contract';
-import { deviceId } from './device.ts';
-import type { Http } from './http.ts';
+import { deviceId } from './device.util.ts';
+import type { Http } from './http.transport.ts';
 
 export class UserRepository {
   #http: Http;

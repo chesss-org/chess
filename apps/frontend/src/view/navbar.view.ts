@@ -1,6 +1,6 @@
 import { html } from 'lit';
 import type { AppVm } from '../vm/app.vm.ts';
-import { View } from './view.ts';
+import { View } from './base.view.ts';
 import './pending-game.view.ts';
 
 export class AppNavbar extends View {

@@ -11,8 +11,8 @@ import type {
   UseRefreshRequest,
   VerifyEmailRequest,
 } from '@chess/contract';
-import { deviceId } from './device.ts';
-import type { Http } from './http.ts';
+import { deviceId } from './device.util.ts';
+import type { Http } from './http.transport.ts';
 
 const EMAIL = /^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/;
 

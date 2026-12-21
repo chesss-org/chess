@@ -1,11 +1,11 @@
-import { config } from './config/config.ts';
-import { Http } from './data/http.ts';
+import { config } from './config/app.config.ts';
+import { Http } from './data/http.transport.ts';
 import { AuthRepository } from './data/auth.repository.ts';
 import { UserRepository } from './data/user.repository.ts';
 import { PaymentsRepository } from './data/payments.repository.ts';
 import { TokenStore } from './data/token.store.ts';
 import { AnonGamesStore } from './data/anon-games.store.ts';
-import { GameSocket } from './data/game.socket.ts';
+import { GameSocket } from './data/game-socket.transport.ts';
 import { AppVm } from './vm/app.vm.ts';
 import './view/app.view.ts';
 

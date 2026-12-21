@@ -1,7 +1,7 @@
 import { html } from 'lit';
 import type { AppVm } from '../../vm/app.vm.ts';
-import { fromNow } from '../../vm/format.ts';
-import { View } from '../view.ts';
+import { fromNow } from '../../vm/format.util.ts';
+import { View } from '../base.view.ts';
 import './games-table.view.ts';
 import './invoices.view.ts';
 import './balance.view.ts';

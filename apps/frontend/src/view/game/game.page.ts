@@ -1,7 +1,7 @@
 import { html } from 'lit';
 import type { AppVm } from '../../vm/app.vm.ts';
 import type { GameVm } from '../../vm/game/game.vm.ts';
-import { View } from '../view.ts';
+import { View } from '../base.view.ts';
 import './board.view.ts';
 import './chat.view.ts';
 import './side-panel.view.ts';

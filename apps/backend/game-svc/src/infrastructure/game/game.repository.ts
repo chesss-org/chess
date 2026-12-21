@@ -12,8 +12,8 @@ import {
   GameSnapshot,
   GameStatus,
 } from '../../domain/game/entities/game';
-import { gameEndedMessage } from './game.events';
-import { lobbyView } from '../../game/game.views';
+import { gameEndedMessage } from './game-event.mapper';
+import { lobbyView } from '../../game/game-view.mapper';
 
 const SAVE_GAME = `
 local current = redis.call('HGET', KEYS[1], 'version') or '0'

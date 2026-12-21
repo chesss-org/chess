@@ -12,7 +12,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "views:rebuild": "node dist/views.rebuild",
+    "views:rebuild": "node dist/views-rebuild.script",
     "lint": "eslint \"{src,test}/**/*.ts\"",
     "lint:fix": "eslint \"{src,test}/**/*.ts\" --fix",
     "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest --verbose --detectOpenHandles --forceExit",

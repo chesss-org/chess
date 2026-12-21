@@ -3,7 +3,7 @@ import type {
   GameRepository,
   Updated,
 } from '../../src/infrastructure/game/game.repository';
-import { gameEndedMessage } from '../../src/infrastructure/game/game.events';
+import { gameEndedMessage } from '../../src/infrastructure/game/game-event.mapper';
 import type { IntegrationEvent } from '@chess/backend-kit/messaging';
 import {
   Game,

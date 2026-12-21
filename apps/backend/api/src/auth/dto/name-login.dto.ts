@@ -1,6 +1,6 @@
 import { IsString, Length, Matches } from 'class-validator';
 import type { NameLoginRequest } from '@chess/contract';
-import { LoginBase } from './LoginBase';
+import { LoginBase } from './login-base.dto';
 
 export class NameLoginDto extends LoginBase implements NameLoginRequest {
   @IsString()

@@ -1,4 +1,4 @@
 export * from './game.types';
-export { Game } from './game';
-export type { Message } from './game.chat';
-export type { GameDomainEvent } from './game.domain-events';
+export { Game } from './game.entity';
+export type { Message } from './game-chat.entity';
+export type { GameDomainEvent } from './game-domain.event';

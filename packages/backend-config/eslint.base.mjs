@@ -3,6 +3,62 @@ import tseslint from 'typescript-eslint';
 import prettierRecommended from 'eslint-plugin-prettier/recommended';
 import globals from 'globals';
 
+export const ROLE_SUFFIXES = [
+  'module',
+  'controller',
+  'gateway',
+  'service',
+  'model',
+  'repository',
+  'dto',
+  'entity',
+  'types',
+  'interface',
+  'event',
+  'guard',
+  'interceptor',
+  'filter',
+  'adapter',
+  'provider',
+  'client',
+  'consumer',
+  'publisher',
+  'notifier',
+  'command',
+  'mapper',
+  'metrics',
+  'probe',
+  'cache',
+  'store',
+  'config',
+  'script',
+];
+
+const suffixList = ROLE_SUFFIXES.map((s) => `*.${s}.ts`).join(', ');
+
+export const roleFiles = {
+  category: 'role',
+  pattern: [
+    'src/main.ts',
+    'src/**/index.ts',
+    `src/**/*.{${ROLE_SUFFIXES.join(',')}}.ts`,
+  ],
+};
+
+export const rolePolicies = [
+  {
+    from: { file: { isUnknown: true } },
+    disallow: { to: { module: { origin: ['local', 'external', 'core'] } } },
+    message: `Every src file is main.ts, index.ts or ends in a role suffix: ${suffixList}.`,
+  },
+  {
+    disallow: {
+      to: { module: { origin: 'local' }, file: { isUnknown: true } },
+    },
+    message: `{{ dependency.source }} has no role suffix: ${suffixList}.`,
+  },
+];
+
 export const backendConfig = (tsconfigRootDir, ...extra) =>
   tseslint.config(
     {

@@ -1,5 +1,5 @@
 import type { CheckoutSessionResponse } from '@chess/contract';
-import type { Http } from './http.ts';
+import type { Http } from './http.transport.ts';
 
 export class PaymentsRepository {
   #http: Http;

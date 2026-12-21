@@ -3,7 +3,7 @@ import { GameRepository } from 'game-svc/src/infrastructure/game/game.repository
 import { Game } from 'game-svc/src/domain/game/entities/game';
 import { GameEnd } from '@chess/contract';
 import { GameReadModel } from 'api/src/game-read';
-import { rebuildViews } from 'game-svc/src/views.rebuild';
+import { rebuildViews } from 'game-svc/src/views-rebuild.script';
 import { RedisKeys } from '@chess/backend-kit/redis';
 import {
   RedisTestDb,

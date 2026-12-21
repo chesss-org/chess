@@ -2,7 +2,7 @@ import '@chess/backend-kit/otel';
 import { NestFactory } from '@nestjs/core';
 import { LoggerService } from '@chess/backend-kit/logger';
 import { GameServiceModule } from './transport/game-service.module';
-import { connectGrpc } from './transport/grpc.server';
+import { connectGrpc } from './transport/grpc-server.config';
 
 async function bootstrap() {
   const app = await NestFactory.create(GameServiceModule, {

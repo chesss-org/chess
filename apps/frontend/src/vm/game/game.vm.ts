@@ -1,6 +1,6 @@
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { Emit, Game, type InitedGameData } from '@chess/contract';
-import type { GameChannel } from '../../data/game.socket.ts';
+import type { GameChannel } from '../../data/game-socket.transport.ts';
 import type { AnonGamesStore } from '../../data/anon-games.store.ts';
 import { BoardVm } from './board.vm.ts';
 import { ChatVm } from './chat.vm.ts';

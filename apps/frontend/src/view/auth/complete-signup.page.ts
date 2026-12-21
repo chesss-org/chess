@@ -1,8 +1,8 @@
 import { html } from 'lit';
 import type { AuthVm } from '../../vm/auth.vm.ts';
-import { View } from '../view.ts';
-import { navigate } from '../router.ts';
-import { inputValue } from './fields.ts';
+import { View } from '../base.view.ts';
+import { navigate } from '../app.router.ts';
+import { inputValue } from './fields.util.ts';
 
 const DOTS =
   'absolute z-0 size-32 bg-[radial-gradient(currentColor_2.7px,transparent_3px)] bg-size-[12px_12px]';

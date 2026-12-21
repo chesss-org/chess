@@ -3,7 +3,7 @@ import type { UserRepository } from '../data/user.repository.ts';
 import type { PaymentsRepository } from '../data/payments.repository.ts';
 import type { TokenStore } from '../data/token.store.ts';
 import type { AnonGamesStore } from '../data/anon-games.store.ts';
-import type { GameSocket } from '../data/game.socket.ts';
+import type { GameSocket } from '../data/game-socket.transport.ts';
 import { AuthVm } from './auth.vm.ts';
 import { GameVm } from './game/game.vm.ts';
 import { LobbyVm } from './lobby.vm.ts';

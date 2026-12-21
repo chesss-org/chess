@@ -1,8 +1,8 @@
 import { html } from 'lit';
 import type { ChessInput } from '@chess/ui';
 import type { ChatVm } from '../../vm/game/chat.vm.ts';
-import { hoursMinutes } from '../../vm/format.ts';
-import { View } from '../view.ts';
+import { hoursMinutes } from '../../vm/format.util.ts';
+import { View } from '../base.view.ts';
 
 export class AppChat extends View {
   static properties = {

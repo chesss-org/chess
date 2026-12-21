@@ -1,8 +1,8 @@
 import { html } from 'lit';
 import type { TableColumn, TableRow } from '@chess/ui';
-import type { InvoiceRow } from '../../vm/profile.ts';
-import { dollars, longDateTime } from '../../vm/format.ts';
-import { View } from '../view.ts';
+import type { InvoiceRow } from '../../vm/profile.model.ts';
+import { dollars, longDateTime } from '../../vm/format.util.ts';
+import { View } from '../base.view.ts';
 
 const COLUMNS: TableColumn[] = [
   { key: 'id', label: 'ID', align: 'center' },

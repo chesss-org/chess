@@ -1,7 +1,7 @@
 import { html } from 'lit';
 import type { LobbyVm } from '../vm/lobby.vm.ts';
-import { View } from './view.ts';
-import { navigate } from './router.ts';
+import { View } from './base.view.ts';
+import { navigate } from './app.router.ts';
 
 export class AppPendingGame extends View {
   static properties = { vm: { attribute: false } };

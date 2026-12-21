@@ -2,8 +2,8 @@ import { html } from 'lit';
 import type { CreateGame } from '@chess/contract';
 import type { ChessSlider } from '@chess/ui';
 import type { LobbyVm } from '../../vm/lobby.vm.ts';
-import { View } from '../view.ts';
-import { navigate } from '../router.ts';
+import { View } from '../base.view.ts';
+import { navigate } from '../app.router.ts';
 
 const sliderValue = (e: Event) => (e.target as ChessSlider).value;
 

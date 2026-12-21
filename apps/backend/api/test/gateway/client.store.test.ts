@@ -1,4 +1,4 @@
-import { ClientStore } from '../../src/gateway/ClientStore';
+import { ClientStore } from '../../src/gateway/client.store';
 import { generateClient, generateSocket } from './generators';
 
 describe('ClientStore', () => {

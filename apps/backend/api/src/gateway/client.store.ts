@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Socket } from 'socket.io';
-import { Client } from './entities/Client';
+import { Client } from './entities/client.entity';
 
 @Injectable()
 export class ClientStore {

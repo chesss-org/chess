@@ -1,6 +1,6 @@
 import { html } from 'lit';
-import { View } from '../view.ts';
-import { navigate } from '../router.ts';
+import { View } from '../base.view.ts';
+import { navigate } from '../app.router.ts';
 
 const success = html`<svg
     viewBox="0 0 24 24"

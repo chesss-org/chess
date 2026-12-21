@@ -1,5 +1,5 @@
 import type { Emitter } from '@socket.io/redis-emitter';
-import { socketEmitterProvider } from '../../src/transport/socket.emitter';
+import { socketEmitterProvider } from '../../src/transport/socket-emitter.provider';
 import { LoggerService } from '@chess/backend-kit/logger';
 
 describe('socket emitter provider (unit)', () => {

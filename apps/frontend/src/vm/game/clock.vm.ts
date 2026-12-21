@@ -1,7 +1,7 @@
 import { computed, signal } from '@preact/signals-core';
 import { Emit, Game, type ClockState } from '@chess/contract';
-import type { GameChannel } from '../../data/game.socket.ts';
-import { clock as formatClock } from '../format.ts';
+import type { GameChannel } from '../../data/game-socket.transport.ts';
+import { clock as formatClock } from '../format.util.ts';
 
 export const TICK_MS = 100;
 

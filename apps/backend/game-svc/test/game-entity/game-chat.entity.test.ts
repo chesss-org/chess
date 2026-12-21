@@ -1,4 +1,4 @@
-import { GameChat } from '../../src/domain/game/entities/game/game.chat';
+import { GameChat } from '../../src/domain/game/entities/game/game-chat.entity';
 import { Client } from '../../src/domain/game/entities';
 import { generateClient } from '../game/generators';
 

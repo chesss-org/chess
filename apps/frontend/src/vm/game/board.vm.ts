@@ -10,8 +10,8 @@ import {
   type ShahData,
   type Side,
 } from '@chess/contract';
-import type { GameChannel } from '../../data/game.socket.ts';
-import { HighlightedCels } from './moves.ts';
+import type { GameChannel } from '../../data/game-socket.transport.ts';
+import { HighlightedCels } from './moves.model.ts';
 
 export type Selection = { cell: Cell | null; moves: Cell[] };
 export type Striked = { w: Figure[]; b: Figure[] };

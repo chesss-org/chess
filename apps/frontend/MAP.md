@@ -24,7 +24,7 @@ AppVm
 ├─ AuthVm              login, Google OAuth, signup steps -> SessionVm.signIn
 ├─ ProfileVm           rename, Stripe checkout URL
 └─ game() -> GameVm    one per /game visit, disposed on leave
-   ├─ BoardVm          board, selection + move hints (moves.ts), strikes, shah/mate
+   ├─ BoardVm          board, selection + move hints (moves.model.ts), strikes, shah/mate
    ├─ ClockVm          anchor + projection at 10 Hz, mm:ss computed (repaints at most 1/s)
    └─ ChatVm
 ```
@@ -46,7 +46,7 @@ AppVm
 | `/user` | `app-profile-page` -> `app-balance`, `app-change-name`, `app-games-table`, `app-invoices` | profile, W/L/D, balance + Stripe top-up, rename, games, invoices, logout |
 | `/user/payment?success=` | `app-payment-page` | Stripe redirect target |
 
-`router.ts` is a History API router: a `route` signal, `navigate()`, and a document click handler that turns same-origin `<a>` clicks (also inside shadow roots, via `composedPath`) into `pushState`. `/game` and `/authorization/google` are `keyed` on the query, so a new query mounts a fresh page and VM.
+`app.router.ts` is a History API router: a `route` signal, `navigate()`, and a document click handler that turns same-origin `<a>` clicks (also inside shadow roots, via `composedPath`) into `pushState`. `/game` and `/authorization/google` are `keyed` on the query, so a new query mounts a fresh page and VM.
 
 ## Directory guide
 
@@ -58,10 +58,10 @@ server/config.ts         PORT, HOST, CORE_URL, --dev
 public/login.svg         login page illustration
 src/main.ts              composition root
 src/styles.css           @import @chess/ui/styles.css + pieces.css, @source for src/
-src/config/config.ts     VITE_API_HOST, VITE_WS_HOST
-src/data/                http.ts (Failable<T>), *.repository.ts, token.store.ts, anon-games.store.ts, game.socket.ts, device.ts
-src/vm/                  app, session, auth, lobby, notifications, profile(.vm), format, game/*, *.test.ts, fake-channel.ts (tests)
-src/view/                view.ts (base), router.ts, app/navbar/pending-game, lobby/, game/, auth/, profile/, payment/
+src/config/app.config.ts VITE_API_HOST, VITE_WS_HOST
+src/data/                http.transport.ts (Failable<T>), *.repository.ts, token.store.ts, anon-games.store.ts, game-socket.transport.ts, device.util.ts
+src/vm/                  *.vm.ts (app, session, auth, lobby, notifications, profile), profile.model.ts, format.util.ts, game/*, *.test.ts, game-channel.fake.ts (tests)
+src/view/                base.view.ts, app.router.ts, app/navbar/pending-game, lobby/, game/, auth/, profile/, payment/
 ```
 
 ## REST calls (`src/data/`)
@@ -81,7 +81,7 @@ src/view/                view.ts (base), router.ts, app/navbar/pending-game, lob
 
 ## Socket contract
 
-Enums, payload types and the `ServerToClientEvents`/`ClientToServerEvents` maps live in `@chess/contract` (`packages/contract/src/socket`); `GameChannel` in `data/game.socket.ts` is typed with them. `Emit` = client -> server (`create`, `join`, `rejoin`, `move`, `chat-message`, `add_time`, `surrender`, `draw_propose`, `draw_reject`, `draw_accept`, `leave`), always `volatile`. `Game`/`Lobby`/`User` = server -> client. Connection: `io(wsHost + '/game', { transports: ['websocket'], query: { Authorization: <access | anon-token> } })`, reconnection 5 attempts.
+Enums, payload types and the `ServerToClientEvents`/`ClientToServerEvents` maps live in `@chess/contract` (`packages/contract/src/socket`); `GameChannel` in `data/game-socket.transport.ts` is typed with them. `Emit` = client -> server (`create`, `join`, `rejoin`, `move`, `chat-message`, `add_time`, `surrender`, `draw_propose`, `draw_reject`, `draw_accept`, `leave`), always `volatile`. `Game`/`Lobby`/`User` = server -> client. Connection: `io(wsHost + '/game', { transports: ['websocket'], query: { Authorization: <access | anon-token> } })`, reconnection 5 attempts.
 
 Figure ids come from the backend: `K1/K2` are **knights** and `Kn` is the **king**.
 

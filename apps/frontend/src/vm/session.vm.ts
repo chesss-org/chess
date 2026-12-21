@@ -4,8 +4,11 @@ import type { AuthRepository } from '../data/auth.repository.ts';
 import type { UserRepository } from '../data/user.repository.ts';
 import type { TokenStore } from '../data/token.store.ts';
 import type { AnonGamesStore } from '../data/anon-games.store.ts';
-import type { GameSocket, SocketStatus } from '../data/game.socket.ts';
-import { anonProfile, toProfile, type Profile } from './profile.ts';
+import type {
+  GameSocket,
+  SocketStatus,
+} from '../data/game-socket.transport.ts';
+import { anonProfile, toProfile, type Profile } from './profile.model.ts';
 
 export type SessionDeps = {
   auth: Pick<AuthRepository, 'refresh' | 'logout'>;

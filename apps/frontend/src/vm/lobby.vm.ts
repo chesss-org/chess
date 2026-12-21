@@ -6,7 +6,7 @@ import {
   type CreateGame,
   type GameData,
 } from '@chess/contract';
-import type { GameChannel } from '../data/game.socket.ts';
+import type { GameChannel } from '../data/game-socket.transport.ts';
 
 export type LobbyGame = {
   id: number;
