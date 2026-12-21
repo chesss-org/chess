@@ -15,6 +15,7 @@ const serveDist = async (app: FastifyInstance) => {
   const assets = join(dist, 'assets');
   await app.register(fastifyStatic, {
     root: dist,
+    preCompressed: true,
     cacheControl: false,
     setHeaders: (reply, path) => {
       reply.header(
