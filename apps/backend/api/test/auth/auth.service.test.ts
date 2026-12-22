@@ -84,6 +84,23 @@ describe('AuthService (unit)', () => {
       );
     });
 
+    it.each([
+      [undefined, undefined],
+      [undefined, 'test'],
+      [5, undefined],
+    ])('should reject id %s with deviceId %s', async (id, deviceId) => {
+      const find = jest.spyOn(model, 'findSessionByUserId').mockResolvedValue({
+        expiresIn: new Date(Date.now() + 1000 * 60 * 60),
+        user: { id: 1, name: 'victim' },
+        deviceId: 'victim-device',
+      } as any);
+      find.mockClear();
+      await expect(service.checkoutUserSession(id, deviceId)).rejects.toThrow(
+        'Unauthorized',
+      );
+      expect(find).not.toHaveBeenCalled();
+    });
+
     it('should throw error if auth expired', () => {
       const auth = {
         expiresIn: new Date(Date.now() - 1000 * 60 * 60),
