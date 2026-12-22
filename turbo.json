@@ -7,8 +7,8 @@
     },
     "build": {
       "dependsOn": ["^build", "generate"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
-      "env": ["NEXT_PUBLIC_*"]
+      "outputs": ["dist/**"],
+      "env": ["VITE_*"]
     },
     "build-storybook": {
       "dependsOn": ["^build"],

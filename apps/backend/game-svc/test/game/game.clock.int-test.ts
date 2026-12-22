@@ -1,5 +1,5 @@
 import Redis from 'ioredis';
-import { GameClock } from '../../src/infrastructure/game/game.clock';
+import { GameClock } from '../../src/infrastructure/game/game-clock.service';
 import { GameRepository } from '../../src/infrastructure/game/game.repository';
 import { GameService } from '../../src/game/game.service';
 import { GamePublisher } from '../../src/game/game.publisher';

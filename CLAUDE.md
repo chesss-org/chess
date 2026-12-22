@@ -11,10 +11,11 @@ Online chess app. One git repo, pnpm workspaces + Turborepo. Default branch `mai
 | packages/backend-kit | `@chess/backend-kit` | Nest infrastructure shared by services: logger, OTel, Redis, health probes, Redis Streams. Compiled to `dist/` | backend | |
 | packages/game-protocol | `@chess/game-protocol` | api <-> game-svc contract: `.proto`, generated gRPC code, gRPC options/errors, command types and DTOs, read-model views, socket rooms/types. Compiled to `dist/` | backend | |
 | packages/backend-config | `@chess/backend-config` | Shared tsconfig and ESLint base for backend packages | backend | |
-| [apps/frontend](apps/frontend/CLAUDE.md) | `frontend` | Next.js 16 App Router, React 19, socket.io-client | frontend | [MAP.md](apps/frontend/MAP.md) |
+| [apps/frontend](apps/frontend/CLAUDE.md) | `frontend` | SPA: Vite, TypeScript, Lit, @preact/signals-core, socket.io-client; layers config/data/vm/view; served by Fastify | frontend | [MAP.md](apps/frontend/MAP.md) |
 | [packages/contract](packages/contract/CLAUDE.md) | `@chess/contract` | Socket event enums, payload types, REST types. Compiled with tsc to `dist/` | backend | |
-| [packages/ui](packages/ui/CLAUDE.md) | `@chess/ui` | Design system: HeroUI theme, tokens, Tailwind 4 styles, generic components, Storybook 10 | frontend | |
-| [deploy/k8s](deploy/k8s/README.md) | | Platform: one Argo CD `Application` per tool in `platform/argocd/` (operators, telemetry, Gateway, External Secrets, Argo CD itself), app of apps from `main`; a cluster is bootstrapped by hand: `helm install` Argo CD, the repo credential, `platform/root.yaml`. Envs as kustomize `base/` + `overlays/{dev,stage}`, synced by Argo CD | backend | |
+| [packages/ui](packages/ui/CLAUDE.md) | `@chess/ui` | Design system: Tailwind 4 tokens and styles, generic Lit web components (`chess-*`), Storybook 10 (web-components) | frontend | |
+
+Kubernetes manifests and the Argo CD platform live in the sibling repo `chesss-org/chess-gitops`, Terraform in `chesss-org/chess-infra` (both checked out next to this repo; see `../CLAUDE.md`). This repo only builds the images and writes their tags into chess-gitops.
 
 Read the package's own CLAUDE.md (and MAP.md) before touching it. Node 24 (`.nvmrc`). Ownership is enforced by [.github/CODEOWNERS](.github/CODEOWNERS).
 
@@ -38,19 +39,22 @@ pnpm turbo run <task> --filter=api          # one package; also game-svc, fronte
 pnpm turbo run <task> --affected             # only packages changed vs main
 pnpm --filter api start:dev                  # core: REST + Socket.IO (needs apps/backend/api/.env)
 pnpm --filter game-svc start:dev             # game-svc: gRPC (needs apps/backend/game-svc/.env)
-pnpm --filter frontend dev                   # Next.js
+pnpm --filter frontend dev                   # Fastify :3000 + Vite HMR; proxies /api, /socket.io to core :9200
 pnpm --filter @chess/ui storybook            # Storybook on :6006
 pnpm turbo run build-storybook               # static Storybook (not part of build)
 pnpm test:integration                        # recreates compose postgres-test/redis-test, then turbo test:integration; env from integration.env
-kubectl apply -f deploy/k8s/platform/root.yaml               # last bootstrap step (after helm install argo-cd and the repo credential, see deploy/k8s/README.md); Argo CD then installs the platform by sync waves
-terraform -chdir=deploy/terraform/gcp plan                   # GKE cluster, Secret Manager secrets (no values), IAM for External Secrets
-kubectl --context minikube -n argocd get applications        # every platform tool and env: SYNC, HEALTH
-minikube tunnel                              # own terminal (sudo): gateway on 127.0.0.1:80 -> http://{dev,stage}.chess.localhost, argocd/kibana/headlamp.localhost
-kubectl kustomize deploy/k8s/overlays/dev | kubectl --context minikube diff --server-side -f -   # what Argo CD would change in chess-dev
-kubectl --context minikube -n kube-system create token headlamp-admin --duration=8h | pbcopy   # Headlamp sign-in token
 ```
 
+Cluster, Argo CD and env commands: `../chess-gitops/CLAUDE.md`, `../chess-infra/CLAUDE.md`.
+
 Turbo task graph (`turbo.json`): `generate` (prisma generate in `api`) and `^build` (builds `@chess/contract`, `@chess/backend-kit`, `@chess/game-protocol`) run before `build`, `typecheck`, `lint`, `test:unit`, `test:integration`, `dev`. `db:test` (api: `prisma migrate deploy` + seed on the test DB) runs before `test:integration` and `test:e2e`. `dev` is `interruptible` in api and game-svc (`apps/backend/*/turbo.json`), so `turbo watch` restarts them after a dependency rebuild. Outside turbo, build those packages first.
+
+## Architecture model
+
+[architecture/](architecture/) holds the LikeC4 model of this repo (`model.c4`: services, components, stores, third-party services with code links and relationship metadata; `views.c4`). [docs/backend.md](docs/backend.md) is the readable version: Mermaid generated from the model plus game rules, flows and known defects. The model spans all three repos, see `../CLAUDE.md`.
+
+- Before work that crosses services, stores or the contract, read the matching section of `docs/backend.md` to find the parts involved; then read the code, which wins if they differ.
+- A change that adds, removes, renames or moves a service, component, store, relationship or linked path updates `architecture/*.c4` in the same change, then `node architecture/gen-docs.mjs`. CI fails on dead model links (`--links`, in `ci.yml`), an invalid model or stale docs (Docs workflow).
 
 ## Contract rules
 
@@ -62,11 +66,11 @@ Turbo task graph (`turbo.json`): `generate` (prisma generate in `api`) and `^bui
 
 ## Deploy
 
-- Images build from the repo root context using `turbo prune <app> --docker`: `apps/backend/api/Dockerfile` (targets `migrate`, `runtime`), `apps/backend/game-svc/Dockerfile`, `apps/frontend/Dockerfile` (Next standalone). Images: `chess-api`, `chess-api-migrate`, `chess-game-svc`, `chess-frontend`; the k8s workload and OTel service name of `api` stay `core` / `chess-core`.
-- GitOps: Argo CD `ApplicationSet` syncs `deploy/k8s/overlays/dev` from branch `dev` into `chess-dev` and `overlays/stage` from `main` into `chess-stage`. The platform too: root `Application platform` syncs `deploy/k8s/platform/argocd/` from `main`, one `Application` per tool ordered by sync waves; add or remove a tool by adding or deleting its file. Never `kubectl apply` manifests by hand (self-heal reverts it); change Git.
-- CI on a push to `dev` builds all images as `ghcr.io/<owner>/chess-*:<sha>`, sets them in `overlays/dev` with `kustomize edit set image` and commits to `dev`, then opens or updates the PR `promote/stage` with the same tags in `overlays/stage`; merging it promotes to stage, which never rebuilds. All of it is declaration in `ci.yml`, no repo scripts.
-- Same-origin routing per env: `<env>.chess.localhost` with `/api/*` -> core (prefix stripped), `/socket.io` -> core, the rest -> frontend. The frontend bundle defaults to `/api` (Dockerfile `ARG`s), so one image runs in every env. Roll back by reverting the deploy commit or promotion merge; one service alone by setting its `newTag` to an older SHA.
-- Env Secrets come from External Secrets (`Password` generators, `ClusterSecretStore gcp` over GCP Secret Manager, Workload Identity, GKE only); third-party keys, the GHCR token and the Argo CD deploy key live in Secret Manager, values added with `gcloud secrets versions add`, never through Terraform or Git.
+- Images build from the repo root context using `turbo prune <app> --docker`: `apps/backend/api/Dockerfile` (targets `migrate`, `runtime`), `apps/backend/game-svc/Dockerfile`, `apps/frontend/Dockerfile` (Vite `dist/` + Fastify, `pnpm deploy --prod`). Images: `chess-api`, `chess-api-migrate`, `chess-game-svc`, `chess-frontend`; the k8s workload and OTel service name of `api` stay `core` / `chess-core`.
+- GitOps lives in `chesss-org/chess-gitops` (one branch `main`; Argo CD syncs `overlays/dev` into `chess-dev` and `overlays/stage` into `chess-stage`). Never `kubectl apply` manifests by hand (self-heal reverts it); change Git there.
+- CI on a push to `dev` builds all images as `ghcr.io/<owner>/chess-*:<sha>`, then, with a GitHub App token (`vars.GITOPS_APP_ID`, `secrets.GITOPS_APP_PRIVATE_KEY`, installed on chess-gitops), sets them in chess-gitops `overlays/dev` with `kustomize edit set image` and commits to its `main`, and opens or updates the PR `promote/stage` there with the same tags in `overlays/stage`; merging it promotes to stage, which never rebuilds. All of it is declaration in `ci.yml`, no repo scripts.
+- Same-origin routing per env: `<env>.chess.localhost` with `/api/*` -> core (prefix stripped), `/socket.io` -> core, the rest -> frontend. The frontend bundle defaults to `/api` (Dockerfile `ARG`s), so one image runs in every env. Roll back in chess-gitops by reverting the deploy commit or promotion merge; one service alone by setting its `newTag` to an older SHA.
+- A code change that needs a new env var or Secret ships after chess-gitops provides it (no atomic cross-repo change).
 - CI: [.github/workflows/ci.yml](.github/workflows/ci.yml), `--affected` on PRs, integration tests with Postgres + Redis.
 
 ## Working rules

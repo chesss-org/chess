@@ -1,7 +1,6 @@
 import { defineConfig, globalIgnores } from 'eslint/config';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
-import reactHooks from 'eslint-plugin-react-hooks';
 import storybook from 'eslint-plugin-storybook';
 import prettierRecommended from 'eslint-plugin-prettier/recommended';
 
@@ -9,12 +8,10 @@ export default defineConfig([
   globalIgnores(['storybook-static/**', 'node_modules/**']),
   js.configs.recommended,
   ...tseslint.configs.recommended,
-  reactHooks.configs.flat.recommended,
   ...storybook.configs['flat/recommended'],
   prettierRecommended,
   {
     rules: {
-      'react-hooks/exhaustive-deps': 'off',
       eqeqeq: ['error', 'always'],
       curly: ['error', 'multi-line'],
       'no-console': ['warn', { allow: ['warn', 'error'] }],
@@ -24,7 +21,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ['**/*.ts'],
     languageOptions: {
       parserOptions: {
         projectService: true,

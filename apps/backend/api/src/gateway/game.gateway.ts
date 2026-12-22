@@ -16,11 +16,12 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { WsValidationFilter } from '../infrastructure/socket/WsValidationFilter';
+import { WsValidationFilter } from '../infrastructure/socket/ws-validation.filter';
 import {
   CreateGameDto,
   TurnBody,
   ChatMessage,
+  GameRefBody,
   room,
 } from '@chess/game-protocol';
 import type { GameNamespace, GameSocket } from '@chess/game-protocol';
@@ -29,7 +30,7 @@ import type { ConnectToGame } from '@chess/contract';
 import { GameReadModel } from '../game-read';
 import { annotateActiveSpan } from '@chess/backend-kit/telemetry';
 import { ConnectionPatchProvider } from './connection.provider';
-import { ClientStore } from './ClientStore';
+import { ClientStore } from './client.store';
 import { IsBalanceEnough } from './guards';
 import { GatewayMetrics } from './gateway.metrics';
 import { SocketNotifier, userRoom } from './socket.notifier';
@@ -177,7 +178,7 @@ export class GameGateway
   @SubscribeMessage(Emit.surrender)
   async surrender(
     @ConnectedSocket() socket: GameSocket,
-    @MessageBody() { gameId }: { gameId: number },
+    @MessageBody() { gameId }: GameRefBody,
   ): Promise<void> {
     annotateActiveSpan({ 'chess.game.id': gameId });
     await this.games.surrender(this.clientStore.getClient(socket), gameId);
@@ -186,7 +187,7 @@ export class GameGateway
   @SubscribeMessage(Emit.drawPropose)
   async drawPropose(
     @ConnectedSocket() socket: GameSocket,
-    @MessageBody() { gameId }: { gameId: number },
+    @MessageBody() { gameId }: GameRefBody,
   ): Promise<void> {
     await this.games.proposeDraw(this.clientStore.getClient(socket), gameId);
   }
@@ -194,7 +195,7 @@ export class GameGateway
   @SubscribeMessage(Emit.drawAccept)
   async acceptPropose(
     @ConnectedSocket() socket: GameSocket,
-    @MessageBody() { gameId }: { gameId: number },
+    @MessageBody() { gameId }: GameRefBody,
   ): Promise<void> {
     await this.games.acceptDraw(this.clientStore.getClient(socket), gameId);
   }
@@ -202,7 +203,7 @@ export class GameGateway
   @SubscribeMessage(Emit.drawReject)
   async rejectPropose(
     @ConnectedSocket() socket: GameSocket,
-    @MessageBody() { gameId }: { gameId: number },
+    @MessageBody() { gameId }: GameRefBody,
   ): Promise<void> {
     await this.games.rejectDraw(this.clientStore.getClient(socket), gameId);
   }
@@ -210,7 +211,7 @@ export class GameGateway
   @SubscribeMessage(Emit.addTime)
   async addTime(
     @ConnectedSocket() socket: GameSocket,
-    @MessageBody() { gameId }: { gameId: number },
+    @MessageBody() { gameId }: GameRefBody,
   ): Promise<void> {
     await this.games.addTime(this.clientStore.getClient(socket), gameId);
   }

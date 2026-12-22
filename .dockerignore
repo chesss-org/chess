@@ -12,8 +12,6 @@
 !**/.env.example
 !**/.env.sample
 **/*.env
-deploy/k8s/secrets.env
-deploy
 .git
 .github
 **/.claude

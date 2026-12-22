@@ -19,7 +19,7 @@ import type {
   GameCommandName,
   GameCommandRequest,
 } from '@chess/game-protocol';
-import { GameCommandHandler } from './game.commands';
+import { GameCommandHandler } from '../game/game.command';
 
 const identity = (client: ClientIdentity | undefined): ClientIdentity => {
   if (!client) throw new BadRequestException('client is required');

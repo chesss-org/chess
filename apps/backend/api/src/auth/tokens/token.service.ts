@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import { google } from 'googleapis';
-import { Tokens } from './token.entities';
+import { Tokens } from './token.entity';
 
 @Injectable()
 export class TokenService {

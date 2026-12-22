@@ -6,13 +6,13 @@ import { RedisModule } from '@chess/backend-kit/redis';
 import { HealthModule } from '@chess/backend-kit/health';
 import { GameService } from '../game/game.service';
 import { GameRepository } from '../infrastructure/game/game.repository';
-import { GameClock } from '../infrastructure/game/game.clock';
+import { GameClock } from '../infrastructure/game/game-clock.service';
 import { GameMetrics } from '../infrastructure/game/game.metrics';
 import { GamePublisher } from '../game/game.publisher';
 import { GameAdapter } from '../game/game.adapter';
 import { SocketEventPublisher } from './socket.publisher';
-import { socketEmitterProvider } from './socket.emitter';
-import { GameCommandHandler } from './game.commands';
+import { socketEmitterProvider } from './socket-emitter.provider';
+import { GameCommandHandler } from '../game/game.command';
 import { GameGrpcController } from './game.grpc.controller';
 import { GrpcHealthController } from './grpc.health.controller';
 

@@ -5,8 +5,8 @@ import type { GameEmitter } from '@chess/game-protocol';
 import type { Game, GameDomainEvent } from '../domain/game/entities/game';
 import type { GameAdapterI } from '../game/game.adapter.interface';
 import { GamePublisher } from '../game/game.publisher';
-import { lobbyView } from '../game/game.views';
-import { SOCKET_EMITTER } from './socket.emitter';
+import { lobbyView } from '../game/game-view.mapper';
+import { SOCKET_EMITTER } from './socket-emitter.provider';
 
 @Injectable()
 export class SocketEventPublisher extends GamePublisher {

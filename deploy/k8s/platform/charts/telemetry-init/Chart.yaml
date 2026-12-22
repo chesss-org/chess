@@ -1,5 +1,0 @@
-apiVersion: v2
-name: telemetry-init
-description: Elasticsearch ILM setup and Kibana saved objects import, run as post-install/post-upgrade Jobs
-type: application
-version: 0.1.0

@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { IsBalanceEnough } from '../../src/gateway/guards';
-import { ClientStore } from '../../src/gateway/ClientStore';
+import { ClientStore } from '../../src/gateway/client.store';
 import { BalanceModel } from '../../src/gateway/balance.model';
 
 describe('IsBalanceEnough', () => {

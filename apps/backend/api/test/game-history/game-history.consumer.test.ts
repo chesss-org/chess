@@ -7,23 +7,27 @@ import { GameHistoryModel } from '../../src/game-history/game-history.model';
 import { EventStream, EventType } from '@chess/backend-kit/messaging';
 import { LoggerService } from '@chess/backend-kit/logger';
 import { generateGameEndedEvent } from './generators';
+import { UserCache } from '../../src/user';
 
 describe('GameHistoryConsumer (unit)', () => {
   let consumer: GameHistoryConsumer;
   let model: { save: jest.Mock };
   let events: { subscribe: jest.Mock };
   let logger: { warn: jest.Mock; error: jest.Mock };
+  let users: { invalidate: jest.Mock };
 
   beforeEach(async () => {
     model = { save: jest.fn().mockResolvedValue('saved') };
     events = { subscribe: jest.fn() };
     logger = { warn: jest.fn(), error: jest.fn() };
+    users = { invalidate: jest.fn() };
     const moduleRef = await Test.createTestingModule({
       providers: [
         GameHistoryConsumer,
         { provide: GameHistoryModel, useValue: model },
         { provide: EventStream, useValue: events },
         { provide: LoggerService, useValue: logger },
+        { provide: UserCache, useValue: users },
       ],
     }).compile();
     consumer = moduleRef.get(GameHistoryConsumer);
@@ -42,6 +46,13 @@ describe('GameHistoryConsumer (unit)', () => {
     const event = generateGameEndedEvent();
     await consumer.handleGameEnded(event);
     expect(model.save).toHaveBeenCalledWith(event);
+  });
+
+  it('should invalidate both players cache after save, also on a redelivered duplicate', async () => {
+    model.save.mockResolvedValueOnce('duplicate');
+    const event = generateGameEndedEvent({}, 7, 9);
+    await consumer.handleGameEnded(event);
+    expect(users.invalidate).toHaveBeenCalledWith(7, 9);
   });
 
   it('should skip a game with an anonymous player', async () => {

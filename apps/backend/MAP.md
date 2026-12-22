@@ -19,7 +19,7 @@ apps/backend/api/                    package `api` (core)
 │   │   ├── auth.service.ts          login, refresh rotation, email verification, Google OAuth
 │   │   ├── auth.model.ts            Prisma access: User, Confirmation, Auth (sessions)
 │   │   ├── tokens/                  TokenService (JWT pair, anonymous token, Google client), AuthGuard
-│   │   └── dto/                     Login (email|name), UseRefresh, VerifyEmail, SendVerificationMail, GoogleCode
+│   │   └── dto/                     *.dto.ts: login (email|name), use-refresh, verify-email, send-verification-mail, google-code
 │   ├── user/
 │   │   ├── user.controller.ts       /user/* routes, cached per user via UserCacheInterceptor
 │   │   ├── user.service.ts          signup, profile, game history + W/L/D, rename, balance top-up
@@ -30,8 +30,8 @@ apps/backend/api/                    package `api` (core)
 │   │   ├── game.client.ts           gRPC client for GameCommands: 5 s deadline per call, rebuilds HttpExceptions, `chess.rpc.client.duration` metric
 │   │   ├── game-svc.client.module.ts  ClientsModule: proto, loader options, round_robin + retry-on-UNAVAILABLE service config, target `GAME_SVC_GRPC_TARGET`
 │   │   ├── socket.notifier.ts       the few emits core still owns (player reconnected/disconnected), addressed to `user:<id>` / `game:<id>` rooms
-│   │   ├── entities/Client.ts       core's socket identity (+ anonymous temp token); sent to game-svc as `ClientIdentity`
-│   │   ├── ClientStore.ts           Client identity kept on `socket.data.client`
+│   │   ├── entities/client.entity.ts  core's socket identity (+ anonymous temp token); sent to game-svc as `ClientIdentity`
+│   │   ├── client.store.ts          Client identity kept on `socket.data.client`
 │   │   ├── connection.provider.ts   handshake: JWT -> authorized Client, otherwise anonymous temp token
 │   │   ├── balance.model.ts         user balance lookup for IsBalanceEnough
 │   │   ├── guards/                  IsBalanceEnough (bet <= balance)
@@ -47,7 +47,7 @@ apps/backend/api/                    package `api` (core)
 │       ├── prisma/prisma.service.ts PrismaClient + pg adapter; each module provides its own instance
 │       ├── stripe/                  StripeService (lazy client, fixed price id)
 │       ├── mail/mail.service.ts     SendGrid wrapper; sending is commented out
-│       └── socket/                  RedisIoAdapter; WsValidationFilter maps 400/404/409 HttpExceptions to WsException
+│       └── socket/                  RedisIoAdapter; WsValidationFilter (ws-validation.filter.ts) maps 400/404/409 HttpExceptions to WsException
 ├── prisma/                          schema.prisma, migrations/ (Aug 2023 – Aug 2024), seed.ts (`--env test`)
 ├── prisma.config.ts                 schema path, migrations path, seed command, DATABASE_URL
 ├── test/                            mirrors src; *.test.ts (unit), *.int-test.ts (DB), *.e2e-test.ts (HTTP); env from the root integration.env
@@ -57,43 +57,43 @@ apps/backend/api/                    package `api` (core)
 apps/backend/game-svc/               package `game-svc`
 ├── src/
 │   ├── main.ts                      bootstraps GameServiceModule: gRPC on GRPC_PORT (50051), health HTTP on HEALTH_PORT (9300)
-│   ├── views.rebuild.ts             `pnpm --filter game-svc views:rebuild`: wipes `view:*` and reprojects lobby/active games from snapshots
+│   ├── views-rebuild.script.ts      `pnpm --filter game-svc views:rebuild`: wipes `view:*` and reprojects lobby/active games from snapshots
 │   ├── transport/                   no REST: gRPC and socket pushes
 │   │   ├── game-service.module.ts   Config, Logger, Telemetry, Redis, Health (Redis only), game providers
-│   │   ├── grpc.server.ts           hybrid microservice options; deferred init so the global filter and interceptor apply
+│   │   ├── grpc-server.config.ts    hybrid microservice options; deferred init so the global filter and interceptor apply
 │   │   ├── game.grpc.controller.ts  @GrpcMethod per rpc (generated `GameCommandsControllerMethods`), proto <-> contract mapping
-│   │   ├── game.commands.ts         maps each command to GameService, checks the caller is a player
 │   │   ├── http-to-grpc.filter.ts   HttpException -> gRPC status + `x-http-error-bin` trailer; logs 5xx
 │   │   ├── deadline.interceptor.ts  refuses a call whose deadline already passed or was cancelled
 │   │   ├── grpc.health.controller.ts  grpc.health.v1 Check (Redis ping); used by the k8s readiness probe
-│   │   ├── socket.emitter.ts        `@socket.io/redis-emitter` on namespace /game over the shared Redis client; publish errors are logged, never thrown
+│   │   ├── socket-emitter.provider.ts  `@socket.io/redis-emitter` on namespace /game over the shared Redis client; publish errors are logged, never thrown
 │   │   └── socket.publisher.ts      GamePublisher: domain events -> Socket.IO emits (same event names and payloads as before)
 │   ├── game/                        application layer: use cases over the domain, no transport code
 │   │   ├── game.service.ts          create/join/move/draw/surrender/leave/timeout on top of GameRepository; publishes the aggregate's events after each save
+│   │   ├── game.command.ts          command pattern: maps each `GameCommands` command to GameService, checks the caller is a player; transport-agnostic
 │   │   ├── game.publisher.ts        abstract GamePublisher (game + domain events)
-│   │   ├── game.views.ts            Game -> LobbyView
+│   │   ├── game-view.mapper.ts      Game -> LobbyView
 │   │   ├── game.adapter.ts          Game -> DTOs (plain board, init data, result)
 │   │   └── game.adapter.interface.ts
 │   ├── domain/                      pure model; lint forbids infrastructure, transport, kit and protocol imports
 │   │   └── game/entities/
-│   │       ├── Client.ts            identity: userId, name, authorized
-│   │       ├── Player.ts            identity + side + remaining time; snapshot (de)serialization
+│   │       ├── client.entity.ts     identity: userId, name, authorized
+│   │       ├── player.entity.ts     identity + side + remaining time; snapshot (de)serialization
 │   │       └── game/
-│   │           ├── game.ts          Game aggregate: status, players, clocks (turnStartedAt + remaining ms), moves, chat, draw flags; records domain events (pullEvents); toSnapshot/fromSnapshot
-│   │           ├── game.domain-events.ts  GameDomainEvent union: created, started, cancelled, moved, chatPosted, drawProposed, drawRejected, timeAdded, ended
-│   │           ├── game.chat.ts     per-game chat log
+│   │           ├── game.entity.ts   Game aggregate: status, players, clocks (turnStartedAt + remaining ms), moves, chat, draw flags; records domain events (pullEvents); toSnapshot/fromSnapshot
+│   │           ├── game-domain.event.ts   GameDomainEvent union: created, started, cancelled, moved, chatPosted, drawProposed, drawRejected, timeAdded, ended
+│   │           ├── game-chat.entity.ts  per-game chat log
 │   │           └── process/
-│   │               ├── game.process.ts  move validation, check ("shah") and mate detection
-│   │               └── game.state.ts    board maps per side, turn side, check/threat sets
+│   │               ├── game-process.entity.ts  move validation, check ("shah") and mate detection
+│   │               └── game-state.entity.ts  board maps per side, turn side, check/threat sets
 │   └── infrastructure/game/         game persistence and runtime adapters
 │       ├── game.repository.ts       Redis game store: versioned snapshot per game, Lua compare-and-set save that also updates indexes, read models and appends `game.ended` to `{chess}:events`
-│       ├── game.clock.ts            leader-elected (Redis lock) 1 s loop: ends timed-out games from the deadline index; no per-second ticks
-│       ├── game.events.ts           Game -> GameEndedEvent / integration event
+│       ├── game-clock.service.ts    leader-elected (Redis lock) 1 s loop: ends timed-out games from the deadline index; no per-second ticks
+│       ├── game-event.mapper.ts     Game -> GameEndedEvent / integration event
 │       └── game.metrics.ts          OTel metrics: moves, move latency, games created/ended, bet volume, active/lobby, clock leader
 ├── test/                            mirrors src; *.test.ts (unit), *.int-test.ts (Redis)
 └── Dockerfile                       built from the repo root (`turbo prune game-svc`); runtime only, no Prisma
 
-apps/backend/contract-tests/         package `backend-contract-tests`: grpc.int-test (game-svc server + api GameClient), socket.publisher.int-test (emitter -> RedisIoAdapter), views.rebuild.int-test (rebuild -> GameReadModel)
+apps/backend/contract-tests/         package `backend-contract-tests`: grpc.int-test (game-svc server + api GameClient), socket.publisher.int-test (emitter -> RedisIoAdapter), views-rebuild.script.int-test (rebuild -> GameReadModel)
 
 packages/backend-kit/                `@chess/backend-kit`, compiled to dist/, subpath exports
 ├── src/logger/                      `/logger`: winston LoggerService (console + logs/log.json), global LoggerFilter, LoggerModule
@@ -112,7 +112,7 @@ packages/game-protocol/              `@chess/game-protocol`, compiled to dist/; 
 └── src/socket/                      rooms (`game:<id>`, `user:<id>`), GameNamespace / GameSocket / GameEmitter types
 
 packages/backend-config/             `@chess/backend-config`: tsconfig.base.json, eslint.base.mjs
-../../deploy/k8s/                    (repo root) platform as Argo CD apps in platform/argocd/ (Kibana dashboards, alert rules and Elasticsearch setup in platform/charts/telemetry-init/files/), manual bootstrap (platform/root.yaml); env manifests in base/ (core, game-svc + headless `game-svc-grpc` Service, frontend, Postgres, Redis, ExternalSecrets) + overlays/{dev,stage}; see its README
+../../chess-gitops/, ../../chess-infra/     (sibling repos) Argo CD platform + env manifests; Terraform for the cluster. See the workspace CLAUDE.md
 ```
 
 ## REST routes

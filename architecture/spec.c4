@@ -1,0 +1,57 @@
+specification {
+  element person {
+    style {
+      shape person
+      color green
+    }
+  }
+  element system
+  element external {
+    style {
+      color gray
+    }
+  }
+  element app
+  element webapp {
+    style {
+      shape browser
+    }
+  }
+  element component {
+    style {
+      color sky
+    }
+  }
+  element store {
+    style {
+      shape cylinder
+      color amber
+    }
+  }
+  element dataset {
+    style {
+      shape storage
+      color amber
+    }
+  }
+  element library {
+    style {
+      shape component
+      color slate
+    }
+  }
+
+  relationship sync {
+    line solid
+  }
+  relationship async {
+    line dashed
+  }
+  relationship uses {
+    line dotted
+    color gray
+  }
+
+  tag defect
+  tag notImplemented
+}

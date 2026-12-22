@@ -9,7 +9,7 @@ import { EmailLoginDto, NameLoginDto } from './dto';
 import { AuthModel } from './auth.model';
 import { TokenService } from './tokens/token.service';
 import { InternalAuthorizedUserFields } from '../user/entities';
-import { Tokens } from './tokens/token.entities';
+import { Tokens } from './tokens/token.entity';
 import { ConfigService } from '@nestjs/config';
 
 @Injectable()

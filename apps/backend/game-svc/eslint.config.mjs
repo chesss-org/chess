@@ -1,5 +1,9 @@
 import boundaries from 'eslint-plugin-boundaries';
-import { backendConfig } from '@chess/backend-config/eslint';
+import {
+  backendConfig,
+  roleFiles,
+  rolePolicies,
+} from '@chess/backend-config/eslint';
 
 const APP = ['game', 'transport', 'game-infra'];
 
@@ -29,6 +33,7 @@ export default backendConfig(import.meta.dirname, {
       { type: 'root', pattern: 'src', partialMatch: false },
     ],
     'boundaries/files': [
+      roleFiles,
       {
         category: 'controller',
         pattern: ['**/*.controller.ts', '**/*.gateway.ts'],
@@ -36,7 +41,7 @@ export default backendConfig(import.meta.dirname, {
       { category: 'service', pattern: 'src/*/*.service.ts' },
       {
         category: 'repository',
-        pattern: ['**/*.model.ts', '**/model.ts', '**/*.repository.ts'],
+        pattern: ['**/*.model.ts', '**/*.repository.ts'],
       },
     ],
   },
@@ -130,6 +135,7 @@ export default backendConfig(import.meta.dirname, {
             message:
               'Repositories are the bottom layer: no services or controllers.',
           },
+          ...rolePolicies,
         ],
       },
     ],

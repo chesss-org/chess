@@ -6,7 +6,7 @@ import Redis from 'ioredis';
 import type { Emitter } from '@socket.io/redis-emitter';
 import { RedisIoAdapter } from 'api/src/infrastructure/socket/redis-io.adapter';
 import { SocketEventPublisher } from 'game-svc/src/transport/socket.publisher';
-import { socketEmitterProvider } from 'game-svc/src/transport/socket.emitter';
+import { socketEmitterProvider } from 'game-svc/src/transport/socket-emitter.provider';
 import { Game as GameEvent, GameEnd, Lobby } from '@chess/contract';
 import { userRoom } from '@chess/game-protocol';
 import { Game } from 'game-svc/src/domain/game/entities/game';

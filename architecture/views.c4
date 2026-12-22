@@ -1,0 +1,234 @@
+views {
+  view context {
+    title 'Backend / 1 Overview / System context'
+    include player, chess, thirdParty
+  }
+
+  view containers of chess {
+    title 'Backend / 1 Overview / Containers'
+    include chess, chess.*, player, thirdParty
+    rank source { player }
+    rank same { chess.postgres, chess.redis }
+    rank sink { thirdParty }
+    autoLayout TopBottom 90 70
+  }
+
+  view thirdPartyServices of thirdParty {
+    title 'Backend / 1 Overview / Third-party services'
+    include thirdParty, thirdParty.*
+    include chess.core.* <-> thirdParty.*, chess.frontend -> thirdParty.*
+    autoLayout LeftRight 120 50
+  }
+
+  view packages {
+    title 'Backend / 1 Overview / Apps and shared packages'
+    include chess.frontend, chess.core, chess.gameSvc, libs.*
+    exclude * -[sync]-> *
+    rank same { libs.ui, libs.contract, libs.gameProtocol, libs.backendKit }
+  }
+
+  view frontendComponents of chess.frontend {
+    title 'Backend / 2 Components / frontend components'
+    include *, player, chess.core.auth, chess.core.user, chess.core.payments, chess.core.gateway, thirdParty
+    exclude chess.core.* -> chess.core.*
+    rank source { player }
+    rank sink { thirdParty }
+    autoLayout LeftRight 110 40
+  }
+
+  view coreComponents of chess.core {
+    title 'Backend / 2 Components / core components'
+    include *
+    exclude chess.redis, chess.postgres, chess.redis.*, chess.postgres.*, chess.core.health
+    rank source { chess.frontend }
+    rank same { chess.core.user, chess.core.gateway }
+    rank sink { thirdParty }
+    autoLayout LeftRight 110 40
+  }
+
+  view coreStorage of chess.core {
+    title 'Backend / 2 Components / core storage access'
+    include chess.core
+    include chess.core.* <-> chess.redis, chess.core.* <-> chess.postgres
+    rank same { chess.redis, chess.postgres }
+    autoLayout LeftRight 120 50
+  }
+
+  view gameSvcComponents of chess.gameSvc {
+    title 'Backend / 2 Components / game-svc components'
+    include *
+    exclude chess.redis.*
+    include chess.redis
+  }
+
+  view redisData of chess.redis {
+    title 'Backend / 3 Data / Redis: who reads and writes what'
+    include *
+    rank source { chess.gameSvc }
+    rank sink { chess.core }
+    autoLayout LeftRight 120 40
+  }
+
+  view postgresData of chess.postgres {
+    title 'Backend / 3 Data / Postgres: who reads and writes what'
+    include *
+  }
+
+  dynamic view socketConnect {
+    variant sequence
+    title 'Backend / 4 Flows / Connection / Socket connect'
+    chess.frontend.gameSocket -> chess.core.gateway 'connect /game ?Authorization=<access JWT>'
+    chess.core.gateway -> chess.core.auth 'checkoutUserSession(id, deviceId)' {
+      notes 'Defect: reads payload.userId, user JWT carries id. Invalid or missing token gives an anonymous client with a random id in [0, 100000)'
+    }
+    chess.core.auth -> chess.postgres.sessions 'find session'
+    chess.core.gateway -> chess.frontend.gameSocket 'user:anon-token (anonymous only)'
+    chess.core.gateway -> chess.core.gameRead 'userGame(userId)'
+    chess.core.gameRead -> chess.redis.readViews 'HGET view:user:<id>'
+    chess.core.gateway -> chess.frontend.gameSocket 'game:pending-one {gameId} (if in a game)'
+    chess.core.gateway -> chess.core.gameRead 'lobby()'
+    chess.core.gameRead -> chess.redis.readViews 'HGETALL view:lobby'
+    chess.core.gateway -> chess.frontend.gameSocket 'lobby:update'
+  }
+
+  dynamic view rejoin {
+    variant sequence
+    title 'Backend / 4 Flows / Connection / Reconnect with rejoin'
+    chess.frontend.gameSocket -> chess.core.gateway 'rejoin'
+    chess.core.gateway -> chess.core.gameClient 'pendingGame'
+    chess.core.gameClient -> chess.gameSvc.grpc 'Pending(client)'
+    chess.gameSvc.grpc -> chess.redis.gameState 'load snapshot'
+    chess.core.gameClient <- chess.gameSvc.grpc 'PendingGame or 404'
+    chess.core.gateway -> chess.frontend.gameSocket 'game:init-data (board, side, clock)'
+    chess.core.gateway -> chess.redis.socketBus 'game:player-reconnected to game:<id>'
+  }
+
+  dynamic view createGame {
+    variant sequence
+    title 'Backend / 4 Flows / Game / Create a game'
+    chess.frontend.gameSocket -> chess.core.gateway 'create {side, time, timeIncrement, bet}'
+    chess.core.gateway -> chess.postgres.users 'IsBalanceEnough (bet > 0 needs auth and balance)'
+    chess.core.gateway -> chess.core.gameClient 'createGame'
+    chess.core.gameClient -> chess.gameSvc.grpc 'Create, deadline now + 5 s'
+    chess.gameSvc.grpc -> chess.gameSvc.commands 'handle(create)'
+    chess.gameSvc.commands -> chess.gameSvc.service 'createGame'
+    chess.gameSvc.service -> chess.gameSvc.repository 'nextId (INCR game:seq), create'
+    chess.gameSvc.repository -> chess.redis.gameState 'Lua SAVE_GAME: snapshot, lobby index, views'
+    chess.gameSvc.service -> chess.gameSvc.publisher 'created'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'socketsJoin game:<id>, lobby:added to all'
+    chess.core.gameClient <- chess.gameSvc.grpc '{id, matchId}'
+    chess.core.gateway -> chess.frontend.gameSocket 'ack {id}'
+  }
+
+  dynamic view joinGame {
+    variant sequence
+    title 'Backend / 4 Flows / Game / Join a game'
+    chess.frontend.gameSocket -> chess.core.gateway 'join {gameId}'
+    chess.core.gateway -> chess.postgres.users 'IsBalanceEnough'
+    chess.core.gateway -> chess.core.gameClient 'joinGame'
+    chess.core.gameClient -> chess.gameSvc.grpc 'Join'
+    chess.gameSvc.grpc -> chess.gameSvc.service 'connectToGame'
+    chess.gameSvc.service -> chess.gameSvc.domain 'addPlayer (opposite side), start (turnStartedAt = now)' {
+      notes '404 if not in lobby, 409 if already a player'
+    }
+    chess.gameSvc.service -> chess.gameSvc.repository 'update (CAS)'
+    chess.gameSvc.repository -> chess.redis.indexes 'lobby -> active, add deadline'
+    chess.gameSvc.service -> chess.gameSvc.publisher 'started'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'game:init-data per player, lobby:removed to all'
+    chess.redis.socketBus -> chess.core.gateway 'deliver'
+    chess.core.gateway -> chess.frontend.gameSocket 'game:init-data'
+  }
+
+  dynamic view makeMove {
+    variant sequence
+    title 'Backend / 4 Flows / Game / Make a move'
+    chess.frontend.gameSocket -> chess.core.gateway 'move {gameId, figure, cell}'
+    chess.core.gateway -> chess.core.gameClient 'move'
+    chess.core.gameClient -> chess.gameSvc.grpc 'Move'
+    chess.gameSvc.grpc -> chess.gameSvc.commands 'requirePlayer (403 otherwise)'
+    chess.gameSvc.commands -> chess.gameSvc.service 'makeTurn'
+    chess.gameSvc.service -> chess.gameSvc.domain 'Game.makeTurn -> GameProcess.makeTurn' {
+      notes '409 if not active, not your turn, time over, illegal move or own king stays in check'
+    }
+    chess.gameSvc.service -> chess.gameSvc.repository 'update (CAS on version, up to 10 attempts)'
+    chess.gameSvc.repository -> chess.redis.gameState 'snapshot, version + 1'
+    chess.gameSvc.repository -> chess.redis.indexes 'move deadline'
+    chess.gameSvc.service -> chess.gameSvc.publisher 'moved'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'game:board-update to game:<id>'
+    chess.redis.socketBus -> chess.core.gateway 'deliver on every core pod'
+    chess.core.gateway -> chess.frontend.gameSocket 'game:board-update {effect, update, clock}'
+  }
+
+  dynamic view clockTimeout {
+    variant sequence
+    title 'Backend / 4 Flows / Game / Timeout by the clock leader'
+    chess.gameSvc.clock -> chess.redis.lease 'SET NX PX 3000 or renew'
+    chess.gameSvc.clock -> chess.gameSvc.repository 'dueDeadlines(now), limit 100'
+    chess.gameSvc.repository -> chess.redis.indexes 'ZRANGEBYSCORE deadlines'
+    chess.gameSvc.clock -> chess.gameSvc.service 'endByTimeout(id)'
+    chess.gameSvc.service -> chess.gameSvc.domain 'isTimeOver ? endByTimeout' {
+      notes 'The side to move loses'
+    }
+    chess.gameSvc.service -> chess.gameSvc.repository 'update (CAS), status ended'
+    chess.gameSvc.service -> chess.gameSvc.publisher 'ended(timeout)'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'game:end to each user:<id>'
+  }
+
+  dynamic view gameEnd {
+    variant sequence
+    title 'Backend / 4 Flows / Game / Game end and history'
+    chess.gameSvc.service -> chess.gameSvc.repository 'update: status ended'
+    chess.gameSvc.repository -> chess.redis.indexes 'remove active and deadline'
+    chess.gameSvc.repository -> chess.redis.readViews 'delete user views'
+    chess.gameSvc.repository -> chess.redis.gameState 'EXPIRE 600 s'
+    chess.gameSvc.repository -> chess.redis.events 'XADD game.v1.ended (same Lua script)'
+    chess.gameSvc.service -> chess.gameSvc.publisher 'ended'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'game:end (not on mate)'
+    chess.redis.events -> chess.core.history 'XREADGROUP group history'
+    chess.core.history -> chess.postgres.games 'Serializable tx: Game, UserInGame' {
+      notes 'Skipped when a player is anonymous. P2002 on matchId means duplicate'
+    }
+    chess.core.history -> chess.postgres.users 'settle bet'
+    chess.core.history -> chess.core.user 'UserCache.invalidate(both players)'
+    chess.core.history -> chess.redis.events 'XACK'
+  }
+
+  dynamic view login {
+    variant sequence
+    title 'Backend / 4 Flows / Auth / Login and token refresh'
+    chess.frontend.http -> chess.core.auth 'POST /auth/login/email or /name'
+    chess.core.auth -> chess.postgres.users 'find user, bcrypt compare'
+    chess.core.auth -> chess.postgres.sessions 'create session (user, deviceId, refresh)'
+    chess.frontend.http <- chess.core.auth 'access + refresh (HS256, payload id + deviceId)'
+    chess.frontend.http -> chess.core.auth 'PUT /auth/use-refresh'
+    chess.core.auth -> chess.postgres.sessions 'find by refresh, delete, create new'
+    chess.frontend.http <- chess.core.auth 'new pair'
+  }
+
+  dynamic view googleOAuth {
+    variant sequence
+    title 'Backend / 4 Flows / Auth / Google OAuth'
+    chess.frontend.http -> chess.core.auth 'GET /auth/google/oauth/link'
+    player -> thirdParty.google 'consent'
+    chess.frontend.http -> chess.core.auth 'POST /auth/google/oauth {code}'
+    chess.core.auth -> thirdParty.google 'exchange code, read email'
+    chess.core.auth -> chess.postgres.users 'find by email'
+    chess.core.auth -> chess.postgres.sessions 'new user: pre-confirmed Confirmation. Existing: session google-<id>'
+    chess.frontend.http <- chess.core.auth 'user:created (then POST /user/signup) or user:authorized + tokens'
+  }
+
+  dynamic view topUp {
+    variant sequence
+    title 'Backend / 4 Flows / Payments / Balance top-up with Stripe'
+    chess.frontend.http -> chess.core.payments 'GET /payments/checkout-session'
+    chess.core.payments -> thirdParty.stripe 'create Checkout session (fixed price, metadata.clientId)'
+    chess.frontend.http <- chess.core.payments '{url}'
+    player -> thirdParty.stripe 'pay'
+    thirdParty.stripe -> chess.core.payments 'webhook checkout.session.completed' {
+      notes 'Defect: no dedupe on event or session id, a retry credits twice'
+    }
+    chess.core.payments -> thirdParty.stripe 'retrieve session, payment_status paid'
+    chess.core.payments -> chess.postgres.payments 'tx: balance += amount_total, Payment row'
+    chess.core.payments -> chess.core.user 'UserCache.invalidate'
+  }
+}

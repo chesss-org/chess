@@ -5,7 +5,7 @@ import { GameRepository } from '../../src/infrastructure/game/game.repository';
 import { GameMetrics } from '../../src/infrastructure/game/game.metrics';
 import { GamePublisher } from '../../src/game/game.publisher';
 import { GameAdapter } from '../../src/game/game.adapter';
-import { GameProcess } from '../../src/domain/game/entities/game/process/game.process';
+import { GameProcess } from '../../src/domain/game/entities/game/process/game-process.entity';
 import { GameEnd } from '@chess/contract';
 import { Client } from '../../src/domain/game/entities';
 import { EventType } from '@chess/backend-kit/messaging';

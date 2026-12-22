@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
-import { ClientStore } from '../ClientStore';
+import { ClientStore } from '../client.store';
 import { BalanceModel } from '../balance.model';
 
 @Injectable()
