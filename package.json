@@ -9,6 +9,7 @@
     "lint": "turbo run lint",
     "test:unit": "turbo run test:unit",
     "check": "turbo run typecheck lint test:unit",
+    "adr": "node packages/adr/adr.mjs",
     "test:integration": "docker compose up -d --wait --force-recreate postgres-test redis-test && turbo run test:integration"
   },
   "devDependencies": {

@@ -3,10 +3,10 @@ name: Docs
 on:
   push:
     branches: ['main', 'dev']
-    paths: ['**/*.md', 'architecture/**', '.github/workflows/docs.yml']
+    paths: ['**/*.md', 'architecture/**', 'packages/adr/**', '.github/workflows/docs.yml']
   pull_request:
     branches: ['main', 'dev']
-    paths: ['**/*.md', 'architecture/**', '.github/workflows/docs.yml']
+    paths: ['**/*.md', 'architecture/**', 'packages/adr/**', '.github/workflows/docs.yml']
 
 concurrency:
   group: docs-${{ github.ref }}
@@ -24,6 +24,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.x
+      - name: Check the ADR graph
+        run: |
+          node --test packages/adr/adr.test.mjs
+          node packages/adr/adr.mjs
       - name: Validate LikeC4 model
         run: npx -y likec4@1.62.0 validate architecture
       - name: Generated diagrams are current

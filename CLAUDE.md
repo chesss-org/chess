@@ -13,6 +13,7 @@ Online chess app. One git repo, pnpm workspaces + Turborepo. Default branch `mai
 | packages/backend-config | `@chess/backend-config` | Shared tsconfig and ESLint base for backend packages | backend | |
 | [apps/frontend](apps/frontend/CLAUDE.md) | `frontend` | SPA: Vite, TypeScript, Lit, @preact/signals-core, socket.io-client; layers config/data/vm/view; served by Fastify | frontend | [MAP.md](apps/frontend/MAP.md) |
 | [packages/contract](packages/contract/CLAUDE.md) | `@chess/contract` | Socket event enums, payload types, REST types. Compiled with tsc to `dist/` | backend | |
+| packages/adr | `@chess/adr` | Script that checks and draws the graph of architecture decision records in [docs/adr](docs/adr) (`pnpm adr`, `pnpm adr --graph`) | backend | |
 | [packages/ui](packages/ui/CLAUDE.md) | `@chess/ui` | Design system: Tailwind 4 tokens and styles, generic Lit web components (`chess-*`), Storybook 10 (web-components) | frontend | |
 
 Kubernetes manifests and the Argo CD platform live in the sibling repo `chesss-org/chess-gitops`, Terraform in `chesss-org/chess-infra` (both checked out next to this repo; see `../CLAUDE.md`). This repo only builds the images and writes their tags into chess-gitops.
