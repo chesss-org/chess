@@ -83,6 +83,9 @@ export class AuthService {
     id: number,
     deviceId: string,
   ): Promise<InternalAuthorizedUserFields> {
+    if (id === undefined || deviceId === undefined) {
+      throw new UnauthorizedException();
+    }
     const auth = await this.model.findSessionByUserId(id, deviceId);
     if (!auth) throw new UnauthorizedException();
     if (auth.expiresIn < new Date()) {
