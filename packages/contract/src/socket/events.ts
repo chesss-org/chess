@@ -1,3 +1,4 @@
+// Never rename a member or change its string: old tabs and pods still use it. Add a new one.
 export enum Lobby {
   update = 'lobby:update',
   added = 'lobby:added',

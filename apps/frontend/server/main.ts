@@ -34,6 +34,7 @@ const serveDist = async (app: FastifyInstance) => {
 };
 
 const serveDev = async (app: FastifyInstance, upstream: string) => {
+  // Imported here because these are devDependencies, absent from the image.
   const { createServer } = await import('vite');
   const { default: middie } = await import('@fastify/middie');
   const { default: proxy } = await import('@fastify/http-proxy');

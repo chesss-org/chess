@@ -33,8 +33,8 @@ Chosen: option 3.
 
 ### Consequences
 
-- Good: no broker to run.
-- Good: the contract is a `.proto` file with generated types, and `buf breaking` can check its compatibility.
+- Good: no RabbitMQ to run. Its other messages moved to Redis, which was already there.
+- Good: the contract is a `.proto` file with generated types, and `buf breaking` can check its compatibility (CI does not run it yet).
 - Bad: nothing buffers commands while game-svc is down; the caller gets an error.
 - Bad: errors need hand-written mapping between `HttpException` and gRPC status.
 - Bad: commands are not idempotent, so after a timeout the caller cannot tell whether a move was applied.

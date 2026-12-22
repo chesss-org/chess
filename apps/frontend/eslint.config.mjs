@@ -144,6 +144,7 @@ export default defineConfig([
     },
     rules: {
       'boundaries/no-unknown-files': 'error',
+      // Boundaries take no eslint-disable: add a policy instead.
       'boundaries/dependencies': [
         'error',
         {
@@ -152,7 +153,7 @@ export default defineConfig([
           checkUnknownLocals: true,
           checkInternals: true,
           message:
-            '{{ from.element.type }} may not depend on {{ to.element.type }}: see the layer table in apps/frontend/CLAUDE.md.',
+            '{{ from.element.type }} may not depend on {{ to.element.type }}: see the boundaries policies in eslint.config.mjs.',
           policies: [
             { allow: { to: { module: { origin: ['external', 'core'] } } } },
             { allow: { dependency: { relationship: { to: 'internal' } } } },

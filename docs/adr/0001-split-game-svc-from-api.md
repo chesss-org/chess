@@ -30,8 +30,7 @@ api keeps REST, the Socket.IO gateway, game history and Postgres. game-svc owns 
 
 ### Consequences
 
-- Good: each service has its own image, dependencies and rollout.
-- Good: the game model is private to game-svc.
+- Good: each service has its own image, dependencies and rollout, and the game model is private to game-svc. The first version shared one image; this came with `5d230f9` (2026-11-10).
 - Bad: every game command now crosses the network and can fail halfway.
 - Bad: old and new versions of the two services run side by side during a rollout, so their contract must stay compatible.
 - Bad: Redis is still shared: api reads the views that game-svc writes.

@@ -21,6 +21,7 @@ export const otelSDK = new NodeSDK({
       ),
     }),
   ],
+  // Logs leave through stdout only: the node agent tails it.
   logRecordProcessors: [],
   instrumentations: [
     getNodeAutoInstrumentations({

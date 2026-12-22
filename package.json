@@ -9,7 +9,12 @@
     "lint": "turbo run lint",
     "test:unit": "turbo run test:unit",
     "check": "turbo run typecheck lint test:unit",
-    "adr": "node packages/adr/adr.mjs",
+    "adr": "node packages/docs/adr.mjs",
+    "map": "node packages/docs/map.mjs",
+    "map:check": "node packages/docs/map.mjs --check",
+    "map:profile": "node packages/docs/map.mjs --check --profile",
+    "docs:check": "node packages/docs/docs.mjs",
+    "model:check": "node packages/docs/model.mjs",
     "test:integration": "docker compose up -d --wait --force-recreate postgres-test redis-test && turbo run test:integration"
   },
   "devDependencies": {

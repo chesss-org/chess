@@ -1,5 +1,6 @@
 import { context, propagation } from '@opentelemetry/api';
 
+// An incompatible payload is a new type (game.v2.…), not a change to an old one.
 export const EventType = {
   GameEnded: 'game.v1.ended',
 } as const;

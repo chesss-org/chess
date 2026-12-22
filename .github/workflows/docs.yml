@@ -3,10 +3,8 @@ name: Docs
 on:
   push:
     branches: ['main', 'dev']
-    paths: ['**/*.md', 'architecture/**', 'packages/adr/**', '.github/workflows/docs.yml']
   pull_request:
     branches: ['main', 'dev']
-    paths: ['**/*.md', 'architecture/**', 'packages/adr/**', '.github/workflows/docs.yml']
 
 concurrency:
   group: docs-${{ github.ref }}
@@ -16,7 +14,25 @@ permissions:
   contents: read
 
 jobs:
-  mermaid:
+  update:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+      - name: Update the maps
+        run: node packages/docs/map.mjs
+      - uses: stefanzweifel/git-auto-commit-action@v7
+        with:
+          commit_message: Update MAP.md files
+          file_pattern: '**/MAP.md'
+
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -24,23 +40,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.x
-      - name: Check the ADR graph
-        run: |
-          node --test packages/adr/adr.test.mjs
-          node packages/adr/adr.mjs
-      - name: Validate LikeC4 model
-        run: npx -y likec4@1.62.0 validate architecture
-      - name: Generated diagrams are current
-        run: node architecture/gen-docs.mjs --check
-      - name: Render Mermaid diagrams
-        run: |
-          echo '{"args":["--no-sandbox"]}' > "$RUNNER_TEMP/puppeteer.json"
-          status=0
-          while IFS= read -r -d '' f; do
-            echo "::group::$f"
-            npx -y @mermaid-js/mermaid-cli@12.2.0 -q -p "$RUNNER_TEMP/puppeteer.json" \
-              -i "$f" -o "$RUNNER_TEMP/$(echo "$f" | tr / _)" \
-              || { echo "::error file=$f::Mermaid diagram failed to render"; status=1; }
-            echo "::endgroup::"
-          done < <(git grep -lz '^```mermaid' -- '*.md')
-          exit $status
+      - name: Update the maps before checking dev
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        run: node packages/docs/map.mjs
+      - name: Maps match the code and fit the token budget
+        run: node packages/docs/map.mjs --check --profile
+      - name: Documents, links and file paths
+        if: always()
+        run: node packages/docs/docs.mjs
+      - name: Decision graph
+        if: always()
+        run: node packages/docs/adr.mjs
+      - name: C4 model matches the code
+        if: always()
+        run: node packages/docs/model.mjs

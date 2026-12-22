@@ -1,3 +1,4 @@
+// Generic components styled by tokens; no routing, requests, sockets or view models.
 export {
   ChessButton,
   type ButtonColor,
