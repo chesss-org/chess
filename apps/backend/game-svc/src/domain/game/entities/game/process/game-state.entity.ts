@@ -5,8 +5,8 @@ export class GameState {
   blackBoard: Figures;
   whiteBoard: Figures;
   shahData: null | ShahData;
-  possibleShahes: FiguresSet;
-  strikeAroundKn: FiguresSet;
+  castlingRooks: FiguresSet;
+  enPassantCell: null | Cell;
 
   sideToTurn: 'w' | 'b';
 
@@ -14,8 +14,8 @@ export class GameState {
     this.blackBoard = black;
     this.whiteBoard = white;
     this.sideToTurn = 'w';
-    this.possibleShahes = { w: new Set(), b: new Set() };
-    this.strikeAroundKn = { w: new Set(), b: new Set() };
+    this.castlingRooks = { w: new Set(['R1', 'R2']), b: new Set(['R1', 'R2']) };
+    this.enPassantCell = null;
     this.shahData = null;
   }
 
@@ -25,10 +25,6 @@ export class GameState {
     } else {
       this.blackBoard.set(figure, cell);
     }
-  }
-
-  public removeShah(): void {
-    this.shahData = null;
   }
 
   public getBlack(): Figures {
@@ -53,37 +49,15 @@ export class GameState {
     return this.shahData ? { ...this.shahData } : null;
   }
 
-  public setShahData(toSide: 'w' | 'b', byFigure: Figure): void {
-    this.shahData = {
-      shachedSide: toSide,
-      byFigure,
-    };
-  }
-  public removePossibleShah(forSide: 'w' | 'b', figure: Figure): void {
-    this.possibleShahes[forSide].delete(figure);
-  }
-  public getPossibleShahes(side: 'w' | 'b'): Set<Figure> {
-    return new Set(this.possibleShahes[side]);
-  }
-  public getStrikeAroundKn(): FiguresSet {
-    return this.strikeAroundKn;
-  }
-  public setPossibleShah(side: 'w' | 'b', figure: Figure): void {
-    this.possibleShahes[side].add(figure);
-  }
-  public setStrikeAroundKn(side: 'w' | 'b', figure: Figure): void {
-    this.strikeAroundKn[side].add(figure);
-  }
   public removeFigure(side: 'w' | 'b', figure: Figure): void {
-    if (side === 'w') {
-      this.whiteBoard.delete(figure);
-      this.possibleShahes['b'].delete(figure);
-      this.strikeAroundKn['b'].delete(figure);
-    } else {
-      this.blackBoard.delete(figure);
-      this.possibleShahes['w'].delete(figure);
-      this.strikeAroundKn['w'].delete(figure);
-    }
+    const board = side === 'w' ? this.whiteBoard : this.blackBoard;
+    board.delete(figure);
+    this.castlingRooks[side].delete(figure);
+  }
+  public forbidCastling(figure: Figure): void {
+    const rooks = this.castlingRooks[this.sideToTurn];
+    if (figure === 'Kn') rooks.clear();
+    else rooks.delete(figure);
   }
 
   public toSnapshot(): GameStateSnapshot {
@@ -92,14 +66,14 @@ export class GameState {
       black: [...this.blackBoard.entries()],
       sideToTurn: this.sideToTurn,
       shahData: this.shahData,
-      possibleShahes: {
-        w: [...this.possibleShahes.w],
-        b: [...this.possibleShahes.b],
+      // Unused, but pods of the previous version still read them in a rollout
+      possibleShahes: { w: [], b: [] },
+      strikeAroundKn: { w: [], b: [] },
+      castlingRooks: {
+        w: [...this.castlingRooks.w],
+        b: [...this.castlingRooks.b],
       },
-      strikeAroundKn: {
-        w: [...this.strikeAroundKn.w],
-        b: [...this.strikeAroundKn.b],
-      },
+      enPassantCell: this.enPassantCell,
     };
   }
 
@@ -110,14 +84,12 @@ export class GameState {
     );
     state.sideToTurn = snapshot.sideToTurn;
     state.shahData = snapshot.shahData;
-    state.possibleShahes = {
-      w: new Set(snapshot.possibleShahes.w),
-      b: new Set(snapshot.possibleShahes.b),
+    // Older snapshots don't say whether a rook has moved, so no castling there
+    state.castlingRooks = {
+      w: new Set(snapshot.castlingRooks?.w),
+      b: new Set(snapshot.castlingRooks?.b),
     };
-    state.strikeAroundKn = {
-      w: new Set(snapshot.strikeAroundKn.w),
-      b: new Set(snapshot.strikeAroundKn.b),
-    };
+    state.enPassantCell = snapshot.enPassantCell ?? null;
     return state;
   }
 }

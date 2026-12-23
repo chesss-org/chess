@@ -1,7 +1,6 @@
 import { GameProcess } from '../../src/domain/game/entities/game/process/game-process.entity';
-import { emptyBoard, gameBoardFabric, boardFabric } from './utils';
-import { Board, Cell, Figure } from '../../src/domain/game/entities/game';
-import { ShahData } from '@chess/contract';
+import { emptyBoard, boardFabric } from './utils';
+import { Board, Cell } from '../../src/domain/game/entities/game';
 
 describe('GameProcess (unit)', () => {
   let process: GameProcess;
@@ -79,16 +78,6 @@ describe('GameProcess (unit)', () => {
       },
     );
   });
-  it('setFigureStrikeAroundKn', () => {
-    process.store.sideToTurn = 'w';
-    const black = new Map([['Kn', 'e8']]);
-    process.getBoard = gameBoardFabric(new Map(), black);
-
-    process.store.setStrikeAroundKn = jest.fn();
-    process.setFigureStrikeAroundKn('B1', 'f5');
-    expect(process.store.setStrikeAroundKn).toHaveBeenCalled();
-    expect(process.store.setStrikeAroundKn).toHaveBeenCalledWith('b', 'B1');
-  });
   describe('getCellsAround', () => {
     const cases = [
       ['b7', ['b8', 'b6', 'c8', 'c6', 'a8', 'a6', 'a7', 'c7']],
@@ -138,7 +127,7 @@ describe('GameProcess (unit)', () => {
       },
     );
   });
-  describe('isStrikeAfterMove', () => {
+  describe('getStrike', () => {
     const cases = [
       ['w', 'c7', { strikedSide: 'b', figure: 'pawn3', cell: 'c7' }],
       ['b', 'e2', { strikedSide: 'w', figure: 'pawn5', cell: 'e2' }],
@@ -149,7 +138,7 @@ describe('GameProcess (unit)', () => {
       'for side - %p, target cell - %p, expected - %p',
       (side: 'w' | 'b', targetCell: Cell, expected) => {
         process.store.sideToTurn = side;
-        expect(process.isStrikeAfterMove(targetCell)).toStrictEqual(expected);
+        expect(process.getStrike('Q', targetCell)).toStrictEqual(expected);
       },
     );
   });
@@ -329,6 +318,9 @@ describe('GameProcess (unit)', () => {
         ['c3', 'e2', true],
         ['c3', 'a4', true],
         ['c3', 'a2', true],
+        ['a1', 'c2', true],
+        ['a3', 'c4', true],
+        ['a2', 'b0', false],
       ];
       test.each(cases)(
         'for cell update %s -> %s should return %p',
@@ -485,169 +477,24 @@ describe('GameProcess (unit)', () => {
       ).toEqual(false);
     });
   });
-  describe('shah logic', () => {
-    it('isShahRemainsAfterMove', () => {
-      process.store.sideToTurn = 'w';
-      process.store.shahData = null;
-      expect(process.isShahRemainsAfterMove('pawn3', 'c3')).toEqual(false);
-      process.store.shahData = { shachedSide: 'b', byFigure: 'B1' };
-      expect(process.isShahRemainsAfterMove('pawn3', 'c3')).toEqual(false);
-
-      process.store.shahData.shachedSide = 'w';
-      process.getBoard = () => {
-        return {
-          board: new Map([
-            ['Kn', 'e8'],
-            ['pawn5', 'e7'],
-            ['pawn4', 'd7'],
-          ]),
-          opponent: new Map([['B1', 'f7']]),
-        };
-      };
-      expect(process.isShahRemainsAfterMove('Kn', 'f7')).toEqual(false);
-      expect(process.isShahRemainsAfterMove('Kn', 'f8')).toEqual(false);
-
-      process.store.shahData.byFigure = 'Q';
-      process.getBoard = () => {
-        return {
-          board: new Map([
-            ['Kn', 'e8'],
-            ['pawn5', 'e7'],
-            ['pawn4', 'd7'],
-          ]),
-          opponent: new Map([['Q', 'f7']]),
-        };
-      };
-      expect(process.isShahRemainsAfterMove('Kn', 'f7')).toEqual(false);
-      expect(process.isShahRemainsAfterMove('Kn', 'f8')).toEqual(true);
-    });
-    describe('isShahAppearsAfterMove', () => {
-      beforeEach(() => {
-        process.store.sideToTurn = 'b';
-        process.store.getPossibleShahes = () => new Set(['B1']);
-        process.getBoard = () => {
-          return {
-            board: new Map([
-              ['Kn', 'e8'],
-              ['pawn6', 'f7'],
-            ]),
-            opponent: new Map([['B1', 'h5']]),
-          };
-        };
-      });
-      const cases = [
-        ['pawn6', 'f6', true],
-        ['Kn', 'd8', false],
-        ['Kn', 'f8', false],
-      ];
-      test.each(cases)(
-        'after move %s to %p should return %p',
-        (figure: Figure, cell: Cell, expected) => {
-          expect(process.isShahAppearsAfterMove(figure, cell)).toEqual(
-            expected,
-          );
-        },
-      );
-    });
-    it('setPossibleShah', () => {
-      process.store.sideToTurn = 'w';
-      process.store.setPossibleShah = jest.fn();
-      process.getBoard = () => {
-        return {
-          board: new Map(),
-          opponent: new Map([['Kn', 'd8']]),
-        };
-      };
-      process.setPossibleShah('R1', 'd5');
-      expect(process.store.setPossibleShah).toHaveBeenCalledTimes(1);
-      expect(process.store.setPossibleShah).toHaveBeenCalledWith('b', 'R1');
-    });
-    it('setShah', () => {
-      process.store.sideToTurn = 'w';
-      process.store.setShahData = jest.fn();
-      process.getBoard = () => {
-        return {
-          board: new Map([['pawn3', 'c7']]),
-          opponent: new Map([['Kn', 'd8']]),
-        };
-      };
-      const expected: any = {
-        shachedSide: 'b',
-        byFigure: 'pawn3',
-      };
-      process.store.shahData = expected;
-      expect(process.setShah('pawn3')).toEqual(expected);
-      expect(process.store.setShahData).toHaveBeenCalled();
-      expect(process.store.setShahData).toHaveBeenCalledWith('b', 'pawn3');
-    });
-  });
-  describe('mate logic', () => {
-    describe('getEmptyCellsBetween', () => {
-      const cases = [
-        ['f5', 'f6', []],
-        ['f5', 'f8', ['f7', 'f6']],
-        ['f5', 'h5', ['g5']],
-        ['f5', 'f4', []],
-        ['f5', 'f3', ['f4']],
-        ['f5', 'h3', ['g4']],
-        ['f5', 'f5', []],
-        ['e8', 'd6', []],
-      ];
-      test.each(cases)(
-        'for cell update - %s -> %s should return %p',
-        (cell1: Cell, cell2: Cell, expected) => {
-          expect(process.getEmptyCellsBetween(cell1, cell2)).toStrictEqual(
-            expected,
-          );
-        },
-      );
-    });
-    describe('canCoverKnWhenShahed', () => {
-      let testShah: ShahData;
-      beforeEach(() => {
-        testShah = {
-          shachedSide: 'b',
-          byFigure: 'B1',
-        };
-        process.store.shahData = testShah;
-      });
-      const cases = [
-        [
-          {
-            board: new Map([['B1', 'f6']]),
-            opponent: new Map([
-              ['Kn', 'd8'],
-              ['pawn3', 'e5'],
-            ]),
-          },
-          false,
-        ],
-        [
-          {
-            board: new Map([['B1', 'f6']]),
-            opponent: new Map([
-              ['Kn', 'd8'],
-              ['R1', 'e5'],
-            ]),
-          },
-          true,
-        ],
-        [
-          {
-            board: new Map([['B1', 'f6']]),
-            opponent: new Map([
-              ['Kn', 'd8'],
-              ['R1', 'f8'],
-            ]),
-          },
-          true,
-        ],
-      ];
-      test.each(cases)('%# board, should be %p', (board: Board, expected) => {
-        process.getBoard = () => board;
-        expect(process.canCoverKnWhenShahed(testShah)).toEqual(expected);
-        expect(process.turnSide).toBe('w');
-      });
-    });
+  describe('getEmptyCellsBetween', () => {
+    const cases = [
+      ['f5', 'f6', []],
+      ['f5', 'f8', ['f7', 'f6']],
+      ['f5', 'h5', ['g5']],
+      ['f5', 'f4', []],
+      ['f5', 'f3', ['f4']],
+      ['f5', 'h3', ['g4']],
+      ['f5', 'f5', []],
+      ['e8', 'd6', []],
+    ];
+    test.each(cases)(
+      'for cell update - %s -> %s should return %p',
+      (cell1: Cell, cell2: Cell, expected) => {
+        expect(process.getEmptyCellsBetween(cell1, cell2)).toStrictEqual(
+          expected,
+        );
+      },
+    );
   });
 });

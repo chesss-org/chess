@@ -3,7 +3,6 @@ import type {
   GameEndedEvent,
   IntegrationEvent,
 } from '@chess/backend-kit/messaging';
-import { GameEnd } from '@chess/contract';
 import { Game } from '../../domain/game/entities/game';
 
 export function gameEndedEvent(game: Game): GameEndedEvent {
@@ -11,7 +10,7 @@ export function gameEndedEvent(game: Game): GameEndedEvent {
     matchId: game.matchId,
     gameId: game.id,
     reason: game.endReason,
-    isDraw: game.endReason === GameEnd.draw,
+    isDraw: !game.winner,
     endedAt: new Date().toISOString(),
     config: game.config,
     moves: game.moves,

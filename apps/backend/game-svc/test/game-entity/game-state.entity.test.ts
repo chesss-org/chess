@@ -11,19 +11,11 @@ describe('GameState (unit)', () => {
   it('constructor', () => {
     expect(state).toBeDefined();
     expect(state.sideToTurn).toEqual('w');
-    expect(state.possibleShahes).toStrictEqual({
-      w: new Set(),
-      b: new Set(),
+    expect(state.castlingRooks).toStrictEqual({
+      w: new Set(['R1', 'R2']),
+      b: new Set(['R1', 'R2']),
     });
-    expect(state.strikeAroundKn).toStrictEqual({
-      w: new Set(),
-      b: new Set(),
-    });
-  });
-  it('removeShah', () => {
-    state.shahData = { shachedSide: 'w', byFigure: 'Q' };
-    state.removeShah();
-    expect(state.shahData).toBeNull();
+    expect(state.enPassantCell).toBeNull();
   });
   it('getBlack', () => {
     const bl = state.blackBoard;
@@ -67,31 +59,28 @@ describe('GameState (unit)', () => {
       byFigure: 'w',
     });
   });
-  it('setShahData', () => {
-    state.setShahData('w', 'Q');
-    expect(state.shahData).toStrictEqual({
-      shachedSide: 'w',
-      byFigure: 'Q',
+  describe('forbidCastling', () => {
+    const cases: [Figure, Figure[]][] = [
+      ['Kn', []],
+      ['R1', ['R2']],
+      ['Q', ['R1', 'R2']],
+    ];
+    test.each(cases)('after %s moved, rooks left: %p', (figure, rooks) => {
+      state.forbidCastling(figure);
+      expect(state.castlingRooks.w).toEqual(new Set(rooks));
+      expect(state.castlingRooks.b).toEqual(new Set(['R1', 'R2']));
     });
   });
-  it('removePossibleShah', () => {
-    state.possibleShahes['w'] = new Set(['Q']);
-    state.removePossibleShah('w', 'Q');
-    expect(state.possibleShahes['w']).toEqual(new Set());
-  });
-  it('getPossibleShah', () => {
-    state.possibleShahes['w'] = new Set(['Q']);
-    const set = state.getPossibleShahes('w');
-    expect(set).toEqual(new Set(['Q']));
-    expect(set).not.toBe(state.possibleShahes['w']);
-  });
-  it('setPossibleShah', () => {
-    state.setPossibleShah('w', 'B1');
-    expect(state.possibleShahes['w']).toEqual(new Set(['B1']));
-  });
-  it('setStrikeAroundKn', () => {
-    state.setStrikeAroundKn('w', 'K1');
-    expect(state.strikeAroundKn['w']).toEqual(new Set(['K1']));
+  it('should forbid castling in games saved before it existed', () => {
+    const snapshot = state.toSnapshot();
+    delete snapshot.castlingRooks;
+    delete snapshot.enPassantCell;
+    const restored = GameState.fromSnapshot(snapshot);
+    expect(restored.castlingRooks).toStrictEqual({
+      w: new Set(),
+      b: new Set(),
+    });
+    expect(restored.enPassantCell).toBeNull();
   });
   it('removeFigure', () => {
     state.removeFigure('w', 'B1');

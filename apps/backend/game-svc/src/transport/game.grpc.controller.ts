@@ -18,6 +18,7 @@ import type {
   CreateGameDto,
   GameCommandName,
   GameCommandRequest,
+  TurnBody,
 } from '@chess/game-protocol';
 import { GameCommandHandler } from '../game/game.command';
 
@@ -79,7 +80,10 @@ export class GameGrpcController implements GameCommandsController {
 
   move({ client, turn }: MoveRequest): Promise<Empty> {
     if (!turn) throw new BadRequestException('turn is required');
-    return this.empty('move', { client: identity(client), turn });
+    return this.empty('move', {
+      client: identity(client),
+      turn: turn as TurnBody,
+    });
   }
 
   chat({ client, gameId, text }: ChatRequest): Promise<Empty> {
