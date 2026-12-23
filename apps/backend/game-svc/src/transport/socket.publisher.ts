@@ -79,7 +79,7 @@ export class SocketEventPublisher extends GamePublisher {
 
   private ended(game: Game, reason: GameEnd): void {
     if (reason === GameEnd.mate) return;
-    if (reason === GameEnd.draw) {
+    if (reason === GameEnd.draw || reason === GameEnd.stalemate) {
       this.io.to(room(game.id)).emit(GameEvent.end, {
         reason,
         game: this.adapter.gameWithDrawDto(game),

@@ -155,10 +155,10 @@ model {
       }
       domain = component 'Game aggregate' {
         technology 'custom engine'
-        description 'Game (lobby, active, ended, cancelled), GameProcess move rules, clocks. Domain events stay in-process and are dropped when a CAS save retries. In code shah means check'
+        description 'Game (lobby, active, ended, cancelled), GameProcess move rules with castling, en passant and promotion, mate and stalemate by searching for a legal move, clocks. Domain events stay in-process and are dropped when a CAS save retries. In code shah means check'
         link ../apps/backend/game-svc/src/domain/game
         metadata {
-          notImplemented 'castling, en passant, promotion, stalemate, threefold repetition, 50-move rule, insufficient material, a timer for players who disconnect and never return'
+          notImplemented 'threefold repetition, 50-move rule, insufficient material, a timer for players who disconnect and never return'
         }
       }
       repository = component 'GameRepository' {

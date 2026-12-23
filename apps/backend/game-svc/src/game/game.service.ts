@@ -215,7 +215,7 @@ export class GameService {
   public async makeTurn(
     gameId: number,
     userId: number,
-    { figure, cell }: TurnBody,
+    { figure, cell, promotion }: TurnBody,
   ): Promise<{
     result: CompletedMove;
     prevCell: Cell;
@@ -223,9 +223,13 @@ export class GameService {
     clock: ClockState;
   }> {
     const { game, result } = await this.update(gameId, (g) => {
-      const completedMove = g.makeTurn(userId, figure, cell);
+      const now = Date.now();
+      const completedMove = g.makeTurn(userId, figure, cell, now, promotion);
       if (completedMove.result.mate) {
         g.endGame(g.findPlayer(userId), g.opponentOf(userId), GameEnd.mate);
+      }
+      if (completedMove.result.stalemate) {
+        g.endGameByDraw(now, GameEnd.stalemate);
       }
       return completedMove;
     });

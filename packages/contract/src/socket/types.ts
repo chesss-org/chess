@@ -33,10 +33,23 @@ export type MateData = {
   byFigure: string;
 };
 
+export type CastlingData = {
+  figure: Figure;
+  from: Cell;
+  to: Cell;
+};
+
+// As in figure ids, K is the knight.
+export type PromotionPiece = 'Q' | 'R' | 'B' | 'K';
+
 export type CompletedMove = {
   mate: null | MateData;
   shah: null | ShahData;
+  // On en passant strike.cell is the cell of the pawn, not the target cell.
   strike: null | StrikedData;
+  stalemate?: boolean;
+  castling?: null | CastlingData;
+  promotedTo?: null | Figure;
 };
 
 export type DrawAgreement = {
@@ -129,6 +142,7 @@ export type Turn = {
   gameId: number;
   figure: string;
   cell: string;
+  promotion?: PromotionPiece;
 };
 
 export type SendChatMessage = {
@@ -159,12 +173,12 @@ export type OpponentPresence = {
 };
 
 export type GameEndDraw = {
-  reason: GameEnd.draw;
+  reason: GameEnd.draw | GameEnd.stalemate;
   game: DrawGame;
 };
 
 export type GameEndDecisive = {
-  reason: Exclude<GameEnd, GameEnd.draw | GameEnd.mate>;
+  reason: Exclude<GameEnd, GameEnd.draw | GameEnd.stalemate | GameEnd.mate>;
   winner: boolean;
   game: GameWithWinner;
 };

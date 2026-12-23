@@ -48,6 +48,8 @@ export type GameStateSnapshot = {
   shahData: null | ShahData;
   possibleShahes: { w: Figure[]; b: Figure[] };
   strikeAroundKn: { w: Figure[]; b: Figure[] };
+  castlingRooks?: { w: Figure[]; b: Figure[] };
+  enPassantCell?: null | Cell;
 };
 
 export type ChatMessageSnapshot = {

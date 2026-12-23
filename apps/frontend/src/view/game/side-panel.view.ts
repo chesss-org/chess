@@ -9,7 +9,7 @@ const striked = (figures: Figure[], side: Side) =>
     ${figures.map(
       (f) =>
         html`<div
-          class="h-7 w-7 bg-cover bg-center ${f.replace(/\d/, '')} ${side}"
+          class="h-7 w-7 bg-cover bg-center ${f.replace(/\d+/, '')} ${side}"
         ></div>`,
     )}
   </div>`;

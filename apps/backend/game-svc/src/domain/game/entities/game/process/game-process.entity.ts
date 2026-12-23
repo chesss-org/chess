@@ -10,11 +10,16 @@ import {
 } from '..';
 import { GameState } from './game-state.entity';
 import {
+  CastlingData,
   CompletedMove,
-  MateData,
-  ShahData,
+  PromotionPiece,
   StrikedData,
 } from '@chess/contract';
+
+const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+const CELLS: Cell[] = LETTERS.flatMap((letter) =>
+  [1, 2, 3, 4, 5, 6, 7, 8].map((num) => `${letter}${num}`),
+);
 
 export class GameProcess {
   store: GameState;
@@ -74,8 +79,7 @@ export class GameProcess {
     return this.store.side;
   }
 
-  public getBoard(): Board {
-    const side = this.store.side;
+  public getBoard(side = this.store.side): Board {
     const { w, b } = this.store.state;
 
     return side === 'w'
@@ -90,9 +94,6 @@ export class GameProcess {
     this.store.turnSide = side;
   }
 
-  public removeShah(): void {
-    this.store.removeShah();
-  }
   public removeFigure(turnSide: 'w' | 'b', figure: Figure): void {
     this.store.removeFigure(turnSide, figure);
   }
@@ -101,14 +102,14 @@ export class GameProcess {
     this.store.updateBoard(figure, cell);
   }
 
-  public getOpponentSide(): 'w' | 'b' {
-    return this.store.side === 'w' ? 'b' : 'w';
+  public getOpponentSide(side = this.store.side): 'w' | 'b' {
+    return side === 'w' ? 'b' : 'w';
   }
 
   constructor() {
     const { white, black } = this.initBoard();
     this.store = new GameState(white, black);
-    this.Letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    this.Letters = LETTERS;
   }
 
   public static fromSnapshot(snapshot: GameStateSnapshot): GameProcess {
@@ -131,7 +132,7 @@ export class GameProcess {
     return result;
   }
   public checkIsCellEmpty(board: Board, newCell: string): boolean {
-    if (parseInt(newCell[1], 10) > 8) return false;
+    if (!CELLS.includes(newCell)) return false;
     for (const [figure] of board.board) {
       if (board.board.get(figure) === newCell) return false;
     }
@@ -265,8 +266,15 @@ export class GameProcess {
     }
     return false;
   }
-  public canPawnMove(board: Board, { newCell, prevCell }: CellUpdate): boolean {
-    const sideToMove = this.store.side === 'w' ? 1 : -1;
+  public canPawnMove(
+    board: Board,
+    { newCell, prevCell }: CellUpdate,
+    side = this.store.side,
+  ): boolean {
+    const sideToMove = side === 'w' ? 1 : -1;
+    const canStrike =
+      this.isEnemyInCell(board.opponent, newCell) ||
+      newCell === this.store.enPassantCell;
 
     const [prevLetter, prevNumber] = prevCell;
     const prevNum = parseInt(prevNumber, 10);
@@ -280,25 +288,15 @@ export class GameProcess {
     if (possibleNextCell === newCell && this.checkIsCellEmpty(board, newCell)) {
       return true;
     }
-    if (
-      possibleNextDiagonalCell1 === newCell &&
-      this.isEnemyInCell(board.opponent, newCell)
-    ) {
-      return true;
-    }
-    if (
-      possibleNextDiagonalCell2 === newCell &&
-      this.isEnemyInCell(board.opponent, newCell)
-    ) {
-      return true;
-    }
+    if (possibleNextDiagonalCell1 === newCell && canStrike) return true;
+    if (possibleNextDiagonalCell2 === newCell && canStrike) return true;
 
     let cell;
     let pathCell;
-    if (this.store.side === 'w' && prevNum === 2) {
+    if (side === 'w' && prevNum === 2) {
       cell = `${prevLetter}${prevNum + 2}`;
       pathCell = `${prevLetter}${prevNum + 1}`;
-    } else if (this.store.side === 'b' && prevNum === 7) {
+    } else if (side === 'b' && prevNum === 7) {
       cell = `${prevLetter}${prevNum - 2}`;
       pathCell = `${prevLetter}${prevNum - 1}`;
     }
@@ -323,31 +321,15 @@ export class GameProcess {
     board: Board,
     { newCell, prevCell }: CellUpdate,
   ): boolean {
-    const [prevLetter, prevNum] = prevCell;
-    const num = parseInt(prevNum, 10);
-    const nextLetters = this.findNextLetter(prevLetter);
-    const nextLetterRight = this.findNextLetter(nextLetters[1])[1];
-    let nextLetterLeft = this.findNextLetter(nextLetters[0])[0];
-    nextLetterLeft = nextLetterLeft === prevLetter ? null : nextLetterLeft;
-
-    const possibleCells: Cell[] = [
-      `${nextLetters[1]}${num + 2}`,
-      `${nextLetterRight}${num + 1}`,
-      `${nextLetterRight}${num - 1}`,
-      `${nextLetters[1]}${num - 2}`,
-      `${nextLetters[0]}${num - 2}`,
-      `${nextLetterLeft}${num - 1}`,
-      `${nextLetterLeft}${num + 1}`,
-      `${nextLetters[0]}${num + 2}`,
-    ];
-    for (let i = 0; i < possibleCells.length; i++) {
-      if (newCell === possibleCells[i]) {
-        return (
-          this.isEnemyInCell(board.opponent, newCell) ||
-          this.checkIsCellEmpty(board, newCell)
-        );
-      }
-    }
+    const letterDistance = Math.abs(
+      this.Letters.indexOf(newCell[0]) - this.Letters.indexOf(prevCell[0]),
+    );
+    const numDistance = Math.abs(parseInt(newCell[1]) - parseInt(prevCell[1]));
+    return (
+      letterDistance * numDistance === 2 &&
+      (this.isEnemyInCell(board.opponent, newCell) ||
+        this.checkIsCellEmpty(board, newCell))
+    );
   }
   public canBishopMove(board: Board, cells: CellUpdate): boolean {
     const { newCell, prevCell } = cells;
@@ -427,6 +409,7 @@ export class GameProcess {
     enemyFigures: Figures,
     figure: Figure,
     cell: Cell,
+    side = this.store.side,
   ): boolean {
     const board: Board = {
       board: figures,
@@ -437,7 +420,7 @@ export class GameProcess {
       newCell: cell,
     };
     if (/pawn/.test(figure)) {
-      return this.canPawnMove(board, cells);
+      return this.canPawnMove(board, cells, side);
     } else if (/R/.test(figure)) {
       return this.canRockMove(board, cells);
     } else if (/Kn/.test(figure)) {
@@ -451,192 +434,156 @@ export class GameProcess {
     }
   }
 
-  public isStrikeAfterMove(cell: Cell): null | StrikedData {
-    const { opponent } = this.getBoard();
-    const opSide = this.getOpponentSide();
-    for (const [figure, fCell] of opponent) {
-      if (fCell === cell) return { strikedSide: opSide, cell, figure };
+  public getStrike(
+    figure: Figure,
+    cell: Cell,
+    side = this.store.side,
+  ): null | StrikedData {
+    const { board, opponent } = this.getBoard(side);
+    const isEnPassant =
+      /pawn/.test(figure) && cell === this.store.enPassantCell;
+    const strikedCell = isEnPassant
+      ? `${cell[0]}${board.get(figure)[1]}`
+      : cell;
+
+    for (const [enemy, enemyCell] of opponent) {
+      if (enemyCell === strikedCell) {
+        return {
+          strikedSide: this.getOpponentSide(side),
+          cell: strikedCell,
+          figure: enemy,
+        };
+      }
     }
     return null;
   }
-  public isShahRemainsAfterMove(figure: Figure, cell: Cell): boolean {
-    const shah = this.store.shah;
-    if (!shah) return false;
-    if (this.store.shah.shachedSide !== this.store.side) return false;
-    const { board, opponent } = this.getBoard();
-    let knCell = board.get('Kn');
 
-    const strike: null | StrikedData = this.isStrikeAfterMove(cell);
-    if (strike) {
-      if (strike.figure === shah.byFigure) return false;
-    }
-
-    board.set(figure, cell);
-    if (figure === 'Kn') knCell = cell;
-
-    this.store.setNextTurnSide();
-    if (this.verifyFigureMove(opponent, board, shah.byFigure, knCell)) {
-      this.store.setNextTurnSide();
-      return true;
-    }
-    this.store.setNextTurnSide();
-    return false;
-  }
-  public isShahAppearsAfterMove(figure: Figure, cell: Cell): boolean {
-    const possibleShahes = this.store.getPossibleShahes(this.store.side);
-    const { board, opponent } = this.getBoard();
-    let knCell = board.get('Kn');
-
-    const strike: null | StrikedData = this.isStrikeAfterMove(cell);
-    if (strike) this.store.removePossibleShah(this.store.side, figure);
-
-    board.set(figure, cell);
-    if (figure === 'Kn') knCell = cell;
-    this.store.setNextTurnSide();
-
-    for (const opponentFigure of possibleShahes) {
-      if (this.verifyFigureMove(opponent, board, opponentFigure, knCell)) {
-        this.store.setNextTurnSide();
-        return true;
-      }
-    }
-    this.store.setNextTurnSide();
-    return false;
-  }
-  public setPossibleShah(figure: Figure, cell: Cell): void {
-    const enemyKnCell: Cell = this.getBoard().opponent.get('Kn');
-    const opponent: Figures = new Map();
-    const board: Figures = new Map();
-    opponent.set('Kn', enemyKnCell);
-    board.set(figure, cell);
-
-    if (this.verifyFigureMove(board, opponent, figure, enemyKnCell)) {
-      this.store.setPossibleShah(this.getOpponentSide(), figure);
-    }
-  }
-  public setFigureStrikeAroundKn(figure: Figure, cell: Cell) {
-    const enemyKnCell: Cell = this.getBoard().opponent.get('Kn');
-    const opponent: Figures = new Map();
-    const board: Figures = new Map();
-    opponent.set('Kn', enemyKnCell);
-    board.set(figure, cell);
-    const possibleKnMoves = this.getEmptyCellsAroundKn(
-      { board, opponent },
-      enemyKnCell,
-    );
-    possibleKnMoves.map((cell: Cell) => {
-      if (this.verifyFigureMove(board, opponent, figure, cell)) {
-        this.store.setStrikeAroundKn(this.getOpponentSide(), figure);
-      }
-    });
-  }
-
-  public makeTurn(figure: Figure, cell: Cell): CompletedMove {
-    const { board, opponent } = this.getBoard();
-    if (!this.verifyFigureMove(board, opponent, figure, cell)) {
-      throw new ConflictException("Can't move this figure in cell");
-    }
-    if (this.isShahRemainsAfterMove(figure, cell)) {
-      throw new ConflictException('Stil shah!');
-    }
-    if (this.isShahAppearsAfterMove(figure, cell)) {
-      throw new ConflictException('Shah appears after this move');
-    }
-    this.removeShah();
-
-    const strike = this.isStrikeAfterMove(cell);
-    if (strike) {
-      this.removeFigure(this.getOpponentSide(), strike.figure);
-    }
-    this.updateBoard(figure, cell);
-
-    this.setPossibleShah(figure, cell);
-    this.setFigureStrikeAroundKn(figure, cell);
-
-    const shah: null | ShahData = this.setShah(figure);
-    const mate: null | MateData = this.setMate(figure);
-
-    return {
-      strike,
-      mate,
-      shah,
-    };
-  }
-
-  public setShah(movedFigure: Figure): null | ShahData {
-    const { board, opponent } = this.getBoard();
-    const knCell = opponent.get('Kn');
-    if (this.verifyFigureMove(board, opponent, movedFigure, knCell)) {
-      this.store.setShahData(this.getOpponentSide(), movedFigure);
-    }
-    return this.store.shah;
-  }
-  public canCoverKnWhenShahed({ byFigure }: ShahData): boolean {
-    const { board, opponent } = this.getBoard();
-    const cell = board.get(byFigure);
-    const targets = [
-      cell,
-      ...this.getEmptyCellsBetween(opponent.get('Kn'), cell),
-    ];
-    const defenders = [...opponent.keys()].filter((figure) => figure !== 'Kn');
-
-    this.store.setNextTurnSide();
-    const canCover = defenders.some((figure) =>
-      targets.some((target) =>
-        this.verifyFigureMove(opponent, board, figure, target),
+  private findShahFigure(
+    { board, opponent }: Board,
+    side: 'w' | 'b',
+  ): Figure | undefined {
+    const enemySide = this.getOpponentSide(side);
+    return [...opponent.keys()].find((figure) =>
+      this.verifyFigureMove(
+        opponent,
+        board,
+        figure,
+        board.get('Kn'),
+        enemySide,
       ),
     );
-    this.store.setNextTurnSide();
-    return canCover;
   }
-  public setMate(movedFigure: Figure): null | MateData {
-    if (!this.store.shah) return null;
-    if (this.canCoverKnWhenShahed(this.store.shah)) return null;
 
-    const opponentSide = this.getOpponentSide();
-    const { board, opponent }: Board = this.getBoard();
-    const enemyKnCell: Cell = opponent.get('Kn');
+  public isShahAfterMove(
+    figure: Figure,
+    cell: Cell,
+    side = this.store.side,
+  ): boolean {
+    const strike = this.getStrike(figure, cell, side);
+    const { board, opponent } = this.getBoard(side);
+    if (strike) opponent.delete(strike.figure);
+    board.set(figure, cell);
+    return !!this.findShahFigure({ board, opponent }, side);
+  }
 
-    //get cells which not covered by enemy's figures
-    const emptyCells = this.getEmptyCellsAroundKn(
-      { board, opponent },
-      enemyKnCell,
+  // Castling is left out: when it is possible, the rook can move as well
+  public hasLegalMove(side: 'w' | 'b'): boolean {
+    const { board, opponent } = this.getBoard(side);
+    return [...board.keys()].some((figure) =>
+      CELLS.some(
+        (cell) =>
+          this.verifyFigureMove(board, opponent, figure, cell, side) &&
+          !this.isShahAfterMove(figure, cell, side),
+      ),
     );
-    const figuresAroundKn = this.store.getStrikeAroundKn()[opponentSide];
-    const canKnMoveCells = [];
-    for (const emptyCell of emptyCells) {
-      let isKingStrikedInCell = false;
-      for (const figure of figuresAroundKn) {
-        if (this.verifyFigureMove(board, opponent, figure, emptyCell)) {
-          isKingStrikedInCell = true;
-          break;
-        }
-      }
-      if (!isKingStrikedInCell) {
-        canKnMoveCells.push(emptyCell);
-      }
+  }
+
+  public getCastling(figure: Figure, cell: Cell): null | CastlingData {
+    if (figure !== 'Kn' || this.store.shah) return null;
+
+    const side = this.store.side;
+    const num = side === 'w' ? 1 : 8;
+    const castlings: Record<Cell, CastlingData> = {
+      [`c${num}`]: { figure: 'R1', from: `a${num}`, to: `d${num}` },
+      [`g${num}`]: { figure: 'R2', from: `h${num}`, to: `f${num}` },
+    };
+    const castling = castlings[cell];
+    if (!castling) return null;
+    if (!this.store.castlingRooks[side].has(castling.figure)) return null;
+
+    const board = this.getBoard();
+    const isPathEmpty = this.getEmptyCellsBetween(
+      `e${num}`,
+      castling.from,
+    ).every((pathCell) => this.checkIsCellEmpty(board, pathCell));
+    // The king passes over the cell where the rook lands
+    if (!isPathEmpty || this.isShahAfterMove('Kn', castling.to)) return null;
+    return castling;
+  }
+
+  private promote(
+    pawn: Figure,
+    cell: Cell,
+    piece: PromotionPiece,
+  ): null | Figure {
+    if (!/pawn/.test(pawn) || !/[18]/.test(cell[1])) return null;
+    // Ids 1 and 2 belong to the initial figures
+    const figure = `${piece}${parseInt(pawn.slice(4)) + 2}`;
+    this.removeFigure(this.store.side, pawn);
+    this.updateBoard(figure, cell);
+    return figure;
+  }
+
+  private getEnPassantCell(
+    figure: Figure,
+    { prevCell, newCell }: CellUpdate,
+  ): null | Cell {
+    const [from, to] = [parseInt(prevCell[1]), parseInt(newCell[1])];
+    const isDoubleStep = /pawn/.test(figure) && Math.abs(to - from) === 2;
+    return isDoubleStep ? `${newCell[0]}${(from + to) / 2}` : null;
+  }
+
+  public makeTurn(
+    figure: Figure,
+    cell: Cell,
+    promotion: PromotionPiece = 'Q',
+  ): CompletedMove {
+    const { board, opponent } = this.getBoard();
+    const castling = this.getCastling(figure, cell);
+    if (!castling && !this.verifyFigureMove(board, opponent, figure, cell)) {
+      throw new ConflictException("Can't move this figure in cell");
+    }
+    if (this.isShahAfterMove(figure, cell)) {
+      throw new ConflictException(
+        this.store.shah ? 'Stil shah!' : 'Shah appears after this move',
+      );
     }
 
-    if (canKnMoveCells.length === 0) {
-      return {
-        matedSide: opponentSide,
-        byFigure: movedFigure,
-      };
-    }
-    //check if figure which set shah(movedFigure) can move in kn possible free cells
-    for (let i = 0; i < canKnMoveCells.length; i++) {
-      const emptyCell = canKnMoveCells[i];
-      if (this.verifyFigureMove(board, opponent, movedFigure, emptyCell)) {
-        canKnMoveCells.splice(i, 1);
-        i--;
-      }
-    }
-    if (canKnMoveCells.length === 0) {
-      return {
-        matedSide: opponentSide,
-        byFigure: movedFigure,
-      };
-    }
-    return null;
+    const strike = this.getStrike(figure, cell);
+    if (strike) this.removeFigure(strike.strikedSide, strike.figure);
+    this.updateBoard(figure, cell);
+    if (castling) this.updateBoard(castling.figure, castling.to);
+    const promotedTo = this.promote(figure, cell, promotion);
+
+    this.store.forbidCastling(figure);
+    this.store.enPassantCell = this.getEnPassantCell(figure, {
+      prevCell: board.get(figure),
+      newCell: cell,
+    });
+
+    return { strike, castling, promotedTo, ...this.updateShah() };
+  }
+
+  private updateShah(): Pick<CompletedMove, 'shah' | 'mate' | 'stalemate'> {
+    const side = this.getOpponentSide();
+    const byFigure = this.findShahFigure(this.getBoard(side), side);
+    const canMove = this.hasLegalMove(side);
+
+    this.store.shahData = byFigure ? { shachedSide: side, byFigure } : null;
+    return {
+      shah: this.store.shah,
+      mate: byFigure && !canMove ? { matedSide: side, byFigure } : null,
+      stalemate: !byFigure && !canMove,
+    };
   }
 }

@@ -17,8 +17,8 @@ src/domain/game/entities/game/
 - game.entity.ts (Game): Game aggregate: status, players, clocks, moves, chat, draws; snapshot (de)serialization
 - game.types.ts (Config, Figures, FiguresCellState, FiguresSet, Board, CellUpdate, +5)
 src/domain/game/entities/game/process/
-- game-process.entity.ts (GameProcess): move validation, check ("shah") and mate detection
-- game-state.entity.ts (GameState): board maps per side, turn side, check/threat sets
+- game-process.entity.ts (GameProcess): move validation, check ("shah"), mate and stalemate detection
+- game-state.entity.ts (GameState): board maps per side, turn side, castling and en passant rights
 src/game/: application layer: use cases over the domain, no transport code
 - game-view.mapper.ts (lobbyView): Game -> LobbyView
 - game.adapter.interface.ts (GameAdapterI)
