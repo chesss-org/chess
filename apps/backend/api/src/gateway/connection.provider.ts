@@ -26,7 +26,7 @@ export class ConnectionPatchProvider {
   ): Promise<void> {
     try {
       const authorizedUserData = await this.authService.checkoutUserSession(
-        payload.userId,
+        payload.id,
         payload.deviceId,
       );
       client.authorized = true;
