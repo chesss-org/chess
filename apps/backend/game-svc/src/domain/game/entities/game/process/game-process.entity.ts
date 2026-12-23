@@ -181,6 +181,15 @@ export class GameProcess {
     const index2 = this.Letters.findIndex((lett) => lett === knCell[0]);
     const possibleMoves: string[] = [];
 
+    const letterDistance = Math.abs(index1 - index2);
+    const numDistance = Math.abs(num1 - num2);
+    const isOnLine =
+      letterDistance === 0 ||
+      numDistance === 0 ||
+      letterDistance === numDistance;
+    // A knight attacks off the line: walking towards the king would never end
+    if (!isOnLine) return possibleMoves;
+
     let indexChange = 0;
     if (index2 > index1) {
       indexChange = 1;
@@ -565,23 +574,20 @@ export class GameProcess {
   public canCoverKnWhenShahed({ byFigure }: ShahData): boolean {
     const { board, opponent } = this.getBoard();
     const cell = board.get(byFigure);
-    const possibleMoves = this.getEmptyCellsBetween(opponent.get('Kn'), cell);
+    const targets = [
+      cell,
+      ...this.getEmptyCellsBetween(opponent.get('Kn'), cell),
+    ];
+    const defenders = [...opponent.keys()].filter((figure) => figure !== 'Kn');
 
     this.store.setNextTurnSide();
-    for (const [figure] of opponent) {
-      if (figure === 'Kn') continue;
-      for (const moveCell of possibleMoves) {
-        if (this.verifyFigureMove(opponent, board, figure, moveCell)) {
-          this.store.setNextTurnSide();
-          return true;
-        }
-      }
-      if (this.verifyFigureMove(opponent, board, figure, cell)) {
-        return true;
-      }
-    }
+    const canCover = defenders.some((figure) =>
+      targets.some((target) =>
+        this.verifyFigureMove(opponent, board, figure, target),
+      ),
+    );
     this.store.setNextTurnSide();
-    return false;
+    return canCover;
   }
   public setMate(movedFigure: Figure): null | MateData {
     if (!this.store.shah) return null;

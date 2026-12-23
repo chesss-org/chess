@@ -591,6 +591,7 @@ describe('GameProcess (unit)', () => {
         ['f5', 'f3', ['f4']],
         ['f5', 'h3', ['g4']],
         ['f5', 'f5', []],
+        ['e8', 'd6', []],
       ];
       test.each(cases)(
         'for cell update - %s -> %s should return %p',
@@ -645,6 +646,7 @@ describe('GameProcess (unit)', () => {
       test.each(cases)('%# board, should be %p', (board: Board, expected) => {
         process.getBoard = () => board;
         expect(process.canCoverKnWhenShahed(testShah)).toEqual(expected);
+        expect(process.turnSide).toBe('w');
       });
     });
   });
