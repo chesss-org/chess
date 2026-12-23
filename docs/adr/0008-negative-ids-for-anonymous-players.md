@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 depends-on: []
 supersedes: []
@@ -7,7 +7,7 @@ supersedes: []
 
 # 0008. Give anonymous players negative ids
 
-Recorded on 2026-12-23 from [PR 16](https://github.com/chesss-org/chess/pull/16). Becomes accepted when that PR merges. The PR does not list alternatives; options 2 and 3 were added while writing this record.
+Recorded on 2026-12-23 from [PR 16](https://github.com/chesss-org/chess/pull/16). The PR does not list alternatives; options 2 and 3 were added while writing this record.
 
 ## Context and Problem Statement
 
@@ -40,7 +40,7 @@ Chosen: option 1. Real ids come from a Postgres sequence and are always positive
 
 ### Confirmation
 
-`apps/backend/api/test/gateway/connection.provider.test.ts`, as extended in PR 16.
+`apps/backend/api/test/gateway/connection.provider.test.ts`.
 
 ## More Information
 

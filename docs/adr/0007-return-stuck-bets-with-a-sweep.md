@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 depends-on: [0005]
 supersedes: []
@@ -7,7 +7,7 @@ supersedes: []
 
 # 0007. Return stuck bets with a periodic sweep
 
-Recorded on 2026-12-23 from [PR 16](https://github.com/chesss-org/chess/pull/16). Becomes accepted when that PR merges. The PR does not list alternatives; options 2 and 3 were added while writing this record.
+Recorded on 2026-12-23 from [PR 16](https://github.com/chesss-org/chess/pull/16). The PR does not list alternatives; options 2 and 3 were added while writing this record.
 
 ## Context and Problem Statement
 
@@ -42,7 +42,7 @@ Chosen: option 1. Each pod sweeps every 60 seconds, so stuck bets return within 
 
 ### Confirmation
 
-PR 16 adds a sweep test to `apps/backend/api/test/gateway/bets.int-test.ts`.
+`apps/backend/api/test/gateway/bets.int-test.ts` returns the bets of a lost game on the second sweep, and keeps those of a running game.
 
 ## More Information
 

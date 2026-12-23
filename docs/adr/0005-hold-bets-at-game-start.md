@@ -38,7 +38,7 @@ Joining takes the bet from both players in one Postgres transaction and stores i
 - Good: two joins cannot spend the same money, because the balance is checked and reduced in one statement.
 - Good: cancelling a listed game needs no refund.
 - Bad: a join fails if the creator has spent the money since listing, and the opponent learns it only then. The frontend shows no message yet.
-- Bad: the hold is in Postgres and the game is in Redis, with no shared transaction. If core dies between the two steps, or Redis loses a live game, the bets stay held. [0007](0007-return-stuck-bets-with-a-sweep.md) proposes a fix.
+- Bad: the hold is in Postgres and the game is in Redis, with no shared transaction. If core dies between the two steps, or Redis loses a live game, the bets stay held. [0007](0007-return-stuck-bets-with-a-sweep.md) covers this.
 - Bad: during a rollout, an old core pod can settle a new game without returning its held bets.
 
 ### Confirmation

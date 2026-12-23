@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-23
 depends-on: []
 supersedes: []
@@ -7,7 +7,7 @@ supersedes: []
 
 # 0009. Cache sign-in checks in Redis for 60 seconds
 
-Recorded on 2026-12-23 from [PR 16](https://github.com/chesss-org/chess/pull/16). Becomes accepted when that PR merges.
+Recorded on 2026-12-23 from [PR 16](https://github.com/chesss-org/chess/pull/16).
 
 ## Context and Problem Statement
 
@@ -41,7 +41,7 @@ Chosen: option 2.
 
 ### Confirmation
 
-`apps/backend/api/test/auth/auth.service.test.ts` and `apps/backend/api/test/token/jwt.guard.test.ts`, as extended in PR 16.
+`apps/backend/api/test/auth/auth.service.test.ts` and `apps/backend/api/test/token/jwt.guard.test.ts`.
 
 ## More Information
 
