@@ -1,4 +1,9 @@
-import type { PlainBoardState, Cell, Figure } from '@chess/contract';
+import type {
+  PlainBoardState,
+  Cell,
+  Figure,
+  MoveUpdate,
+} from '@chess/contract';
 
 export class HighlightedCels {
   private Board!: PlainBoardState;
@@ -7,13 +12,21 @@ export class HighlightedCels {
 
   private Letters: string[];
 
+  private enPassantCell: Cell | null = null;
+
   public setData(board: PlainBoardState, playindSide: 'w' | 'b') {
     this.Board = board;
     this.playingSide = playindSide;
+    this.enPassantCell = null;
   }
 
-  public setUpdatedBoard(board: PlainBoardState) {
+  public setUpdatedBoard(board: PlainBoardState, move: MoveUpdate) {
     this.Board = board;
+    const [from, to] = [parseInt(move.prevCell[1]), parseInt(move.cell[1])];
+    const isDoubleStep = /pawn/.test(move.figure) && Math.abs(to - from) === 2;
+    this.enPassantCell = isDoubleStep
+      ? `${move.cell[0]}${(from + to) / 2}`
+      : null;
   }
 
   constructor() {
@@ -50,6 +63,27 @@ export class HighlightedCels {
     return result;
   }
 
+  private canPawnStrike(cell: Cell): boolean {
+    return this.isEnemyInCell(cell) || cell === this.enPassantCell;
+  }
+
+  // A hint only: the server checks attacked cells and earlier moves
+  private castlingMoves(currentCell: Cell): Cell[] {
+    const num = this.playingSide === 'w' ? 1 : 8;
+    if (currentCell !== `e${num}`) return [];
+    const own = this.Board[this.playingSide];
+    const isEmpty = (letter: string) =>
+      this.checkIsCellEmpty(`${letter}${num}`);
+    const moves: Cell[] = [];
+    if (own[`a${num}`] === 'R1' && ['b', 'c', 'd'].every(isEmpty)) {
+      moves.push(`c${num}`);
+    }
+    if (own[`h${num}`] === 'R2' && ['f', 'g'].every(isEmpty)) {
+      moves.push(`g${num}`);
+    }
+    return moves;
+  }
+
   private pawnMove(currentCell: Cell): Cell[] {
     const [letter, number] = [currentCell[0], currentCell[1]];
     const num = parseInt(number);
@@ -66,10 +100,10 @@ export class HighlightedCels {
     const nextLetters = this.findNextLetter(letter);
     nextLetters[0] = `${nextLetters[0]}${num + sideToMove}`;
     nextLetters[1] = `${nextLetters[1]}${num + sideToMove}`;
-    if (this.isEnemyInCell(nextLetters[0])) {
+    if (this.canPawnStrike(nextLetters[0])) {
       possibleMoves.push(nextLetters[0]);
     }
-    if (this.isEnemyInCell(nextLetters[1])) {
+    if (this.canPawnStrike(nextLetters[1])) {
       possibleMoves.push(nextLetters[1]);
     }
     if (this.playingSide === 'w' && num === 2) {
@@ -246,7 +280,9 @@ export class HighlightedCels {
   public createPossibleMoves(figure: Figure, currentCell: Cell): Cell[] {
     if (/pawn/.test(figure)) return this.pawnMove(currentCell);
     if (/R/.test(figure)) return this.rockMove(currentCell);
-    if (/Kn/.test(figure)) return this.knMove(currentCell);
+    if (/Kn/.test(figure)) {
+      return [...this.knMove(currentCell), ...this.castlingMoves(currentCell)];
+    }
     if (/K/.test(figure)) return this.knighMove(currentCell);
     if (/B/.test(figure)) return this.bishopMove(currentCell);
     if (/Q/.test(figure)) return this.queenMove(currentCell);

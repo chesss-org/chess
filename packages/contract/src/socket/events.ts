@@ -41,5 +41,6 @@ export enum GameEnd {
   timeout = 'timeout',
   draw = 'draw',
   mate = 'mate',
+  stalemate = 'stalemate',
   playerLeave = 'playerLeave',
 }

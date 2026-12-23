@@ -1,5 +1,5 @@
-import { IsNumber, IsString, Length } from 'class-validator';
-import type { Turn } from '@chess/contract';
+import { IsIn, IsNumber, IsOptional, IsString, Length } from 'class-validator';
+import type { PromotionPiece, Turn } from '@chess/contract';
 
 export class TurnBody implements Turn {
   @IsNumber()
@@ -12,4 +12,8 @@ export class TurnBody implements Turn {
   @IsString()
   @Length(2, 2)
   cell: string;
+
+  @IsOptional()
+  @IsIn(['Q', 'R', 'B', 'K'])
+  promotion?: PromotionPiece;
 }

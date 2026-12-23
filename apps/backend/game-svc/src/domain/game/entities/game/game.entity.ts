@@ -1,6 +1,11 @@
 import { ConflictException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { ClockState, CompletedMove, GameEnd } from '@chess/contract';
+import {
+  ClockState,
+  CompletedMove,
+  GameEnd,
+  PromotionPiece,
+} from '@chess/contract';
 import { GameProcess } from './process/game-process.entity';
 import { Client } from '../client.entity';
 import { Player } from '../player.entity';
@@ -144,11 +149,14 @@ export class Game {
     this.recorded.push({ type: 'ended', reason });
   }
 
-  public endGameByDraw(now = Date.now()): void {
+  public endGameByDraw(
+    now = Date.now(),
+    reason: GameEnd.draw | GameEnd.stalemate = GameEnd.draw,
+  ): void {
     this.freezeClock(now);
     this.status = 'ended';
-    this.endReason = GameEnd.draw;
-    this.recorded.push({ type: 'ended', reason: GameEnd.draw });
+    this.endReason = reason;
+    this.recorded.push({ type: 'ended', reason });
   }
 
   public acceptDraw(side: 'w' | 'b', now = Date.now()): void {
@@ -205,6 +213,7 @@ export class Game {
     figure: Figure,
     cell: Cell,
     now = Date.now(),
+    promotion?: PromotionPiece,
   ): { result: CompletedMove; prevCell: Cell; side: 'w' | 'b' } {
     if (!this.isActive) throw new ConflictException('Game is not active');
 
@@ -215,7 +224,7 @@ export class Game {
     if (this.isTimeOver(now)) throw new ConflictException('Time is over');
 
     const from: Cell = this.process.getBoard().board.get(figure);
-    const result = this.process.makeTurn(figure, cell);
+    const result = this.process.makeTurn(figure, cell, promotion);
 
     player.time = this.remainingTime(player, now) + this.config.timeIncrement;
     this.turnStartedAt = now;

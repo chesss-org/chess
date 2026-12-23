@@ -165,13 +165,11 @@ model {
         link ../apps/backend/game-svc/src/game/game.service.ts
       }
       domain = component 'Game aggregate' {
-        #defect
         technology 'custom engine'
-        description 'Game (lobby, active, ended, cancelled), GameProcess move rules, clocks. Domain events stay in-process and are dropped when a CAS save retries. In code shah means check'
+        description 'Game (lobby, active, ended, cancelled), GameProcess move rules with castling, en passant and promotion, mate and stalemate by searching for a legal move, clocks. Domain events stay in-process and are dropped when a CAS save retries. In code shah means check'
         link ../apps/backend/game-svc/src/domain/game
         metadata {
-          defect 'after a check whose checking piece can be captured by a piece other than the king, the turn does not pass: canCoverKnWhenShahed returns without switching the side back'
-          notImplemented 'castling, en passant, promotion, stalemate, threefold repetition, 50-move rule, insufficient material, a timer for players who disconnect and never return'
+          notImplemented 'threefold repetition, 50-move rule, insufficient material, a timer for players who disconnect and never return'
         }
       }
       repository = component 'GameRepository' {

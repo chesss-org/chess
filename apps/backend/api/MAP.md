@@ -117,7 +117,7 @@ Client to server, namespace `/game`. Handshake: `connection.provider.ts`. Server
 - rejoin -> GameGateway.rejoinGame: re-sends `game:init-data`; `game:player-reconnected` to the room, sender included
 - leave -> GameGateway.leaveGame: leaver loses; `game:end` (`playerLeave`)
 - join -> GameGateway.joinGame: `{gameId}`; `game:init-data` to each player, clocks start
-- move -> GameGateway.move: `{gameId, figure, cell}`; `game:board-update` `{effect: {strike, shah, mate}, update: {figure, cell, prevCell, side}, clock}`
+- move -> GameGateway.move: `{gameId, figure, cell, promotion?}`; `game:board-update` `{effect: {strike, shah, mate, stalemate, castling, promotedTo}, update: {figure, cell, prevCell, side}, clock}`
 - chat-message -> GameGateway.chatMessage: `{gameId, text}`; `game:chat-message`
 - surrender -> GameGateway.surrender: `{gameId}`; `game:end` (`surrender`)
 - draw_propose -> GameGateway.drawPropose: `{gameId}`; `game:draw_propose`

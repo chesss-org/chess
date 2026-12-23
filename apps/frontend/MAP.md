@@ -80,7 +80,7 @@ src/vm/
 - profile.vm.ts (ProfileDeps)
 - session.vm.ts (SessionDeps)
 src/vm/game/
-- board.vm.ts (Selection, Striked)
+- board.vm.ts (Selection, Striked, Promotion)
 - chat.vm.ts
 - clock.vm.ts (TICK_MS, project)
 - game.vm.ts (DrawState, GameDeps)

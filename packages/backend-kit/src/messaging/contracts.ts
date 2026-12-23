@@ -1,5 +1,5 @@
 export type GameEndReason =
-  'surrender' | 'timeout' | 'draw' | 'mate' | 'playerLeave';
+  'surrender' | 'timeout' | 'draw' | 'mate' | 'stalemate' | 'playerLeave';
 
 export type GameEndedPlayer = {
   userId: number;
