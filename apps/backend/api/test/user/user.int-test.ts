@@ -119,7 +119,7 @@ describe('UserService', () => {
         },
       },
     });
-    await service.topUpBalance(user.id, 666);
+    await service.topUpBalance(user.id, 666, faker.string.uuid());
     const newUserBalance = (
       await prisma.user.findFirst({
         where: { id: user.id },

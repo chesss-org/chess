@@ -93,10 +93,14 @@ export class UserService {
     return user;
   }
 
-  public async topUpBalance(id: number, amount: number) {
-    const result = await this.model.updateUserBalance(id, amount);
+  public async topUpBalance(
+    id: number,
+    amount: number,
+    stripeSessionId: string,
+  ): Promise<boolean> {
+    const credited = await this.model.topUpBalance(id, amount, stripeSessionId);
     await this.cache.invalidate(id);
-    return result;
+    return credited;
   }
 
   public async getUserInvoices(id: number) {

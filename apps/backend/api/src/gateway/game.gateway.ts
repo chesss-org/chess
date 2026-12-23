@@ -35,6 +35,7 @@ import { IsBalanceEnough } from './guards';
 import { GatewayMetrics } from './gateway.metrics';
 import { SocketNotifier, userRoom } from './socket.notifier';
 import { GameClient } from './game.client';
+import { JoinService } from './join.service';
 
 @WebSocketGateway({ namespace: 'game', cors: true, transports: ['websocket'] })
 @UsePipes(new ValidationPipe())
@@ -50,6 +51,7 @@ export class GameGateway
 
   constructor(
     private readonly games: GameClient,
+    private readonly joins: JoinService,
     private readonly views: GameReadModel,
     private readonly connService: ConnectionPatchProvider,
     private readonly clientStore: ClientStore,
@@ -141,7 +143,6 @@ export class GameGateway
   }
 
   @SubscribeMessage(Emit.gameJoin)
-  @UseGuards(IsBalanceEnough)
   async joinGame(
     @ConnectedSocket() socket: GameSocket,
     @MessageBody() { gameId }: ConnectToGame,
@@ -151,7 +152,7 @@ export class GameGateway
       'chess.game.id': gameId,
       'enduser.id': client.userId,
     });
-    await this.games.joinGame(client, gameId);
+    await this.joins.join(client, gameId);
   }
 
   @SubscribeMessage(Emit.figureMove)

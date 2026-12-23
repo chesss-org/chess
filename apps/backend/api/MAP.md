@@ -26,6 +26,9 @@ src/auth/tokens/
 - token.entity.ts
 - token.service.ts: JWT pair, anonymous token, Google client
 - tokens.module.ts (TokenModule)
+src/bets/
+- bets.model.ts (returnBets)
+- bets.module.ts
 src/game-history/: consumer group `history` on `game.v1.ended`; saves games, settles bets
 - game-history.consumer.ts (HISTORY_GROUP)
 - game-history.model.ts (SaveResult)
@@ -42,6 +45,7 @@ src/gateway/: Socket.IO side of the game, namespace /game
 - game.gateway.ts: @SubscribeMessage handlers, connect and disconnect
 - gateway.metrics.ts: open Socket.IO connections
 - gateway.module.ts
+- join.service.ts
 - socket.notifier.ts: core's room-addressed emits (player reconnected/disconnected), addressed to `user:<id>` / `game:<id>` rooms
 src/gateway/entities/
 - client.entity.ts (Client): core's socket identity (+ anonymous temp token); sent to game-svc as `ClientIdentity`
@@ -112,7 +116,7 @@ Client to server, namespace `/game`. Handshake: `connection.provider.ts`. Server
 - create -> GameGateway.createGame [IsBalanceEnough]: `{side: 'w'|'b'|'rand', time, timeIncrement, bet}` (ms, cents); `lobby:added` to all
 - rejoin -> GameGateway.rejoinGame: re-sends `game:init-data`; `game:player-reconnected` to the room, sender included
 - leave -> GameGateway.leaveGame: leaver loses; `game:end` (`playerLeave`)
-- join -> GameGateway.joinGame [IsBalanceEnough]: `{gameId}`; `game:init-data` to each player, clocks start
+- join -> GameGateway.joinGame: `{gameId}`; `game:init-data` to each player, clocks start
 - move -> GameGateway.move: `{gameId, figure, cell}`; `game:board-update` `{effect: {strike, shah, mate}, update: {figure, cell, prevCell, side}, clock}`
 - chat-message -> GameGateway.chatMessage: `{gameId, text}`; `game:chat-message`
 - surrender -> GameGateway.surrender: `{gameId}`; `game:end` (`surrender`)
