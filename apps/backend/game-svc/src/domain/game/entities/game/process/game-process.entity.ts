@@ -20,6 +20,7 @@ export class GameProcess {
   store: GameState;
   Letters: string[];
 
+  // R rook, K knight, B bishop, Q queen, Kn king.
   public initBoard(): FiguresCellState {
     const black = {
       pawn1: 'a7',

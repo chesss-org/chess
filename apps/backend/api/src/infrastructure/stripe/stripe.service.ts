@@ -19,7 +19,9 @@ export class StripeService {
   }
 
   get stripe(): Stripe {
+    // Lazy: Stripe throws on an empty key.
     this.client ??= new Stripe(this.configService.get('STRIPE_SECRET'), {
+      // Pinned: another version changes the webhook payload.
       apiVersion: '2022-11-15' as Stripe.LatestApiVersion,
     });
     return this.client;

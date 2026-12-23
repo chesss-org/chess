@@ -5,9 +5,11 @@
 /.gitignore @danyla1203
 /.dockerignore @danyla1203
 /CLAUDE.md @danyla1203
+/MAP.md @danyla1203
 /.github/ @danyla1203
 /apps/backend/ @danyla1203
 /packages/contract/ @danyla1203
+/packages/docs/ @danyla1203
 /packages/backend-config/ @danyla1203
 /packages/backend-kit/ @danyla1203
 /packages/game-protocol/ @danyla1203

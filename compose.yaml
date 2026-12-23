@@ -19,6 +19,7 @@ services:
 
   redis:
     image: redis:8.10
+    # AOF is required: live games and stream entries exist only in Redis.
     command: ['redis-server', '--appendonly', 'yes']
     ports:
       - '127.0.0.1:6379:6379'

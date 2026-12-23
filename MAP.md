@@ -1,0 +1,60 @@
+# chess map
+
+Online chess app: pnpm workspaces and Turborepo, Node 24, default branch `main`. Open the map of the package you need:
+
+| Path | Package | What | Map |
+| --- | --- | --- | --- |
+| apps/backend | | index of the backend maps, where to change what | [MAP](apps/backend/MAP.md) |
+| apps/backend/api | `api` | core: REST, Socket.IO gateway, game history, Postgres, Stripe | [MAP](apps/backend/api/MAP.md) |
+| apps/backend/game-svc | `game-svc` | gRPC game engine: rules, Redis game state, clocks, socket pushes | [MAP](apps/backend/game-svc/MAP.md) |
+| apps/backend/contract-tests | `backend-contract-tests` | tests that run both services in one process | |
+| apps/frontend | `frontend` | SPA: Vite, Lit, signals, served by Fastify | [MAP](apps/frontend/MAP.md) |
+| packages/contract | `@chess/contract` | socket and REST types shared by both sides | [MAP](packages/contract/MAP.md) |
+| packages/game-protocol | `@chess/game-protocol` | api and game-svc contract: `.proto`, command types, views, rooms | [MAP](packages/game-protocol/MAP.md) |
+| packages/backend-kit | `@chess/backend-kit` | logger, OTel, Redis, health, event streams | [MAP](packages/backend-kit/MAP.md) |
+| packages/ui | `@chess/ui` | design tokens and `chess-*` Lit components | [MAP](packages/ui/MAP.md) |
+| packages/backend-config | `@chess/backend-config` | tsconfig and ESLint base for backend packages | |
+| packages/docs | `@chess/docs` | scripts that generate and check the documentation | |
+
+Outside packages:
+
+- `architecture/`: C4 model; `docs/`: decision records
+- `compose.yaml`: local Postgres and Redis; `integration.env`: test-only values
+- `turbo.json`: task graph; `pnpm-workspace.yaml`: pinned versions
+- `.github/workflows/`: `ci.yml` builds and deploys images, `docs.yml` checks documents; each app has its own Dockerfile
+- `.claude/`: agents and `/check`, `/sync-contract`, `/design-review`, `/feature`
+- Manifests: `../chess-gitops`; Terraform: `../chess-infra`
+
+## Commands
+
+From the repo root:
+
+```bash
+pnpm install
+docker compose up -d --wait                  # local infra (compose.yaml): Postgres :5434, Redis :6379; --profile otel adds Grafana LGTM (UI :3001, OTLP :4318)
+pnpm dev                                     # turbo watch: frontend, api, game-svc; rebuilds @chess/* on change and restarts the apps
+pnpm check                                   # turbo: typecheck + lint + test:unit, all packages; a change is done when it passes
+pnpm build                                   # turbo: build all (contract, backend-kit, game-protocol first, then apps)
+pnpm turbo run <task> --filter=api          # one package; also game-svc, frontend, @chess/contract, @chess/ui, @chess/backend-kit, @chess/game-protocol
+pnpm turbo run <task> --affected             # only packages changed vs main
+pnpm --filter api start:dev                  # core: REST + Socket.IO (needs apps/backend/api/.env)
+pnpm --filter game-svc start:dev             # game-svc: gRPC (needs apps/backend/game-svc/.env)
+pnpm --filter frontend dev                   # Fastify :3000 + Vite HMR; proxies /api, /socket.io to core :9200
+pnpm --filter @chess/ui storybook            # Storybook on :6006
+pnpm turbo run build-storybook               # static Storybook (not part of build)
+pnpm --filter @chess/game-protocol proto      # buf lint + regenerate src/generated; then proto:breaking (compares with dev) must pass
+pnpm --filter api exec prisma migrate dev    # new migration; `pnpm --filter api generate` after editing the schema
+pnpm --filter game-svc views:rebuild         # after build: rebuild Redis read models from game snapshots; reads REDIS_URL from the shell, not .env
+pnpm test:integration                        # recreates compose postgres-test/redis-test, then turbo test:integration; env from integration.env
+```
+
+## Documentation
+
+| You changed | Do | Check |
+| --- | --- | --- |
+| A source file, REST route or socket event | `pnpm map`; add a note after the colon only if the name does not explain it | `pnpm map:check`, cost: `pnpm map:profile` |
+| A service, module, store or relationship | Edit `architecture/*.c4`; tag known problems `#defect`. Browse: `npx -y likec4@1.62.0 start architecture` | `pnpm model:check` |
+| A decision that is costly to reverse | Add `docs/adr/NNNN-title.md`, name the decisions it depends on, link it from [CLAUDE.md](CLAUDE.md) | `pnpm adr`, graph: `pnpm adr --graph` |
+| Any document | Keep it reachable from [CLAUDE.md](CLAUDE.md) | `pnpm docs:check` |
+
+A map says only where things are. How they work goes into the model, why into a decision record, a rule into a lint rule, a test or a one-line comment at the code it protects. CI runs every check and updates the maps on each push to `dev`.

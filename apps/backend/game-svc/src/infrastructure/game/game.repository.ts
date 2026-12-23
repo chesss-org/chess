@@ -100,6 +100,7 @@ export class GameRepository {
     if (!saved) throw new ConflictException('Game already exists');
   }
 
+  // mutate runs again on a version conflict: no side effects inside it.
   public async update<T>(
     id: number,
     mutate: (game: Game) => T,

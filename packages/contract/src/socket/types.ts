@@ -2,6 +2,7 @@ import type { Emit, Game, GameEnd, Lobby, User } from './events';
 
 export type Side = 'w' | 'b';
 export type Cell = string;
+// K1/K2 are knights, Kn is the king.
 export type Figure = string;
 
 export type PlainBoardState = {
