@@ -12,6 +12,7 @@ import { EventStream } from '@chess/backend-kit/messaging';
 import type { GameEndedEvent } from '@chess/backend-kit/messaging';
 import { REDIS, RedisKeys } from '@chess/backend-kit/redis';
 import { AppModule } from '../../src/app.module';
+import { StuckBetsService } from '../../src/bets/stuck-bets.service';
 import { ConnectionPatchProvider } from '../../src/gateway/connection.provider';
 import { GameClient } from '../../src/gateway/game.client';
 import { GameHistoryModel } from '../../src/game-history/game-history.model';
@@ -222,5 +223,39 @@ describe('Bets from join to game end (integration)', () => {
     expect(await join(joiner.id, gameId)).toBe('Refused');
     expect((await money(creator)).balance).toBe(BET);
     expect((await money(joiner)).balance).toBe(BET);
+  });
+
+  describe('stuck bets', () => {
+    const sweep = () => app.get(StuckBetsService, { strict: false }).sweep();
+    const startGame = async () => {
+      const creator = await createUser(prisma, BET);
+      const joiner = await createUser(prisma, BET);
+      const gameId = await listGame(creator);
+      expect(await join(joiner.id, gameId)).toBe('started');
+      return { gameId, players: [creator, joiner] };
+    };
+    const balances = (players: User[]) =>
+      Promise.all(players.map(async (pl) => (await money(pl)).balance));
+
+    it('should return the bets of a lost game on the second sweep', async () => {
+      const { players } = await startGame();
+
+      await sweep();
+      expect(await balances(players)).toEqual([0, 0]);
+      await sweep();
+      expect(await balances(players)).toEqual([BET, BET]);
+      await sweep();
+      expect(await balances(players)).toEqual([BET, BET]);
+    });
+
+    it('should keep the bets of a running game', async () => {
+      const { gameId, players } = await startGame();
+      await redis.sadd(RedisKeys.active, gameId);
+
+      await sweep();
+      await sweep();
+      expect(await balances(players)).toEqual([0, 0]);
+      await redis.srem(RedisKeys.active, gameId);
+    });
   });
 });

@@ -29,12 +29,13 @@ src/auth/tokens/
 src/bets/
 - bets.model.ts (returnBets)
 - bets.module.ts
+- stuck-bets.service.ts: returns held bets whose game is gone
 src/game-history/: consumer group `history` on `game.v1.ended`; saves games, settles bets
 - game-history.consumer.ts (HISTORY_GROUP)
 - game-history.model.ts (SaveResult)
 - game-history.module.ts
 src/game-read/
-- game-read.model.ts: lobby(), userGame(userId) over the views game-svc writes
+- game-read.model.ts: lobby(), userGame(userId), runningGames(ids) over the keys game-svc writes
 - game-read.module.ts
 src/gateway/: Socket.IO side of the game, namespace /game
 - balance.model.ts: user balance lookup for IsBalanceEnough
@@ -98,8 +99,8 @@ Outside `src/`: `prisma/` (data model in `schema.prisma`, migrations, `seed.ts -
 - GET /auth/google/oauth/link -> AuthController.getGoogleOauthLink: Google consent URL
 - POST /auth/google/oauth -> AuthController.googleOAuth: `{code}` -> tokens, or `action: 'user:created'` when no user exists yet
 - GET /payments/checkout-session -> PaymentsController.checkoutSession [AuthGuard]: Stripe checkout URL
-- POST /payments/webhook -> PaymentsController.stripeWebhook: Stripe signature; `checkout.session.completed` -> `UserService.topUpBalance`
-- POST /user/signup -> UserController.signUp: needs a Confirmation row for the email, confirmed or not; returns tokens
+- POST /payments/webhook -> PaymentsController.stripeWebhook: Stripe signature; `checkout.session.completed` -> `UserService.topUpBalance`, other events are ignored
+- POST /user/signup -> UserController.signUp: needs a confirmed Confirmation for the email; returns tokens
 - GET /user -> UserController.findOne [AuthGuard]: profile (cached 60 s)
 - GET /user/games -> UserController.findGames [AuthGuard]: `{games, wins, looses, draws}` (cached 60 s)
 - PATCH /user -> UserController.update [AuthGuard]: rename
