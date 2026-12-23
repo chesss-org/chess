@@ -5,13 +5,13 @@ depends-on: []
 supersedes: []
 ---
 
-# 0009. Cache sign-in checks in Redis for 60 seconds
+# 0007. Cache sign-in checks in Redis for 60 seconds
 
 Recorded on 2026-12-23 from [PR 16](https://github.com/chesss-org/chess/pull/16).
 
 ## Context and Problem Statement
 
-`AuthGuard` read the session from Postgres on every protected request. How do we take that load off Postgres and still let logout work?
+A JWT stays valid until it expires, but a player can log out before that. So every protected request has to know whether the session still exists. Sessions live in Postgres. Where does the request look?
 
 ## Decision Drivers
 
