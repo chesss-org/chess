@@ -11,9 +11,11 @@ const ADR_SECTIONS = [
   'Decision Outcome',
   'More Information',
 ]
+const NFR_SECTIONS = ['Requirement', 'Acceptance criteria', 'How we check it']
 const TYPES = [
   { match: /^\.claude\//, free: true },
   { match: /^docs\/adr\/\d{4}-[a-z0-9-]+\.md$/, sections: ADR_SECTIONS },
+  { match: /^docs\/nfr\/\d{4}-[a-z0-9-]+\.md$/, sections: NFR_SECTIONS },
   { match: /(^|\/)(CLAUDE|MAP)\.md$/ },
 ]
 const CODE_PATH = /^(?:\.{1,2}\/)*([\w.][\w@.-]*(?:\/[\w@.-]+)*\.(?:ts|mjs|c4|css|prisma|proto))$/

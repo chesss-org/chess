@@ -10,6 +10,7 @@ Before changing code, read [MAP.md](MAP.md) and the map of the package it points
 | How does it work: services, data, flows, delivery guarantees, known defects? | C4 model in [architecture/](architecture/): `model.c4` for parts and relationships, `views.c4` for flows |
 | Why is it built this way? | Decision records in [docs/adr/](docs/adr/): [0001](docs/adr/0001-split-game-svc-from-api.md), [0002](docs/adr/0002-commands-over-grpc.md) |
 | How should UI be reviewed? | [apps/frontend/CLAUDE.md](apps/frontend/CLAUDE.md) |
+| How well must it work? | Non-functional requirements in [docs/nfr/](docs/nfr/): [0001](docs/nfr/0001-fast-first-load.md) |
 
 If a document and the code differ, the code wins; fix the document. How to update each one: [MAP.md](MAP.md#documentation).
 
