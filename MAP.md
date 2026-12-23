@@ -55,6 +55,7 @@ pnpm test:integration                        # recreates compose postgres-test/r
 | A source file, REST route or socket event | `pnpm map`; add a note after the colon only if the name does not explain it | `pnpm map:check`, cost: `pnpm map:profile` |
 | A service, module, store or relationship | Edit `architecture/*.c4`; tag known problems `#defect`. Browse: `npx -y likec4@1.62.0 start architecture` | `pnpm model:check` |
 | A decision that is costly to reverse | Add `docs/adr/NNNN-title.md`, name the decisions it depends on, link it from [CLAUDE.md](CLAUDE.md) | `pnpm adr`, graph: `pnpm adr --graph` |
+| A quality the system must have, with a measurable limit | Add `docs/nfr/NNNN-title.md` with a `category` from ISO/IEC 25010:2023, link it from [CLAUDE.md](CLAUDE.md). No number, no NFR | `pnpm docs:check` |
 | Any document | Keep it reachable from [CLAUDE.md](CLAUDE.md) | `pnpm docs:check` |
 
-A map says only where things are. How they work goes into the model, why into a decision record, a rule into a lint rule, a test or a one-line comment at the code it protects. CI runs every check and updates the maps on each push to `dev`.
+A map says only where things are. How they work goes into the model, why into a decision record, how well they must work into an NFR, a rule into a lint rule, a test or a one-line comment at the code it protects. CI runs every check and updates the maps on each push to `dev`.
