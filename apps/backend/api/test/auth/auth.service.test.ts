@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { CacheModule } from '@nestjs/cache-manager';
 import { ConfigModule } from '@nestjs/config';
 import bcrypt from 'bcrypt';
 import { AuthService, TokenService } from '../../src/auth';
@@ -13,7 +14,7 @@ describe('AuthService (unit)', () => {
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule, TestTokenModule],
+      imports: [ConfigModule, TestTokenModule, CacheModule.register()],
       providers: [AuthService, PrismaService, AuthModel],
     })
       .overrideProvider(PrismaService)
@@ -111,6 +112,44 @@ describe('AuthService (unit)', () => {
       expect(service.checkoutUserSession(-1, 'test')).rejects.toThrow(
         'Session expired',
       );
+    });
+  });
+  describe('cached session', () => {
+    it('should read the session once until logout', async () => {
+      const user = { id: 1, name: 'test' };
+      const find = jest.spyOn(model, 'findSessionByUserId').mockResolvedValue({
+        expiresIn: new Date(Date.now() + 1000 * 60),
+        user,
+        deviceId: 'test',
+      } as any);
+      jest.spyOn(model, 'deleteSessionByUserId').mockResolvedValue(null);
+
+      const session = { ...user, deviceId: 'test' };
+      expect(await service.cachedUserSession(1, 'test')).toEqual(session);
+      expect(await service.cachedUserSession(1, 'test')).toEqual(session);
+      expect(find).toHaveBeenCalledTimes(1);
+
+      await service.logout(1, 'test');
+      find.mockResolvedValue(null);
+      await expect(service.cachedUserSession(1, 'test')).rejects.toThrow(
+        'Unauthorized',
+      );
+    });
+  });
+  describe('google oauth', () => {
+    it('should confirm an email that is still waiting for its code', async () => {
+      const email = 'pending@example.com';
+      tokenService.getGoogleUser = jest.fn().mockResolvedValue({ email });
+      jest.spyOn(model, 'findUserByEmail').mockResolvedValue(null);
+      jest
+        .spyOn(model, 'findConfirmation')
+        .mockResolvedValue({ isConfirmed: false } as any);
+      const confirm = jest
+        .spyOn(model, 'confirmConfirmation')
+        .mockResolvedValue(null);
+
+      await service.googleOAuth('code');
+      expect(confirm).toHaveBeenCalledWith(email);
     });
   });
   describe('login', () => {

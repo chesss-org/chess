@@ -16,7 +16,9 @@ export class UserService {
 
   public async create(createUserDto: CreateUserDto): Promise<Tokens> {
     const confirmation = await this.model.findConfirmation(createUserDto.email);
-    if (!confirmation) throw new ConflictException('Confirm email first');
+    if (!confirmation?.isConfirmed) {
+      throw new ConflictException('Confirm email first');
+    }
 
     const user = await this.model.findProfileByEmail(createUserDto.email);
     if (user) throw new ConflictException('User already exists');

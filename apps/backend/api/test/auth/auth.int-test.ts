@@ -25,7 +25,7 @@ import {
 } from '@nestjs/common';
 import { faker } from '@faker-js/faker';
 import { LoggerModule } from '@chess/backend-kit/logger';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { CacheModule } from '@nestjs/cache-manager';
 import { TokenService } from '../../src/auth';
 
 describe('Auth module (integration)', () => {
@@ -41,18 +41,10 @@ describe('Auth module (integration)', () => {
         }),
         LoggerModule,
         ConfigModule,
+        CacheModule.register(),
       ],
       providers: [AuthService, PrismaService, AuthModel, TokenService],
-    })
-      .overrideProvider(CACHE_MANAGER)
-      .useValue({
-        provide: CACHE_MANAGER,
-        useValue: {
-          get: () => null,
-          set: () => jest.fn(),
-        },
-      })
-      .compile();
+    }).compile();
     tokenService = moduleRef.get(TokenService);
     service = moduleRef.get(AuthService);
     prisma = moduleRef.get(PrismaService);

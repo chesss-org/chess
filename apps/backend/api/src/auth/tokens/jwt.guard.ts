@@ -1,8 +1,9 @@
 import {
-  BadRequestException,
   CanActivate,
   ExecutionContext,
+  HttpException,
   Injectable,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { TokenService } from './token.service';
 import { AuthService } from '../auth.service';
@@ -19,13 +20,14 @@ export class AuthGuard implements CanActivate {
     const authorization = request.headers.authorization;
     try {
       const payload = this.jwtService.parseAuthHeader(authorization);
-      request.user = await this.authService.checkoutUserSession(
+      request.user = await this.authService.cachedUserSession(
         payload.id,
         payload.deviceId,
       );
       return true;
     } catch (e) {
-      throw new BadRequestException('Invalid token');
+      if (!(e instanceof HttpException)) throw e;
+      throw new UnauthorizedException('Invalid token');
     }
   }
 }
