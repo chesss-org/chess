@@ -9,9 +9,12 @@ import { SocketNotifier } from './socket.notifier';
 import { GameClient } from './game.client';
 import { GameReadModule } from '../game-read';
 import { GameSvcClientModule } from './game-svc.client.module';
+import { JoinService } from './join.service';
+import { BetsModule } from '../bets';
+import { UserModule } from '../user';
 
 @Module({
-  imports: [GameReadModule, GameSvcClientModule],
+  imports: [GameReadModule, GameSvcClientModule, BetsModule, UserModule],
   providers: [
     GameGateway,
     ConnectionPatchProvider,
@@ -21,6 +24,7 @@ import { GameSvcClientModule } from './game-svc.client.module';
     GatewayMetrics,
     SocketNotifier,
     GameClient,
+    JoinService,
   ],
 })
 export class GatewayModule {}

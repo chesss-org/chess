@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../infrastructure/prisma/prisma.service';
 import type { GameEndedEvent } from '@chess/backend-kit/messaging';
+import { returnBets } from '../bets';
 
 export type SaveResult = 'saved' | 'duplicate';
 
@@ -15,6 +16,7 @@ export class GameHistoryModel {
     const looser = event.players.find((pl) => !pl.isWinner);
 
     const ops: Prisma.PrismaPromise<unknown>[] = [
+      returnBets(this.prisma, event.gameId),
       this.prisma.game.create({
         data: {
           matchId: event.matchId,

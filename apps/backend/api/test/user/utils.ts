@@ -1,3 +1,20 @@
+import { faker } from '@faker-js/faker';
+import { randomUUID } from 'node:crypto';
+import type { PrismaService } from '../../src/infrastructure/prisma/prisma.service';
+
+export const createUser = (prisma: PrismaService, balance: number) => {
+  const email = `${randomUUID()}@example.com`;
+  return prisma.user.create({
+    data: {
+      email,
+      name: randomUUID(),
+      password: faker.internet.password(),
+      balance,
+      confirmation: { create: { email, code: '12345', isConfirmed: true } },
+    },
+  });
+};
+
 export const generateUserGames = () => {
   const stub = [];
   for (let i = 0; i < 5; i++) {

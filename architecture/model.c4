@@ -102,10 +102,10 @@ model {
       gateway = component 'GameGateway' {
         #defect
         technology 'Socket.IO namespace /game'
-        description 'ConnectionPatchProvider, ClientStore, IsBalanceEnough guard, SocketNotifier, RedisIoAdapter'
+        description 'ConnectionPatchProvider, ClientStore, IsBalanceEnough guard, JoinService (holds bets, then starts the game), SocketNotifier, RedisIoAdapter'
         link ../apps/backend/api/src/gateway
         metadata {
-          defect 'Anonymous ids (0..99999) share the space with real user ids: such a socket joins the real user room and can act in that user game. A user JWT whose session is gone gives an anonymous client with userId undefined. IsBalanceEnough has no effect on join, and negative bets pass'
+          defect 'Anonymous ids (0..99999) share the space with real user ids: such a socket joins the real user room and can act in that user game. A user JWT whose session is gone gives an anonymous client with userId undefined. Negative bets pass'
         }
       }
       gameClient = component 'GameClient' {
@@ -116,6 +116,14 @@ model {
       gameRead = component 'GameReadModel' {
         description 'Reads lobby and per-user views written by game-svc'
         link ../apps/backend/api/src/game-read
+      }
+      bets = component 'Bets' {
+        #defect
+        description 'BetsModel. Holds the bet of both players from join to game end'
+        link ../apps/backend/api/src/bets
+        metadata {
+          defect 'if core dies between the hold and the join, or Redis loses a live game, nothing returns the held bets'
+        }
       }
       history = component 'Game history' {
         description 'GameHistoryConsumer (group history), GameHistoryModel: idempotent save, bet settlement. Saves only games where both players are signed in'
@@ -128,6 +136,9 @@ model {
 
       gateway -[sync]-> gameClient 'game commands'
       gateway -[sync]-> gameRead 'lobby on connect, user game on connect and disconnect'
+      gateway -[sync]-> bets 'hold on join, release if the game did not start'
+      gateway -[sync]-> user 'UserCache.invalidate'
+      history -[sync]-> bets 'returnBets'
       gateway -[sync]-> auth 'checkoutUserSession on connect'
       history -[sync]-> user 'UserCache.invalidate'
       payments -[sync]-> user 'topUpBalance'
@@ -210,6 +221,9 @@ model {
       }
       payments = dataset 'payments' {
         description 'Payment rows from Stripe top-ups'
+      }
+      heldBets = dataset 'held bets' {
+        description 'HeldBet: one row per player of a running game with a bet'
       }
       games = dataset 'game history' {
         description 'Game (matchId unique), UserInGame (side, isWinner, balanceChange)'
@@ -351,14 +365,12 @@ model {
   core.user -[sync]-> postgres.sessions 'read Confirmation on signup'
   core.user -[sync]-> postgres.games 'game list'
   core.user -[sync]-> postgres.payments 'insert with balance increment, invoice list'
-  core.gateway -[sync]-> postgres.users 'IsBalanceEnough: balance >= bet, on create only'
+  core.gateway -[sync]-> postgres.users 'IsBalanceEnough on create: balance >= bet'
   core.history -[sync]-> postgres.games 'Serializable tx: Game, UserInGame'
-  core.history -[sync]-> postgres.users 'settle bet: winner winningBalance += bet, loser balance -= bet' {
-    #defect
-    metadata {
-      defect 'the bet is not held at game start and the joiner balance is never checked, so the loser balance can go negative'
-    }
-  }
+  core.bets -[sync]-> postgres.users 'hold: balance -= bet if balance >= bet; release: balance += bet'
+  core.bets -[sync]-> postgres.heldBets 'insert on hold, delete on release'
+  core.history -[sync]-> postgres.heldBets 'delete at game end'
+  core.history -[sync]-> postgres.users 'settle bet: return held bets, then winner winningBalance += bet, loser balance -= bet'
 
   core.auth -[sync]-> thirdParty.google 'exchange code, read email'
   core.payments -[sync]-> thirdParty.stripe 'create Checkout session'
@@ -366,8 +378,8 @@ model {
     #defect
     metadata {
       delivery 'at-least-once'
-      idempotent 'false, a retry credits twice'
-      defect 'a retried event credits twice, and every other event type gets a 400'
+      idempotent 'true, by unique Payment.stripeSessionId'
+      defect 'every event type except checkout.session.completed gets a 400'
     }
   }
   core.auth -[sync]-> thirdParty.sendgrid 'verification mail' {

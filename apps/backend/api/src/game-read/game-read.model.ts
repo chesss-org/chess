@@ -14,6 +14,11 @@ export class GameReadModel {
       .sort((a, b) => a.id - b.id);
   }
 
+  public async lobbyGame(gameId: number): Promise<LobbyView | null> {
+    const entry = await this.redis.hget(RedisKeys.lobbyView, String(gameId));
+    return entry ? (JSON.parse(entry) as LobbyView) : null;
+  }
+
   public async userGame(userId: number): Promise<UserView | null> {
     const view = await this.redis.hgetall(RedisKeys.userView(userId));
     if (!view.gameId) return null;

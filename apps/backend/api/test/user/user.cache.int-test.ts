@@ -88,7 +88,7 @@ describe('User cache (integration)', () => {
     await get('/user', header).expect(200);
     await get('/user/payment/history', header).expect(200);
 
-    await users.topUpBalance(user.id, 500);
+    await users.topUpBalance(user.id, 500, faker.string.uuid());
 
     const profile = await get('/user', header).expect(200);
     expect(profile.body.balance).toBe(1500);

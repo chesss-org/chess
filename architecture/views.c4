@@ -124,9 +124,12 @@ views {
     variant sequence
     title 'Backend / 4 Flows / Game / Join a game'
     chess.frontend.gameSocket -> chess.core.gateway 'join {gameId}'
-    chess.core.gateway -> chess.core.gameClient 'joinGame' {
-      notes 'Defect: IsBalanceEnough finds no bet in the message, so the balance of the joiner is never checked'
+    chess.core.gateway -> chess.core.gameRead 'lobbyGame: bet and creator'
+    chess.core.gateway -> chess.core.bets 'hold the bet of both players (bet > 0 needs auth)'
+    chess.core.bets -> chess.postgres.users 'tx: HeldBet rows, balance -= bet if balance >= bet' {
+      notes '409 if a player is short or another join is in progress. Released if the game does not start'
     }
+    chess.core.gateway -> chess.core.gameClient 'joinGame'
     chess.core.gameClient -> chess.gameSvc.grpc 'Join'
     chess.gameSvc.grpc -> chess.gameSvc.service 'connectToGame'
     chess.gameSvc.service -> chess.gameSvc.domain 'addPlayer (opposite side), start (turnStartedAt = now)' {
@@ -189,7 +192,7 @@ views {
     chess.core.history -> chess.postgres.games 'Serializable tx: Game, UserInGame' {
       notes 'Skipped when a player is anonymous. P2002 on matchId means duplicate'
     }
-    chess.core.history -> chess.postgres.users 'settle bet'
+    chess.core.history -> chess.postgres.users 'return held bets, settle bet'
     chess.core.history -> chess.core.user 'UserCache.invalidate(both players)'
     chess.core.history -> chess.redis.events 'XACK'
   }
@@ -225,12 +228,12 @@ views {
     chess.core.payments -> thirdParty.stripe 'create Checkout session (fixed price, metadata.clientId)'
     chess.frontend.http <- chess.core.payments '{url}'
     player -> thirdParty.stripe 'pay'
-    thirdParty.stripe -> chess.core.payments 'webhook checkout.session.completed' {
-      notes 'Defect: no dedupe on event or session id, a retry credits twice'
-    }
+    thirdParty.stripe -> chess.core.payments 'webhook checkout.session.completed'
     chess.core.payments -> thirdParty.stripe 'retrieve session, payment_status paid'
     chess.core.payments -> chess.core.user 'topUpBalance'
-    chess.core.user -> chess.postgres.payments 'tx: balance += amount_total, Payment row'
+    chess.core.user -> chess.postgres.payments 'tx: balance += amount_total, Payment row' {
+      notes 'stripeSessionId is unique: a repeated webhook changes nothing and gets a 200'
+    }
     chess.core.user -> chess.redis.cache 'invalidate'
   }
 }

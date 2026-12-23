@@ -15,10 +15,18 @@ export class PaymentsService {
   private async fullfillBalanceTopUp(sessionId: string) {
     const session = await this.stripe.retreiveSession(sessionId);
     if (session.payment_status === 'paid') {
-      await this.userService.topUpBalance(
+      const credited = await this.userService.topUpBalance(
         parseInt(session.metadata.clientId),
         session.amount_total,
+        sessionId,
       );
+      if (!credited) {
+        this.logger.warn(
+          `Session ${sessionId} is already credited, skipping`,
+          'PaymentsService',
+        );
+        return;
+      }
       this.logger.log(
         `Balance for user id: ${session.metadata.clientId} top up on: ${session.amount_total}`,
         'PaymentsService',

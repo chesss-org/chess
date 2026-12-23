@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Confirmation, Payment } from '@prisma/client';
+import { Confirmation, Payment, Prisma } from '@prisma/client';
 import { PrismaService } from '../infrastructure/prisma/prisma.service';
 import { CreateUserDto } from './dto';
 import { prismaSelectUserProfile, UserGames, UserProfile } from './entities';
@@ -53,9 +53,13 @@ export class UserModel {
       data: { name },
     });
   }
-  public updateUserBalance(id: number, increment: number) {
+  // Returns false when this Stripe session is already credited.
+  public async topUpBalance(
+    id: number,
+    increment: number,
+    stripeSessionId: string,
+  ): Promise<boolean> {
     const updateUser = this.prisma.user.update({
-      select: prismaSelectUserProfile,
       where: { id },
       data: {
         balance: {
@@ -67,9 +71,21 @@ export class UserModel {
       data: {
         topUpAmount: increment,
         userId: id,
+        stripeSessionId,
       },
     });
-    return this.prisma.$transaction([updateUser, addInvoice]);
+    try {
+      await this.prisma.$transaction([updateUser, addInvoice]);
+      return true;
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        return false;
+      }
+      throw e;
+    }
   }
 
   public findUserGames(id: number): Promise<UserGames[]> {

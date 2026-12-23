@@ -20,7 +20,7 @@ describe('PaymentsService (unit)', () => {
     })
       .overrideProvider(UserService)
       .useValue({
-        topUpBalance: jest.fn(),
+        topUpBalance: jest.fn().mockResolvedValue(true),
       })
       .overrideProvider(LoggerService)
       .useClass(LoggerServiceStub)
@@ -99,7 +99,7 @@ describe('PaymentsService (unit)', () => {
         amount_total: 500,
       } as any);
       await service['fullfillBalanceTopUp']('s_test');
-      expect(userService.topUpBalance).toHaveBeenCalledWith(1, 500);
+      expect(userService.topUpBalance).toHaveBeenCalledWith(1, 500, 's_test');
     });
   });
 });
