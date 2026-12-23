@@ -46,6 +46,12 @@ export class BetsModel {
     }
   }
 
+  public held(): Promise<{ gameId: number; userId: number }[]> {
+    return this.prisma.heldBet.findMany({
+      select: { gameId: true, userId: true },
+    });
+  }
+
   public async release(gameId: number): Promise<void> {
     await returnBets(this.prisma, gameId);
   }

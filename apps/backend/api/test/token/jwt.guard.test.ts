@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { AuthGuard, TokenService, AuthService } from '../../src/auth';
 
 describe('AuthGuard', () => {
@@ -18,7 +18,7 @@ describe('AuthGuard', () => {
         {
           provide: AuthService,
           useValue: {
-            checkoutUserSession: jest.fn(),
+            cachedUserSession: jest.fn(),
           },
         },
       ],
@@ -36,7 +36,7 @@ describe('AuthGuard', () => {
       .spyOn(guard['jwtService'], 'parseAuthHeader')
       .mockReturnValue({ id: 'userId', deviceId: '123' });
     jest
-      .spyOn(guard['authService'], 'checkoutUserSession')
+      .spyOn(guard['authService'], 'cachedUserSession')
       .mockResolvedValue({ id: 123, name: 'Test', deviceId: 'string' });
 
     const mockContext = {
@@ -51,11 +51,11 @@ describe('AuthGuard', () => {
     expect(result).toBe(true);
   });
 
-  it('should throw BadRequestException when token is invalid', async () => {
+  it('should answer 401 when token is invalid', async () => {
     jest
       .spyOn(guard['jwtService'], 'parseAuthHeader')
       .mockImplementation(() => {
-        throw new Error('Invalid token');
+        throw new BadRequestException('Invalid token');
       });
     const mockContext = {
       switchToHttp: jest.fn().mockReturnValue({
@@ -66,7 +66,22 @@ describe('AuthGuard', () => {
     };
 
     await expect(guard.canActivate(mockContext as any)).rejects.toThrow(
-      BadRequestException,
+      UnauthorizedException,
     );
+  });
+
+  it('should not blame the token when the session lookup breaks', async () => {
+    const outage = new Error('db down');
+    jest
+      .spyOn(guard['jwtService'], 'parseAuthHeader')
+      .mockReturnValue({ id: 1, deviceId: '123' });
+    jest
+      .spyOn(guard['authService'], 'cachedUserSession')
+      .mockRejectedValue(outage);
+    const mockContext = {
+      switchToHttp: () => ({ getRequest: () => ({ headers: {} }) }),
+    };
+
+    await expect(guard.canActivate(mockContext as any)).rejects.toBe(outage);
   });
 });

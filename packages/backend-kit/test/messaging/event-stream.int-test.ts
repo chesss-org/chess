@@ -125,6 +125,24 @@ describe('EventStream (integration, Redis)', () => {
     );
   });
 
+  it.each(['not json', 'null', '{}'])(
+    'should dead-letter the malformed entry %s and go on',
+    async (raw) => {
+      const handler = jest.fn().mockResolvedValue(undefined);
+      await redis.xadd(RedisKeys.events, '*', 'message', raw);
+      await append('good');
+      stream().subscribe('history', EventType.GameEnded, handler);
+
+      await waitFor(async () => handler.mock.calls.length === 1);
+      await waitFor(async () => (await pending('history')) === 0);
+      const dead = await redis.xrange(RedisKeys.deadEvents, '-', '+');
+      expect(dead).toHaveLength(1);
+      expect(dead[0][1]).toEqual(
+        expect.arrayContaining(['message', raw, 'group', 'history']),
+      );
+    },
+  );
+
   it('should recover after one failure without dead-lettering', async () => {
     const handler = jest
       .fn()

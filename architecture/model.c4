@@ -78,21 +78,13 @@ model {
       link ../apps/backend/api 'code'
 
       auth = component 'Auth' {
-        #defect
         technology 'JWT HS256, bcrypt, googleapis'
-        description 'AuthController, AuthService, TokenService, AuthGuard (user tokens only). One session per user and device, refresh rotation'
+        description 'AuthController, AuthService, TokenService, AuthGuard (user tokens only, sessions cached for 60 s). One session per user and device, refresh rotation'
         link ../apps/backend/api/src/auth
-        metadata {
-          defect 'AuthGuard reads the session from Postgres on every guarded request and answers 400 instead of 401'
-        }
       }
       user = component 'User' {
-        #defect
         description 'UserController, UserService, UserModel, UserCache (Keyv, GET /user, /user/games, /user/payment/history)'
         link ../apps/backend/api/src/user
-        metadata {
-          defect 'signup needs a Confirmation row for the email, but does not check isConfirmed'
-        }
       }
       payments = component 'Payments' {
         technology 'stripe SDK'
@@ -100,13 +92,9 @@ model {
         link ../apps/backend/api/src/payments
       }
       gateway = component 'GameGateway' {
-        #defect
         technology 'Socket.IO namespace /game'
         description 'ConnectionPatchProvider, ClientStore, IsBalanceEnough guard, JoinService (holds bets, then starts the game), SocketNotifier, RedisIoAdapter'
         link ../apps/backend/api/src/gateway
-        metadata {
-          defect 'Anonymous ids (0..99999) share the space with real user ids: such a socket joins the real user room and can act in that user game. A user JWT whose session is gone gives an anonymous client with userId undefined. Negative bets pass'
-        }
       }
       gameClient = component 'GameClient' {
         technology 'gRPC client, round_robin'
@@ -118,12 +106,8 @@ model {
         link ../apps/backend/api/src/game-read
       }
       bets = component 'Bets' {
-        #defect
-        description 'BetsModel. Holds the bet of both players from join to game end'
+        description 'BetsModel holds the bet of both players from join to game end. StuckBetsService looks every 60 s for held bets without a running game and returns them on the second sighting'
         link ../apps/backend/api/src/bets
-        metadata {
-          defect 'if core dies between the hold and the join, or Redis loses a live game, nothing returns the held bets'
-        }
       }
       history = component 'Game history' {
         description 'GameHistoryConsumer (group history), GameHistoryModel: idempotent save, bet settlement. Saves only games where both players are signed in'
@@ -139,6 +123,8 @@ model {
       gateway -[sync]-> bets 'hold on join, release if the game did not start'
       gateway -[sync]-> user 'UserCache.invalidate'
       history -[sync]-> bets 'returnBets'
+      bets -[sync]-> gameRead 'running games, to find stuck bets'
+      bets -[sync]-> user 'UserCache.invalidate'
       gateway -[sync]-> auth 'checkoutUserSession on connect'
       history -[sync]-> user 'UserCache.invalidate'
       payments -[sync]-> user 'topUpBalance'
@@ -347,22 +333,22 @@ model {
   }
   core.gateway -[sync]-> redis.socketBus 'fetchSockets, cross-pod rooms'
   core.gameRead -[sync]-> redis.readViews 'read'
+  core.gameRead -[sync]-> redis.indexes 'which games are active'
   redis.events -[async]-> core.history 'XREADGROUP group history' {
-    #defect
     technology 'EventStream, BLOCK 2 s, XAUTOCLAIM 30 s'
     metadata {
       delivery 'at-least-once'
       idempotent 'true, unique Game.matchId'
-      deadLetter 'after 5 deliveries'
-      defect 'an entry that is not valid JSON is never dead-lettered'
+      deadLetter 'after 5 deliveries, a malformed entry at once'
     }
   }
   core.user -[sync]-> redis.cache 'cache GET responses'
+  core.auth -[sync]-> redis.cache 'cache sessions, 60 s, dropped on logout'
 
   core.auth -[sync]-> postgres.users 'find by email or name'
-  core.auth -[sync]-> postgres.sessions 'create, rotate, check on every guarded request'
+  core.auth -[sync]-> postgres.sessions 'create, rotate, check on connect and on a guarded request that misses the cache'
   core.user -[sync]-> postgres.users 'create, profile, rename, balance'
-  core.user -[sync]-> postgres.sessions 'read Confirmation on signup'
+  core.user -[sync]-> postgres.sessions 'read Confirmation on signup, must be confirmed'
   core.user -[sync]-> postgres.games 'game list'
   core.user -[sync]-> postgres.payments 'insert with balance increment, invoice list'
   core.gateway -[sync]-> postgres.users 'IsBalanceEnough on create: balance >= bet'
@@ -375,11 +361,9 @@ model {
   core.auth -[sync]-> thirdParty.google 'exchange code, read email'
   core.payments -[sync]-> thirdParty.stripe 'create Checkout session'
   thirdParty.stripe -[async]-> core.payments 'webhook checkout.session.completed' {
-    #defect
     metadata {
       delivery 'at-least-once'
       idempotent 'true, by unique Payment.stripeSessionId'
-      defect 'every event type except checkout.session.completed gets a 400'
     }
   }
   core.auth -[sync]-> thirdParty.sendgrid 'verification mail' {

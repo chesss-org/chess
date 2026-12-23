@@ -59,15 +59,16 @@ describe('PaymentsService (unit)', () => {
         BadRequestException,
       );
     });
-    it('Unhandled event type in webhook call', async () => {
+    it('accepts and ignores other event types', async () => {
       jest
         .spyOn(stripeService, 'constructEventFromWebhook')
         .mockReturnValueOnce({
           type: 'unhandled.event.type',
         } as unknown as Stripe.Event);
-      expect(service.handleStripeWebhook('t_sign', {})).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.handleStripeWebhook('t_sign', {}),
+      ).resolves.toBeUndefined();
+      expect(userService.topUpBalance).not.toHaveBeenCalled();
     });
     it('Checkout session completed', async () => {
       jest

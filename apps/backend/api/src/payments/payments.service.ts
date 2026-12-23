@@ -73,7 +73,6 @@ export class PaymentsService {
           `Unhandled event type: ${event.type}`,
           'PaymentsService',
         );
-        throw new BadRequestException(`Unhandled event type: ${event.type}`);
     }
   }
 }
