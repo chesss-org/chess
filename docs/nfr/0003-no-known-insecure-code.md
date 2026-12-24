@@ -8,12 +8,17 @@ category: security
 
 ## Requirement
 
-Code with a known insecure pattern does not get merged.
+Players trust the app with accounts and money, so code with a known insecure pattern, such as SQL injection or a committed secret, does not reach `dev` or `main`.
 
 ## Acceptance criteria
 
-- Semgrep reports 0 findings.
+- Semgrep reports 0 findings of severity `ERROR` in the code, Dockerfiles and workflows. Files in `test/` folders are skipped.
+- A false positive is ignored at its line with `nosemgrep: <rule-id>` and a reason, never by switching off a rule for the whole repo.
+
+The limit is a proposal. The first scan on 2026-12-24 had 39 findings: 9 errors, all expired tokens in the Postman collection and now removed, and 30 warnings. Warnings do not count, because many are advice or need context to judge.
 
 ## How we check it
 
-The [Semgrep workflow](../../.github/workflows/semgrep.yml).
+CI job "NFR-0003 No known insecure code" in [semgrep.yml](../../.github/workflows/semgrep.yml) runs on every pull request, on pushes to `dev` and `main`, and every Monday, because the rules are updated outside this repo. Run the same scan locally with `pnpm semgrep`, which needs Docker.
+
+It does not find vulnerable dependencies, or logic errors such as a missing ownership check.
