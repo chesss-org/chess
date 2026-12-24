@@ -66,10 +66,12 @@ Each rule names the tests that protect it. `Gap:` marks where the code breaks th
   - Test: [gateway](../apps/backend/api/test/gateway/game.gateway.test.ts) `should warn the opponent of an active game without sending a command`
 - **REC-2** A listed game is cancelled when its creator's last tab closes, but not when a core pod shuts down.
   - Test: [gateway](../apps/backend/api/test/gateway/game.gateway.test.ts) `should cancel the lobby game when the last socket leaves`, `should keep games when the user has another tab open`, `should not touch games while the pod shuts down`
-- **REC-3** A returning player, signed in or anonymous, finds their running game with its board, side and clock.
+- **REC-3** A returning player, signed in or anonymous, finds every running game of theirs with its board, side and clock.
   - Test: [gateway](../apps/backend/api/test/gateway/game.gateway.test.ts) `should send an anonymous token and the active game without a command`
   - Test: [game state](../apps/backend/contract-tests/test/grpc.int-test.ts) `should carry the pending game with init data, and null without one`
   - Test: [anonymous id](../apps/backend/api/test/gateway/connection.provider.test.ts) `keeps the id of a returning anonymous player`
-  - Gap: a player in a running game can join a second one. The first can then no longer be found, and its clock runs out.
+  - Gap: only the game joined last is found. The clock of an earlier one runs out.
 - **REC-4** An anonymous player never gets the id of a real user.
   - Test: [anonymous id](../apps/backend/api/test/gateway/connection.provider.test.ts) `replaces an old anonymous id that may belong to a real user`
+- **REC-5** A player can be in several running games at once, and can start another at any time.
+  - Gap: the server refuses to create a game during a running one, but allows joining. No test covers joining a second game.
