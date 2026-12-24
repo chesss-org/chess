@@ -21,7 +21,7 @@ Outside packages:
 - `architecture/`: C4 model; `docs/`: decision records
 - `compose.yaml`: local Postgres and Redis; `integration.env`: test-only values
 - `turbo.json`: task graph; `pnpm-workspace.yaml`: pinned versions
-- `.github/workflows/`: `ci.yml` builds and deploys images, `docs.yml` checks documents; each app has its own Dockerfile
+- `.github/workflows/`: `ci.yml` builds and deploys images, `docs.yml` checks documents, `semgrep.yml` scans for insecure code; each app has its own Dockerfile
 - `.claude/`: agents and `/check`, `/sync-contract`, `/design-review`, `/feature`
 - Manifests: `../chess-gitops`; Terraform: `../chess-infra`
 
@@ -46,6 +46,7 @@ pnpm turbo run build-storybook               # static Storybook (not part of bui
 pnpm --filter @chess/game-protocol proto      # buf lint + regenerate src/generated; then proto:breaking (compares with dev) must pass
 pnpm --filter api exec prisma migrate dev    # new migration; `pnpm --filter api generate` after editing the schema
 pnpm --filter game-svc views:rebuild         # after build: rebuild Redis read models from game snapshots; reads REDIS_URL from the shell, not .env
+pnpm semgrep                                 # scan for insecure code, needs Docker; add `--severity WARNING` to see warnings too
 pnpm test:integration                        # recreates compose postgres-test/redis-test, then turbo test:integration; env from integration.env
 ```
 

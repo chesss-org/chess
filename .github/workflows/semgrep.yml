@@ -1,0 +1,22 @@
+name: Semgrep
+
+on:
+  push:
+    branches: ['main', 'dev']
+  pull_request:
+    branches: ['main', 'dev']
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    name: NFR-0003 No known insecure code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan, see docs/nfr/0003-no-known-insecure-code.md
+        run: npm run semgrep
