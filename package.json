@@ -15,6 +15,7 @@
     "map:profile": "node packages/docs/map.mjs --check --profile",
     "docs:check": "node packages/docs/docs.mjs",
     "model:check": "node packages/docs/model.mjs",
+    "semgrep": "docker run --rm -v .:/src semgrep/semgrep:1.190.0 semgrep scan --error --metrics=off --config p/default --config p/typescript --config p/nodejs --config p/secrets --config p/dockerfile --config p/github-actions",
     "test:integration": "docker compose up -d --wait --force-recreate postgres-test redis-test && turbo run test:integration"
   },
   "devDependencies": {
