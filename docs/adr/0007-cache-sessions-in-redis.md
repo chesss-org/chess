@@ -45,6 +45,6 @@ Chosen: option 2.
 
 ## More Information
 
-RFC: none, decided before this repo had RFCs.
+RFC: [0007](../rfc/0007-where-to-check-a-session.md), written after the decision.
 
 Revisit when: we add "log out everywhere", bans or password changes. Each must delete the cached sessions too.

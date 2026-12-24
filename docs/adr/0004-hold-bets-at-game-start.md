@@ -83,7 +83,7 @@ With a bet of 100 and both players starting at 300:
 
 ## More Information
 
-RFC: none, decided before this repo had RFCs.
+RFC: [0004](../rfc/0004-when-a-bet-leaves-the-balance.md), written after the decision.
 
 Revisit when:
 

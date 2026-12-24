@@ -11,7 +11,7 @@ Players in a running game stop receiving lobby updates, so core has more room fo
 
 ## Decisions
 
-- [RFC-0001](../rfc/0001-who-gets-lobby-updates.md), option 1. Still a draft: nothing is built until it is accepted.
+- [RFC-0008](../rfc/0008-who-gets-lobby-updates.md), option 1. Still a draft: nothing is built until it is accepted.
 - [ADR 0001](../adr/0001-split-game-svc-from-api.md): game-svc sends to sockets itself, so the change touches both services.
 
 ## Requirements

@@ -41,6 +41,6 @@ api keeps REST, the Socket.IO gateway, game history and Postgres. game-svc owns 
 
 ## More Information
 
-RFC: none, decided before this repo had RFCs.
+RFC: [0001](../rfc/0001-where-the-game-engine-lives.md), written after the decision.
 
 Revisit when: TODO.

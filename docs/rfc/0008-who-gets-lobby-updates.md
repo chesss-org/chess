@@ -3,7 +3,7 @@ status: draft
 date: 2026-12-24
 ---
 
-# RFC-0001: Who gets lobby updates?
+# RFC-0008: Who gets lobby updates?
 
 ## Problem
 

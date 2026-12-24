@@ -74,7 +74,7 @@ The range fits JavaScript's safe integers and gRPC's `int64`, and makes a match 
 
 ## More Information
 
-RFC: none, decided before this repo had RFCs.
+RFC: [0006](../rfc/0006-which-ids-to-use.md), written after the decision.
 
 Revisit when:
 

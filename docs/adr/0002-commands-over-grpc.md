@@ -45,6 +45,6 @@ Chosen: option 3.
 
 ## More Information
 
-RFC: none, decided before this repo had RFCs.
+RFC: [0002](../rfc/0002-how-commands-reach-game-svc.md), written after the decision.
 
 Revisit when: TODO.
