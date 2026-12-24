@@ -1,3 +1,7 @@
+---
+question: Where is everything in this repo, and which command do I run?
+---
+
 # chess map
 
 Online chess app: pnpm workspaces and Turborepo, Node 24, default branch `main`. Open the map of the package you need:
@@ -64,6 +68,7 @@ pnpm test:load                               # k6 plays games against core on :9
 | A quality the system must have, with a measurable limit | Add `docs/nfr/NNNN-title.md` with a `category` from ISO/IEC 25010:2023, list it in [context.yaml](context.yaml). No number, no NFR | `pnpm docs:check` |
 | Nothing yet: a task that needs a decision or touches several packages | Add `docs/design/NNNN-title.md`: link the decisions and NFRs, do not repeat them, then the plan. `status: draft`, `approved`, `done`. Not for bug fixes | `pnpm docs:check` |
 | A path or flow named in [context.yaml](context.yaml) | Update it there | `pnpm docs:check` |
+| Code of a topic in [context.yaml](context.yaml) | Run `/docs-review <topic>`, fix its documents, set `reviewed` to today | `pnpm docs:check`, only warns |
 | Any other document | Keep it reachable from [CLAUDE.md](CLAUDE.md) | `pnpm docs:check` |
 
-A map says only where things are. How they work goes into the model, why into a decision record, how well they must work into an NFR, a rule into a lint rule, a test or a one-line comment at the code it protects. CI runs every check and updates the maps on each push to `dev`.
+A map says only where things are. How they work goes into the model, why into a decision record, how well they must work into an NFR, a rule into a lint rule, a test or a one-line comment at the code it protects. The rules for every document: [docs/standard.md](docs/standard.md). `pnpm docs:check` runs all these checks, CI runs them too and updates the maps on each push to `dev`.

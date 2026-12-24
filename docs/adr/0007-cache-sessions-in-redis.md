@@ -1,4 +1,5 @@
 ---
+question: Why are sign-in checks cached in Redis for 60 seconds?
 status: accepted
 date: 2026-12-23
 depends-on: []
@@ -29,7 +30,7 @@ A JWT stays valid until it expires, but a player can log out before that. So eve
 Chosen: option 2.
 
 - Over option 1, because each signed-in device now costs Postgres about one read a minute at most.
-- Over option 3, because logout would not work until the token expires. Refresh tokens also carry the same claims as access tokens, so the guard could not tell them apart.
+- Over option 3, because logout would not work until the token expires.
 
 ### Consequences
 
@@ -37,6 +38,7 @@ Chosen: option 2.
 - Bad: a session removed in any other way, or one that expires, can stay valid for up to 60 seconds.
 - Bad: a request that is reading Postgres while the player logs out can write the session back, so it stays valid for up to 60 seconds.
 - Bad: each protected request still costs a Redis read.
+- Bad: a refresh token carries the same claims as an access token, so the guard accepts it too, as long as the session exists. Option 3 has the same gap.
 - Socket connections do not use the cache. They check Postgres once, on connect.
 
 ### Confirmation

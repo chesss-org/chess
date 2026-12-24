@@ -1,4 +1,5 @@
 ---
+question: How fast must a move arrive when many games run?
 status: proposed
 date: 2026-12-24
 category: performance efficiency

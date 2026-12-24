@@ -1,4 +1,5 @@
 ---
+question: When do we credit a top-up?
 status: accepted
 date: 2026-12-24
 ---

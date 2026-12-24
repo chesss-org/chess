@@ -13,7 +13,7 @@ Rules:
 - App views use light DOM and Tailwind utilities. Utilities do not cross into a `chess-*` shadow root: style the host, slotted content, `::part()` or `--chess-*` properties.
 - Generic components live in `@chess/ui` as `chess-*` Lit elements with token-based shadow styles and a Storybook story. App-specific elements (`app-*`) stay in the app.
 - Socket event enums, payload types and REST types come from `@chess/contract`; never hardcode event strings or redefine wire types. Contract changes are backend-owned: request them, do not edit `packages/contract`.
-- No code comments.
+- No code comments, except one line for a rule the code itself cannot show.
 
 Before reporting, run from the repo root: `pnpm turbo run typecheck lint test:unit build --filter=frontend --filter=@chess/ui`.
 

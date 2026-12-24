@@ -1,4 +1,5 @@
 ---
+question: Why do users, games and matches have different kinds of ids?
 status: accepted
 date: 2026-12-23
 depends-on: [0001]
@@ -38,7 +39,7 @@ Chosen: option 1.
 | Saved game | Postgres | Sequence | Local to Postgres |
 | Held bet | core | Live game id and user id together | One bet per player per game, with no extra id |
 | Top-up | Stripe | Stripe's session id | See [0003](0003-credit-stripe-session-once.md) |
-| Device | Browser | Browser name plus `Math.random` | Tells one user's devices apart |
+| Device | Browser | Browser name plus `Math.random`, new at every login | Tells one user's logins apart. It does not recognise a device, so a login never replaces the previous session |
 
 - Over UUIDs everywhere, because user and game ids would change type in the contract, the proto, Redis and Postgres at once. UUIDs are also longer in every key and message.
 - Over Snowflake ids, because each pod needs its own worker number. That pays off when one counter is too slow, and creating games is far from that.

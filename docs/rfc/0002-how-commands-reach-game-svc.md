@@ -1,4 +1,5 @@
 ---
+question: How do commands reach game-svc?
 status: accepted
 date: 2026-12-24
 ---

@@ -33,6 +33,11 @@ test('module wiring and shared data types are not relationships', () => {
   assert.deepEqual(verify(input({ imports })), [])
 })
 
+test('a flow step may be the answer to a relationship', () => {
+  const steps = [{ flow: 'join', source: 's.app.b', target: 's.app.a' }]
+  assert.deepEqual(verify(input({ steps })), [])
+})
+
 test('reports each kind of drift', () => {
   const back = [{ from: 'app/src/b/b.service.ts', to: 'app/src/a/a.service.ts' }]
   const cases = [
@@ -41,6 +46,7 @@ test('reports each kind of drift', () => {
     [{ dependencies: [] }, /in the model, but not in package\.json/],
     [{ dependencies: [{ from: 'app', to: 'lib' }, { from: 'lib', to: 'app' }] }, /the model does not/],
     [{ deadLinks: [{ id: 's.app.a', url: '../gone' }] }, /dead link \.\.\/gone/],
+    [{ steps: [{ flow: 'join', source: 's.app.a', target: 'x' }] }, /join: step s\.app\.a -> x has no relationship/],
     [{ identifiers: new Set() }, /names AuthService, which is not in the code/],
   ]
   for (const [patch, expected] of cases) assert.match(verify(input(patch)).join('\n'), expected)
