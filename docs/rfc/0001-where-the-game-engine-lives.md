@@ -5,7 +5,7 @@ date: 2026-12-24
 
 # RFC-0001: Where does the game engine live?
 
-Written on 2026-12-24, after the decision of 2026-10-10 in [ADR 0001](../adr/0001-split-game-svc-from-api.md). The options and dates come from the ADR and commit `31ac9f4`. The arguments are general trade-offs added now; the original reasons are not written down.
+Written on 2026-12-24, after the decision of 2026-10-10 in [ADR 0001](../adr/0001-split-game-svc-from-api.md). The options and dates come from the ADR and commit `31ac9f4`. The reason for the split, scaling, comes from Danylo. The other arguments are general trade-offs added now.
 
 ## Problem
 
@@ -26,5 +26,5 @@ For a small team, option 1 is the usual default, and the split has to earn its c
 
 ## Open questions
 
-- Why was the split worth it: scaling, isolation, or learning to run two services? The ADR still has a TODO here, and only Danylo knows.
+- Does game-svc really need more pods than core? In the load test core used a full CPU core. The load of game-svc is not recorded.
 - What would make us merge them again?
