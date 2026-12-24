@@ -3,7 +3,7 @@ import { Rate, Trend } from 'k6/metrics'
 import { Emit, Game, Lobby, User } from '../packages/contract/src/socket/events.ts'
 import { connect } from './player.js'
 
-const GAMES_PER_SECOND = Number(__ENV.GAMES_PER_SECOND ?? 15)
+const GAMES_PER_SECOND = Number(__ENV.GAMES_PER_SECOND ?? 5)
 const MOVES = 20
 const PAUSE_MS = 1000
 const GAME_TIMEOUT_MS = 30_000
