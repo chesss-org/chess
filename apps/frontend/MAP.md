@@ -87,7 +87,7 @@ src/vm/game/
 - moves.model.ts (HighlightedCels)
 <!-- /map -->
 
-Outside this list: `index.html`, `vite.config.ts`, `src/styles.css`, `src/view/game/pieces.css` (piece sprites), layer rules in `eslint.config.mjs`, env variables in `.env.example`. Socket event types: `packages/contract/src/socket`.
+Outside this list: `index.html`, `vite.config.ts`, `lighthouserc.yml` (first load limit), `src/styles.css`, `src/view/game/pieces.css` (piece sprites), layer rules in `eslint.config.mjs`, env variables in `.env.example`. Socket event types: `packages/contract/src/socket`.
 
 ## REST calls
 

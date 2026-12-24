@@ -40,6 +40,7 @@ pnpm turbo run <task> --affected             # only packages changed vs main
 pnpm --filter api start:dev                  # core: REST + Socket.IO (needs apps/backend/api/.env)
 pnpm --filter game-svc start:dev             # game-svc: gRPC (needs apps/backend/game-svc/.env)
 pnpm --filter frontend dev                   # Fastify :3000 + Vite HMR; proxies /api, /socket.io to core :9200
+pnpm --filter frontend lighthouse            # after build: first load size against docs/nfr/0001; needs Chrome
 pnpm --filter @chess/ui storybook            # Storybook on :6006
 pnpm turbo run build-storybook               # static Storybook (not part of build)
 pnpm --filter @chess/game-protocol proto      # buf lint + regenerate src/generated; then proto:breaking (compares with dev) must pass
