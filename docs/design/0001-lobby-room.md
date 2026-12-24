@@ -1,4 +1,5 @@
 ---
+question: How will players in a game stop receiving lobby updates?
 status: draft
 date: 2026-12-24
 ---

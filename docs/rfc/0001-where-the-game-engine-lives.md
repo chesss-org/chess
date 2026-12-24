@@ -1,4 +1,5 @@
 ---
+question: Where does the game engine live?
 status: accepted
 date: 2026-12-24
 ---

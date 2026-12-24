@@ -79,7 +79,7 @@ views {
     title 'Backend / 4 Flows / Connection / Socket connect'
     chess.frontend.gameSocket -> chess.core.gateway 'connect /game ?Authorization=<access JWT>'
     chess.core.gateway -> chess.core.auth 'checkoutUserSession(id, deviceId)' {
-      notes 'Session looked up by id and deviceId of a user JWT; an anonymous token has neither and stays anonymous. Defect: anonymous ids can equal real user ids. Invalid or missing token gives an anonymous client with a random id in [0, 100000)'
+      notes 'Session looked up by id and deviceId of a user JWT; an anonymous token has neither and keeps its negative id. An invalid or missing token gives a new anonymous client with a random negative id'
     }
     chess.core.auth -> chess.postgres.sessions 'find session'
     chess.core.gateway -> chess.frontend.gameSocket 'user:anon-token (anonymous only)'
@@ -131,7 +131,8 @@ views {
     }
     chess.core.gateway -> chess.core.gameClient 'joinGame'
     chess.core.gameClient -> chess.gameSvc.grpc 'Join'
-    chess.gameSvc.grpc -> chess.gameSvc.service 'connectToGame'
+    chess.gameSvc.grpc -> chess.gameSvc.commands 'handle(join)'
+    chess.gameSvc.commands -> chess.gameSvc.service 'connectToGame'
     chess.gameSvc.service -> chess.gameSvc.domain 'addPlayer (opposite side), start (turnStartedAt = now)' {
       notes 'GameService answers 404 if not in lobby, 409 if already a player'
     }
