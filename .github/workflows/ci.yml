@@ -84,6 +84,45 @@ jobs:
         if: failure()
         run: docker compose logs postgres-test redis-test
 
+  load_test:
+    name: NFR-0002 fast moves under load
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - name: Start Postgres and Redis
+        run: docker compose up -d --wait postgres-test redis-test
+      - name: Build the services and prepare the database
+        run: pnpm turbo run build db:test --filter=api --filter=game-svc
+      - name: Start game-svc and core
+        env:
+          PORT: 9200
+          GAME_SVC_GRPC_TARGET: localhost:50051
+        run: |
+          node --env-file=integration.env apps/backend/game-svc/dist/main.js > game-svc.log 2>&1 &
+          node --env-file=integration.env apps/backend/api/dist/main.js > core.log 2>&1 &
+          for url in localhost:9300/health/ready localhost:9200/health/ready; do
+            curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors "$url"
+          done
+      - name: Play games with k6 (docs/nfr/0002-fast-moves-under-load.md)
+        run: pnpm test:load
+      - name: Service logs
+        if: failure()
+        run: tail -n 200 game-svc.log core.log
+
   images:
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     runs-on: ${{ matrix.arch.runner }}

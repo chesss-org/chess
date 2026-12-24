@@ -69,6 +69,16 @@ services:
       - '127.0.0.1:4317:4317'
       - '127.0.0.1:4318:4318'
 
+  k6:
+    profiles: [load]
+    image: grafana/k6:2.4.0
+    command: ['run', '/repo/load-tests/game.js']
+    environment:
+      CORE_URL: ws://host.docker.internal:9200
+      GAMES_PER_SECOND:
+    extra_hosts: ['host.docker.internal:host-gateway']
+    volumes: ['.:/repo:ro']
+
 volumes:
   postgres:
   redis:

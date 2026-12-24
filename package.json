@@ -15,7 +15,8 @@
     "map:profile": "node packages/docs/map.mjs --check --profile",
     "docs:check": "node packages/docs/docs.mjs",
     "model:check": "node packages/docs/model.mjs",
-    "test:integration": "docker compose up -d --wait --force-recreate postgres-test redis-test && turbo run test:integration"
+    "test:integration": "docker compose up -d --wait --force-recreate postgres-test redis-test && turbo run test:integration",
+    "test:load": "docker compose run --rm k6"
   },
   "devDependencies": {
     "turbo": "^2.11.10"

@@ -10,6 +10,7 @@
 /apps/backend/ @danyla1203
 /packages/contract/ @danyla1203
 /packages/docs/ @danyla1203
+/load-tests/ @danyla1203
 /packages/backend-config/ @danyla1203
 /packages/backend-kit/ @danyla1203
 /packages/game-protocol/ @danyla1203
