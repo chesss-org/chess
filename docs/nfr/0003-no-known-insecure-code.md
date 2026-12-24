@@ -19,6 +19,6 @@ The limit is a proposal. The first scan on 2026-12-24 had 39 findings: 9 errors,
 
 ## How we check it
 
-CI job "NFR-0003 No known insecure code" in [semgrep.yml](../../.github/workflows/semgrep.yml) runs on every pull request, on pushes to `dev` and `main`, and every Monday, because the rules are updated outside this repo. Run the same scan locally with `pnpm semgrep`, which needs Docker.
+CI job "NFR-0003 No known insecure code" in [semgrep.yml](../../.github/workflows/semgrep.yml) runs on every pull request, on pushes to `dev` and `main`, and every Monday on `main`, because the rules are updated outside this repo. Run the same scan locally with `pnpm semgrep`, which needs Docker.
 
 A failed check does not block the merge button: branch protection on a private repo needs GitHub Pro. The scan also does not find vulnerable dependencies, or logic errors such as a missing ownership check.
