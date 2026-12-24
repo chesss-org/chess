@@ -83,6 +83,8 @@ With a bet of 100 and both players starting at 300:
 
 ## More Information
 
+RFC: none, decided before this repo had RFCs.
+
 Revisit when:
 
 - Joins often fail because the creator is short. Holding at listing would then be worth its refunds.

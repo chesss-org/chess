@@ -74,6 +74,8 @@ The range fits JavaScript's safe integers and gRPC's `int64`, and makes a match 
 
 ## More Information
 
+RFC: none, decided before this repo had RFCs.
+
 Revisit when:
 
 - Anonymous games are saved, or anonymous players keep their games after signing up.

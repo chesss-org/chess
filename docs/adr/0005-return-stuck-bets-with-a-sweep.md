@@ -70,4 +70,6 @@ Every pod reads every held bet each minute. With 5,000 bet games and 4 pods that
 
 ## More Information
 
+RFC: none, decided before this repo had RFCs.
+
 Revisit when: the game history consumer falls more than a minute behind. Then skip games whose `ended` event is still waiting, instead of relying on time.

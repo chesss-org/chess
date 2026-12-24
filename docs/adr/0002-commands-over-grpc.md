@@ -45,4 +45,6 @@ Chosen: option 3.
 
 ## More Information
 
+RFC: none, decided before this repo had RFCs.
+
 Revisit when: TODO.

@@ -79,6 +79,8 @@ At scale this path is not a bottleneck: a top-up is one short transaction that t
 
 ## More Information
 
+RFC: none, decided before this repo had RFCs.
+
 Next step worth taking: a periodic job that lists paid sessions in Stripe and credits the missing ones. The unique key already makes it safe to run next to the webhook.
 
 Revisit when: refunds, subscriptions or delayed payment methods are added.

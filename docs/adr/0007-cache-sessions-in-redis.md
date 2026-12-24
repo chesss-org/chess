@@ -45,4 +45,6 @@ Chosen: option 2.
 
 ## More Information
 
+RFC: none, decided before this repo had RFCs.
+
 Revisit when: we add "log out everywhere", bans or password changes. Each must delete the cached sessions too.
