@@ -21,7 +21,7 @@ All numbers are proposals. The time excludes the player's own network, because k
 
 ## How we check it
 
-The `NFR-0002 Fast moves under load` job in [CI](../../.github/workflows/ci.yml) plays the games with k6 and fails when a limit is exceeded. It does not block the deploy to dev, because timings on shared CI runners vary. The limits are the `thresholds` in [game.js](../../load-tests/game.js).
+The `NFR-0002 Fast moves under load` job in [CI](../../.github/workflows/ci.yml) plays the games with k6 and fails when a limit is exceeded. It runs only on pushes to `main`, so a slowdown shows up after the merge, not in the pull request. The limits are the `thresholds` in [game.js](../../load-tests/game.js).
 
 To run it locally, start core and game-svc, then run `pnpm test:load`. `GAMES_PER_SECOND=15 pnpm test:load` triples the load.
 

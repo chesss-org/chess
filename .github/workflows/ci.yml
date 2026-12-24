@@ -115,6 +115,7 @@ jobs:
 
   nfr_0002:
     name: NFR-0002 Fast moves under load
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: build
     timeout-minutes: 15
