@@ -27,10 +27,12 @@ jobs:
           node-version: 24.x
       - name: Update the maps
         run: node packages/docs/map.mjs
+      - name: Update the API reference
+        run: node packages/docs/reference.mjs
       - uses: stefanzweifel/git-auto-commit-action@v7
         with:
-          commit_message: Update MAP.md files
-          file_pattern: '**/MAP.md'
+          commit_message: Update generated docs
+          file_pattern: '**/MAP.md docs/reference/api.md'
 
   verify:
     runs-on: ubuntu-latest
@@ -40,11 +42,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.x
-      - name: Update the maps before checking dev
+      - name: Update the generated docs before checking dev
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-        run: node packages/docs/map.mjs
+        run: node packages/docs/map.mjs && node packages/docs/reference.mjs
       - name: Maps match the code and fit the token budget
         run: node packages/docs/map.mjs --check --profile
+      - name: API reference matches the code
+        if: always()
+        run: node packages/docs/reference.mjs --check
       - name: Documents, links and file paths
         if: always()
         run: node packages/docs/docs.mjs

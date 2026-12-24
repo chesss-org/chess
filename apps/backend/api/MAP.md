@@ -54,6 +54,8 @@ src/gateway/guards/
 - checkBalanceForBet.guard.ts (IsBalanceEnough): bet <= balance
 src/health/
 - database.probe.ts: ReadinessProbe `database` (Postgres `SELECT 1`) for the kit HealthModule
+src/infrastructure/http/
+- before-json.types.ts (BeforeJson)
 src/infrastructure/mail/
 - mail.service.ts: SendGrid wrapper; sending is commented out
 src/infrastructure/prisma/
@@ -89,22 +91,24 @@ Outside `src/`: `prisma/` (data model in `schema.prisma`, migrations, `seed.ts -
 
 ## REST routes
 
+What each route and event takes and returns: [API and event reference](../../../docs/reference/api.md).
+
 <!-- map:routes src ../../../packages/backend-kit/src/health -->
-- POST /auth/login/email -> AuthController.emailLogin: `{email, password, deviceId}` -> `{access, refresh}`
-- POST /auth/login/name -> AuthController.nameLogin: `{name, password, deviceId}` -> tokens
-- PUT /auth/use-refresh -> AuthController.useRefresh: `{refreshToken}` -> new pair; old session deleted
+- POST /auth/login/email -> AuthController.emailLogin
+- POST /auth/login/name -> AuthController.nameLogin
+- PUT /auth/use-refresh -> AuthController.useRefresh: issues a new pair, deletes the old session
 - DELETE /auth/logout -> AuthController.logout [AuthGuard]: deletes the session for `user.id` + `deviceId`
 - POST /auth/send-verification-mail -> AuthController.sendVerificationMail: creates or updates Confirmation; **returns the code** while mail is disabled
-- PATCH /auth/verify-email -> AuthController.sendVerificationCode: `{email, code}` marks confirmed
+- PATCH /auth/verify-email -> AuthController.sendVerificationCode: marks the email confirmed
 - GET /auth/google/oauth/link -> AuthController.getGoogleOauthLink: Google consent URL
-- POST /auth/google/oauth -> AuthController.googleOAuth: `{code}` -> tokens, or `action: 'user:created'` when no user exists yet
+- POST /auth/google/oauth -> AuthController.googleOAuth: signs in, or only confirms the email when no user exists yet
 - GET /payments/checkout-session -> PaymentsController.checkoutSession [AuthGuard]: Stripe checkout URL
 - POST /payments/webhook -> PaymentsController.stripeWebhook: Stripe signature; `checkout.session.completed` -> `UserService.topUpBalance`, other events are ignored
-- POST /user/signup -> UserController.signUp: needs a confirmed Confirmation for the email; returns tokens
+- POST /user/signup -> UserController.signUp: needs a confirmed Confirmation for the email
 - GET /user -> UserController.findOne [AuthGuard]: profile (cached 60 s)
-- GET /user/games -> UserController.findGames [AuthGuard]: `{games, wins, looses, draws}` (cached 60 s)
+- GET /user/games -> UserController.findGames [AuthGuard]: cached 60 s
 - PATCH /user -> UserController.update [AuthGuard]: rename
-- GET /user/payment/history -> UserController.getInvoices [AuthGuard]: `{total, invoices}` (cached 60 s)
+- GET /user/payment/history -> UserController.getInvoices [AuthGuard]: cached 60 s
 - GET /health/live -> HealthController.live
 - GET /health/ready -> HealthController.ready: Redis ping + Postgres `SELECT 1`, 503 when down
 <!-- /map -->
@@ -114,15 +118,15 @@ Outside `src/`: `prisma/` (data model in `schema.prisma`, migrations, `seed.ts -
 Client to server, namespace `/game`. Handshake: `connection.provider.ts`. Server to client: names in `packages/contract/src/socket/events.ts`, sent by `socket.notifier.ts` here and `socket.publisher.ts` in game-svc.
 
 <!-- map:events src -->
-- create -> GameGateway.createGame [IsBalanceEnough]: `{side: 'w'|'b'|'rand', time, timeIncrement, bet}` (ms, cents); `lobby:added` to all
+- create -> GameGateway.createGame [IsBalanceEnough]: times in ms, bet in cents; `lobby:added` to all
 - rejoin -> GameGateway.rejoinGame: re-sends `game:init-data`; `game:player-reconnected` to the room, sender included
 - leave -> GameGateway.leaveGame: leaver loses; `game:end` (`playerLeave`)
-- join -> GameGateway.joinGame: `{gameId}`; `game:init-data` to each player, clocks start
-- move -> GameGateway.move: `{gameId, figure, cell, promotion?}`; `game:board-update` `{effect: {strike, shah, mate, stalemate, castling, promotedTo}, update: {figure, cell, prevCell, side}, clock}`
-- chat-message -> GameGateway.chatMessage: `{gameId, text}`; `game:chat-message`
-- surrender -> GameGateway.surrender: `{gameId}`; `game:end` (`surrender`)
-- draw_propose -> GameGateway.drawPropose: `{gameId}`; `game:draw_propose`
-- draw_accept -> GameGateway.acceptPropose: `{gameId}`; `game:end` (`draw`)
-- draw_reject -> GameGateway.rejectPropose: `{gameId}`; `game:draw_rejected`
-- add_time -> GameGateway.addTime: `{gameId}`; adds `timeIncrement` to the opponent; `game:add-time`
+- join -> GameGateway.joinGame: `game:init-data` to each player, clocks start
+- move -> GameGateway.move: `game:board-update`
+- chat-message -> GameGateway.chatMessage: `game:chat-message`
+- surrender -> GameGateway.surrender: `game:end` (`surrender`)
+- draw_propose -> GameGateway.drawPropose: `game:draw_propose`
+- draw_accept -> GameGateway.acceptPropose: `game:end` (`draw`)
+- draw_reject -> GameGateway.rejectPropose: `game:draw_rejected`
+- add_time -> GameGateway.addTime: adds `timeIncrement` to the opponent; `game:add-time`
 <!-- /map -->

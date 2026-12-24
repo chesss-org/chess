@@ -45,7 +45,7 @@ export const walk = (dir, keep) =>
       return keep(e.name) ? [path] : []
     })
 
-const isSource = (name) => name.endsWith('.ts') && !SKIP_FILES.test(name)
+export const isSource = (name) => name.endsWith('.ts') && !SKIP_FILES.test(name)
 const squash = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 export const symbols = (file, source) => {
