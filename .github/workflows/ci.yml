@@ -115,7 +115,7 @@ jobs:
 
   nfr_0002:
     name: NFR-0002 Fast moves under load
-    if: github.ref == 'refs/heads/main' || github.head_ref == 'claude/project-thread-hriiii' # TEMPORARY
+    if: github.ref == 'refs/heads/main'
     # The owner's Mac. The ports differ from `pnpm dev`, which may be running there.
     runs-on: self-hosted
     needs: build

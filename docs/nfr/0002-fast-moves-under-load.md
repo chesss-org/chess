@@ -34,4 +34,4 @@ Measured on 2026-12-24, with k6 and the services sharing one 4-core Linux machin
 | 30 | 1,650 ms | 31% |
 | 45 | 5,890 ms | 0% |
 
-GitHub's own runner was too slow for this load: at 15 new games per second it needed 315 ms for 95% of moves. At 45 the core process used a full CPU core. Every new or started game is announced to every open socket, so this traffic grows with players times new games. The test does not cover signed-in players, bets, several core pods or games longer than 20 moves.
+The Mac runner passes at 15 with 95% of moves under 10 ms. GitHub's own runner was too slow for this load: at 15 new games per second it needed 315 ms for 95% of moves. At 45 the core process used a full CPU core. Every new or started game is announced to every open socket, so this traffic grows with players times new games. The test does not cover signed-in players, bets, several core pods or games longer than 20 moves.
