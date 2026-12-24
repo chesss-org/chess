@@ -10,6 +10,7 @@
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit && tsc --noEmit -p server",
     "test:unit": "node --test \"src/**/*.test.ts\"",
+    "lighthouse": "npx -y @lhci/cli@0.18.0 autorun",
     "prettier": "prettier --write --ignore-unknown .",
     "prettier:check": "prettier --check --ignore-unknown ."
   },
