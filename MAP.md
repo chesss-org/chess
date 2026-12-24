@@ -63,6 +63,7 @@ pnpm test:load                               # k6 plays games against core on :9
 | A decision that is costly to reverse | Add `docs/adr/NNNN-title.md`, name the decisions it depends on, link its RFC in an `RFC:` line (or `RFC: none` and why), list it in [context.yaml](context.yaml) | `pnpm adr`, graph: `pnpm adr --graph` |
 | A quality the system must have, with a measurable limit | Add `docs/nfr/NNNN-title.md` with a `category` from ISO/IEC 25010:2023, list it in [context.yaml](context.yaml). No number, no NFR | `pnpm docs:check` |
 | Nothing yet: a task that needs a decision or touches several packages | Add `docs/design/NNNN-title.md`: link the decisions and NFRs, do not repeat them, then the plan. `status: draft`, `approved`, `done`. Not for bug fixes | `pnpm docs:check` |
+| A rule about bets, payouts, top-ups, clocks or reconnects, or a test that protects one | Update [docs/domain-rules.md](docs/domain-rules.md). A rule without a test needs a `Gap:` line | `pnpm docs:check` |
 | A path or flow named in [context.yaml](context.yaml) | Update it there | `pnpm docs:check` |
 | Any other document | Keep it reachable from [CLAUDE.md](CLAUDE.md) | `pnpm docs:check` |
 

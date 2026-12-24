@@ -18,6 +18,7 @@ service-boundary:
 
 gameplay:
   docs:
+    - docs/domain-rules.md
     - docs/nfr/0002-fast-moves-under-load.md
   flows:
     - makeMove
@@ -33,6 +34,7 @@ gameplay:
 
 lobby-and-sockets:
   docs:
+    - docs/domain-rules.md
     - docs/nfr/0002-fast-moves-under-load.md
   flows:
     - socketConnect
@@ -50,6 +52,7 @@ lobby-and-sockets:
 
 bets-and-payments:
   docs:
+    - docs/domain-rules.md
     - docs/adr/0003-credit-stripe-session-once.md
     - docs/adr/0004-hold-bets-at-game-start.md
     - docs/adr/0005-return-stuck-bets-with-a-sweep.md
