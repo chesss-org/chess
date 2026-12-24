@@ -1,0 +1,12 @@
+# Checks docs/nfr/0001-fast-first-load.md. Change the limit there first.
+ci:
+  collect:
+    startServerCommand: pnpm start
+    url: http://localhost:3000/
+    # Transfer size does not vary between runs, unlike timings.
+    numberOfRuns: 1
+    settings:
+      chromeFlags: --no-sandbox
+  assert:
+    assertions:
+      resource-summary:total:size: [error, { maxNumericValue: 50000 }]

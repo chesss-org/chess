@@ -19,4 +19,7 @@ The 50 KB limit is a proposal. The lobby measured 43.5 KB on 2026-12-23, down fr
 
 ## How we check it
 
-By hand for now: run `pnpm turbo run build --filter=frontend` and `pnpm --filter frontend start`, open the lobby with the browser cache disabled, and read the transfer sizes and `content-encoding` in the network tab. Nothing in CI fails when the limit is exceeded.
+The `NFR-0001 Fast first load` job in [CI](../../.github/workflows/ci.yml) opens the lobby of the production build with Lighthouse and fails above the limit in [lighthouserc.yml](../../apps/frontend/lighthouserc.yml). The full report is attached to the run as `lighthouse-report`. To run it locally: `pnpm turbo run build --filter=frontend`, then `pnpm --filter frontend lighthouse`.
+
+- The job counts every file the lobby downloads, with response headers. Today that is only HTML, JS and CSS; an image or a font would count too.
+- Uncompressed JS or CSS breaks the limit. Compression of the HTML and the gzip fallback are not checked.
