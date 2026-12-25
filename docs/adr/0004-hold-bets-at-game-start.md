@@ -1,4 +1,5 @@
 ---
+question: Why are both bets taken when the game starts?
 status: accepted
 date: 2026-12-23
 depends-on: [0001, 0002]

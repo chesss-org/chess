@@ -1,4 +1,5 @@
 ---
+question: How small must the first load of the lobby be?
 status: proposed
 date: 2026-12-23
 category: performance efficiency

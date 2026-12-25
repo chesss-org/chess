@@ -20,7 +20,7 @@ export const parentOf = (id) => id.slice(0, id.lastIndexOf('.'))
 
 const within = (path, dir) => path === dir || path.startsWith(`${dir}/`)
 
-export const verify = ({ elements, relations, apps, imports, dependencies, identifiers, deadLinks }) => {
+export const verify = ({ elements, relations, apps, imports, dependencies, identifiers, deadLinks, steps = [] }) => {
   const problems = deadLinks.map((l) => `${l.id}: dead link ${l.url}`)
   const linked = elements.filter((e) => e.path)
   const owner = (path, app) =>
@@ -58,6 +58,14 @@ export const verify = ({ elements, relations, apps, imports, dependencies, ident
   for (const r of relations.filter((r) => r.kind === 'uses')) {
     const key = `${r.source} -> ${r.target}`
     if (!known.has(key)) problems.push(`${key}: in the model, but not in package.json`)
+  }
+
+  const touches = (a, b) => a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`)
+  for (const { flow, source, target } of steps) {
+    const known = relations.some(
+      (r) => (touches(r.source, source) && touches(r.target, target)) || (touches(r.source, target) && touches(r.target, source)),
+    )
+    if (!known) problems.push(`${flow}: step ${source} -> ${target} has no relationship in the model`)
   }
 
   for (const e of elements) {
@@ -130,11 +138,14 @@ if (existsSync(process.argv[1]) && realpathSync(process.argv[1]) === import.meta
       .filter((l) => l.url.startsWith('.') && !existsSync(resolve(ROOT, 'architecture', l.url)))
       .map((l) => ({ id: e.id, url: l.url })),
   )
-  const problems = verify({ elements, relations, apps, imports, dependencies, identifiers, deadLinks })
+  const steps = Object.values(model.views)
+    .filter((v) => v._type === 'dynamic')
+    .flatMap((v) => v.edges.map((e) => ({ flow: v.id, source: e.source, target: e.target })))
+  const problems = verify({ elements, relations, apps, imports, dependencies, identifiers, deadLinks, steps })
   if (problems.length) {
     console.error(problems.join('\n'))
     process.exitCode = 1
   } else {
-    console.log(`model matches the code: ${elements.length} elements, ${imports.length} imports checked`)
+    console.log(`model matches the code: ${elements.length} elements, ${imports.length} imports, ${steps.length} flow steps checked`)
   }
 }

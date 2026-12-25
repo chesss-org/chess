@@ -17,13 +17,17 @@ const NFR_SECTIONS = ['Requirement', 'Acceptance criteria', 'How we check it']
 const RFC_SECTIONS = ['Problem', 'Proposal', 'Alternatives', 'Open questions']
 const DESIGN_SECTIONS = ['Goal', 'Decisions', 'Requirements', 'Design', 'Plan']
 const RFC_LINE = /^RFC: (none, .+|\[\d{4}\]\(\.\.\/rfc\/\d{4}-[a-z0-9-]+\.md\).*)$/m
+// One question, so exactly one question mark, at the end.
+const QUESTION = /^---\n(?:.*\n)*?question: ([^?\n]+\?)\n(?:.*\n)*?---\n/
 const TYPES = [
+  { match: /^docs\/standard\.md$/ },
   { match: /^\.claude\//, free: true },
   { match: /^docs\/adr\/\d{4}-[a-z0-9-]+\.md$/, sections: ADR_SECTIONS, inContext: true, rfcLine: true },
   { match: /^docs\/nfr\/\d{4}-[a-z0-9-]+\.md$/, sections: NFR_SECTIONS, inContext: true },
   { match: /^docs\/rfc\/\d{4}-[a-z0-9-]+\.md$/, sections: RFC_SECTIONS, standalone: true },
   { match: /^docs\/design\/\d{4}-[a-z0-9-]+\.md$/, sections: DESIGN_SECTIONS, standalone: true },
-  { match: /(^|\/)(CLAUDE|MAP)\.md$/ },
+  { match: /(^|\/)CLAUDE\.md$/, manyQuestions: true },
+  { match: /(^|\/)MAP\.md$/ },
 ]
 const CODE_PATH = /^(?:\.{1,2}\/)*([\w.][\w@.-]*(?:\/[\w@.-]+)*\.(?:ts|mjs|c4|css|prisma|proto))$/
 
@@ -48,6 +52,7 @@ export const validate = ({ docs, files, exists, packages, context, flows }) => {
   const problems = [...context.problems]
   const contextPaths = context.items.filter((i) => i.list !== 'flows').map((i) => i.value)
   const edges = new Map()
+  const questions = new Map()
   const suffixes = new Set(
     files.flatMap((f) => {
       const parts = f.split('/')
@@ -81,6 +86,12 @@ export const validate = ({ docs, files, exists, packages, context, flows }) => {
       if (file && !suffixes.has(file)) problems.push(`${path}: no such file ${code}`)
     }
     if (type.free) continue
+    if (!type.manyQuestions) {
+      const question = text.match(QUESTION)?.[1]
+      if (!question) problems.push(`${path}: needs one question in its header, "question: ...?"`)
+      else if (questions.has(question)) problems.push(`${path}: ${questions.get(question)} already answers "${question}"`)
+      else questions.set(question, path)
+    }
     const titles = headings(text)
     if (titles.filter((h) => h.level === 1).length !== 1) problems.push(`${path}: needs exactly one # title`)
     for (const section of type.sections ?? []) {

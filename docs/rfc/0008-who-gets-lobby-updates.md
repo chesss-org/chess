@@ -1,4 +1,5 @@
 ---
+question: Who gets lobby updates?
 status: draft
 date: 2026-12-24
 ---

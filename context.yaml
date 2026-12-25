@@ -1,8 +1,10 @@
 # What to read before working on a topic. Read only the topic you need.
 # docs: why and how well. flows: views in architecture/views.c4. code and tests: where to start.
+# reviewed: when someone last compared the topic with the code (/docs-review).
 # Two levels and one item per line, checked by `pnpm docs:check`.
 
 service-boundary:
+  reviewed: 2026-12-24
   docs:
     - docs/adr/0001-split-game-svc-from-api.md
     - docs/adr/0002-commands-over-grpc.md
@@ -17,6 +19,7 @@ service-boundary:
     - apps/backend/contract-tests/test/grpc.int-test.ts
 
 gameplay:
+  reviewed: 2026-12-24
   docs:
     - docs/nfr/0002-fast-moves-under-load.md
   flows:
@@ -25,13 +28,15 @@ gameplay:
     - gameEnd
   code:
     - apps/backend/game-svc/src/domain/
-    - apps/backend/game-svc/src/game/game.service.ts
+    - apps/backend/game-svc/src/game/
+    - apps/backend/game-svc/src/infrastructure/game/
     - apps/frontend/src/vm/game/
   tests:
     - apps/backend/game-svc/test/game-entity/
     - load-tests/game.js
 
 lobby-and-sockets:
+  reviewed: 2026-12-24
   docs:
     - docs/nfr/0002-fast-moves-under-load.md
   flows:
@@ -41,7 +46,8 @@ lobby-and-sockets:
     - joinGame
   code:
     - packages/contract/src/socket/
-    - apps/backend/api/src/gateway/game.gateway.ts
+    - apps/backend/api/src/gateway/
+    - apps/backend/api/src/game-read/
     - apps/backend/game-svc/src/transport/socket.publisher.ts
     - apps/frontend/src/vm/lobby.vm.ts
   tests:
@@ -49,6 +55,7 @@ lobby-and-sockets:
     - apps/backend/contract-tests/test/socket.publisher.int-test.ts
 
 bets-and-payments:
+  reviewed: 2026-12-24
   docs:
     - docs/adr/0003-credit-stripe-session-once.md
     - docs/adr/0004-hold-bets-at-game-start.md
@@ -68,6 +75,7 @@ bets-and-payments:
     - apps/backend/api/test/payments/
 
 sign-in:
+  reviewed: 2026-12-24
   docs:
     - docs/adr/0006-choose-ids-by-who-creates-them.md
     - docs/adr/0007-cache-sessions-in-redis.md
@@ -78,12 +86,15 @@ sign-in:
   code:
     - apps/backend/api/src/auth/
     - apps/backend/api/src/gateway/connection.provider.ts
+    - apps/backend/api/src/user/
+    - apps/frontend/src/data/
     - apps/frontend/src/vm/session.vm.ts
   tests:
     - apps/backend/api/test/auth/
     - apps/backend/api/test/token/
 
 first-load:
+  reviewed: 2026-12-24
   docs:
     - docs/nfr/0001-fast-first-load.md
   code:
@@ -93,6 +104,7 @@ first-load:
     - apps/frontend/lighthouserc.yml
 
 ci-and-docs:
+  reviewed: 2026-12-24
   docs:
     - docs/nfr/0003-no-known-insecure-code.md
   code:

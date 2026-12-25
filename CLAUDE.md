@@ -11,6 +11,7 @@ Before changing code, find your topic in [context.yaml](context.yaml) and read w
 | Why is it built this way? | Decision records in [docs/adr/](docs/adr/). The discussion before a decision: [docs/rfc/](docs/rfc/) |
 | How should UI be reviewed? | [apps/frontend/CLAUDE.md](apps/frontend/CLAUDE.md) |
 | How well must it work? | Non-functional requirements in [docs/nfr/](docs/nfr/) |
+| What makes a document good? | [docs/standard.md](docs/standard.md), read it before writing one |
 | What are we about to build? | Design documents in [docs/design/](docs/design/) |
 
 If a document and the code differ, the code wins; fix the document. How to update each one: [MAP.md](MAP.md#documentation).

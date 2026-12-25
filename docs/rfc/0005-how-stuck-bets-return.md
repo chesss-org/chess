@@ -1,4 +1,5 @@
 ---
+question: How do stuck bets return?
 status: accepted
 date: 2026-12-24
 ---
