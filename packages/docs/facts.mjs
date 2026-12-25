@@ -4,6 +4,8 @@ import { join, resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const LINK_TIMEOUT_MS = 10_000
+// Plans may name events that do not exist yet.
+const PLAN = /^docs\/(design|rfc)\//
 
 // The same limit is written in an NFR and in the tool that checks it.
 const NFR_1 = 'docs/nfr/0001-fast-first-load.md'
@@ -81,7 +83,7 @@ if (existsSync(process.argv[1]) && realpathSync(process.argv[1]) === import.meta
   const problems = wrongLimits(read)
   for (const doc of docs) {
     const text = read(doc)
-    const found = [...missingNames(text, allCode), ...(isShallow ? [] : missingCommits(text, commitExists))]
+    const found = [...(PLAN.test(doc) ? [] : missingNames(text, allCode)), ...(isShallow ? [] : missingCommits(text, commitExists))]
     const urls = doc.endsWith('.md') ? unique(text, /\]\((https?:\/\/[^)\s]+)\)/g) : []
     const gone = await Promise.all(urls.map(isGone))
     found.push(...urls.filter((_, i) => gone[i]).map((url) => `dead link ${url}`))
