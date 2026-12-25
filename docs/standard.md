@@ -33,6 +33,7 @@ We use an industry format where one fits, and our own where none does. A new kin
 | RFCs | Problem, Proposal, Alternatives, Open questions | Ours |
 | Design documents | Goal, Decisions, Requirements, Design, Plan | Ours |
 | [Domain rules](domain-rules.md) | A rule with an id, its tests, and a `Gap:` where it does not hold | Ours |
+| [State machines](state-machines.md) | Mermaid state diagrams, with a table of the states | Industry notation, our sections |
 | [context.yaml](../context.yaml) | Per topic: documents, flows, code, tests | Ours |
 | `MAP.md` files and the [API reference](reference/api.md) | Generated from the code | Ours |
 

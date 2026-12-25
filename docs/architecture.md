@@ -84,6 +84,7 @@ Step by step, one flow each: the dynamic views in [views.c4](../architecture/vie
 | Concept | Where |
 | --- | --- |
 | Rules that must always hold for bets, clocks and reconnects | [Domain rules](domain-rules.md) |
+| States of a game, a bet and a payment | [State machines](state-machines.md) |
 | What can be called: routes, events, gRPC methods | [API reference](reference/api.md) |
 | Logging, telemetry, health checks, event streams | [backend-kit](../packages/backend-kit/MAP.md) |
 | Look and components of the interface | [ui](../packages/ui/MAP.md) |
