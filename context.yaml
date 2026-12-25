@@ -9,6 +9,7 @@ service-boundary:
     - docs/adr/0001-split-game-svc-from-api.md
     - docs/adr/0002-commands-over-grpc.md
     - docs/adr/0006-choose-ids-by-who-creates-them.md
+    - docs/compatibility.md
   flows:
     - createGame
   code:
@@ -40,6 +41,7 @@ lobby-and-sockets:
   reviewed: 2026-12-24
   docs:
     - docs/domain-rules.md
+    - docs/compatibility.md
     - docs/nfr/0002-fast-moves-under-load.md
   flows:
     - socketConnect

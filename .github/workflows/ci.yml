@@ -38,6 +38,8 @@ jobs:
           node-version: 24.x
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      - name: Open tabs and old pods keep working (docs/compatibility.md)
+        run: pnpm compat
       - uses: actions/cache@v4
         with:
           path: .turbo/cache

@@ -60,9 +60,9 @@ const wireNames = (events) =>
 export const socketEvents = (events, types, direction) => {
   const names = wireNames(events)
   const body = types.match(new RegExp(`export type ${direction} = \\{([^]*?)\\n\\};`))[1]
-  return [...body.matchAll(/\[(\w+\.\w+)\]: \((?:\w+: (.+))?\) => void;/g)].map(([, key, payload]) => [
+  return [...body.matchAll(/\[(\w+\.\w+)\]: \((?:\w+(\??): (.+))?\) => void;/g)].map(([, key, optional, payload]) => [
     code(names.get(key)),
-    code(payload),
+    code(payload && payload + optional),
   ])
 }
 

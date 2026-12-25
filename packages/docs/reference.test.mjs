@@ -30,12 +30,13 @@ test('fails instead of leaving a route out', () => {
 })
 
 test('lists socket events with and without a payload', () => {
-  const events = "export enum Emit {\n  move = 'move',\n  leave = 'leave-game',\n}"
+  const events = "export enum Emit {\n  move = 'move',\n  leave = 'leave-game',\n  rejoin = 'rejoin',\n}"
   const types =
-    'export type ClientToServerEvents = {\n  [Emit.move]: (turn: Turn) => void;\n  [Emit.leave]: () => void;\n};'
+    'export type ClientToServerEvents = {\n  [Emit.move]: (turn: Turn) => void;\n  [Emit.leave]: () => void;\n  [Emit.rejoin]: (payload?: GameRef) => void;\n};'
   assert.deepEqual(socketEvents(events, types, 'ClientToServerEvents'), [
     ['`move`', '`Turn`'],
     ['`leave-game`', '-'],
+    ['`rejoin`', '`GameRef?`'],
   ])
 })
 
