@@ -23,6 +23,7 @@ gameplay:
   reviewed: 2026-12-24
   docs:
     - docs/domain-rules.md
+    - docs/state-machines.md
     - docs/nfr/0002-fast-moves-under-load.md
   flows:
     - makeMove
@@ -62,6 +63,7 @@ bets-and-payments:
   reviewed: 2026-12-24
   docs:
     - docs/domain-rules.md
+    - docs/state-machines.md
     - docs/adr/0003-credit-stripe-session-once.md
     - docs/adr/0004-hold-bets-at-game-start.md
     - docs/adr/0005-return-stuck-bets-with-a-sweep.md

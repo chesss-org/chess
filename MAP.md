@@ -70,6 +70,7 @@ pnpm test:load                               # k6 plays games against core on :9
 | A quality the system must have, with a measurable limit | Add `docs/nfr/NNNN-title.md` with a `category` from ISO/IEC 25010:2023, list it in [context.yaml](context.yaml). No number, no NFR | `pnpm docs:check` |
 | Nothing yet: a task that needs a decision or touches several packages | Add `docs/design/NNNN-title.md`: link the decisions and NFRs, do not repeat them, then the plan. `status: draft`, `approved`, `done`. Not for bug fixes | `pnpm docs:check` |
 | A rule about bets, payouts, top-ups, clocks or reconnects, or a test that protects one | Update [docs/domain-rules.md](docs/domain-rules.md). A rule without a test needs a `Gap:` line | `pnpm docs:check` |
+| A status, an end reason, or code that moves a bet or a payment | Update [docs/state-machines.md](docs/state-machines.md) | `pnpm docs:check` |
 | A path or flow named in [context.yaml](context.yaml) | Update it there | `pnpm docs:check` |
 | Code of a topic in [context.yaml](context.yaml) | Run `/docs-review <topic>`, fix its documents, set `reviewed` to today | `pnpm docs:check`, only warns |
 | Any other document | Keep it reachable from [CLAUDE.md](CLAUDE.md) | `pnpm docs:check` |
