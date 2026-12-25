@@ -1,0 +1,595 @@
+# Generated from the code by `pnpm reference`; do not edit.
+openapi: 3.1.0
+info:
+  title: chess REST API
+  version: 1.0.0
+  description: Served by core. game-svc serves its own copy of the /health routes.
+servers:
+  - url: /api
+    description: For browsers. Inside the cluster there is no prefix.
+paths:
+  /auth/login/email:
+    post:
+      operationId: emailLogin
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailLoginRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tokens"
+        "400":
+          description: The body is not valid
+  /auth/login/name:
+    post:
+      operationId: nameLogin
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NameLoginRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tokens"
+        "400":
+          description: The body is not valid
+  /auth/use-refresh:
+    put:
+      operationId: useRefresh
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UseRefreshRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tokens"
+        "400":
+          description: The body is not valid
+  /auth/logout:
+    delete:
+      operationId: logout
+      tags:
+        - auth
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "401":
+          description: The access token is missing or not valid
+  /auth/send-verification-mail:
+    post:
+      operationId: sendVerificationMail
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendVerificationMailRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendVerificationMailResponse"
+        "400":
+          description: The body is not valid
+  /auth/verify-email:
+    patch:
+      operationId: sendVerificationCode
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmailRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "400":
+          description: The body is not valid
+  /auth/google/oauth/link:
+    get:
+      operationId: getGoogleOauthLink
+      tags:
+        - auth
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleOauthLinkResponse"
+  /auth/google/oauth:
+    post:
+      operationId: googleOAuth
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleOauthRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleOauthResponse"
+        "400":
+          description: The body is not valid
+  /payments/checkout-session:
+    get:
+      operationId: checkoutSession
+      tags:
+        - payments
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSessionResponse"
+        "401":
+          description: The access token is missing or not valid
+  /payments/webhook:
+    post:
+      operationId: stripeWebhook
+      tags:
+        - payments
+      responses:
+        "201":
+          description: Success
+  /user/signup:
+    post:
+      operationId: signUp
+      tags:
+        - user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignUpRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tokens"
+        "400":
+          description: The body is not valid
+  /user:
+    get:
+      operationId: findOne
+      tags:
+        - user
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfileResponse"
+        "401":
+          description: The access token is missing or not valid
+    patch:
+      operationId: update
+      tags:
+        - user
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfileResponse"
+        "400":
+          description: The body is not valid
+        "401":
+          description: The access token is missing or not valid
+  /user/games:
+    get:
+      operationId: findGames
+      tags:
+        - user
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserGamesResponse"
+        "401":
+          description: The access token is missing or not valid
+  /user/payment/history:
+    get:
+      operationId: getInvoices
+      tags:
+        - user
+      security:
+        - accessToken: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentHistoryResponse"
+        "401":
+          description: The access token is missing or not valid
+  /health/live:
+    get:
+      operationId: live
+      tags:
+        - health
+      responses:
+        "200":
+          description: "Success, returns `{ status: string }`"
+  /health/ready:
+    get:
+      operationId: ready
+      tags:
+        - health
+      responses:
+        "200":
+          description: Success, returns `Record<string, string>`
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+  schemas:
+    EmailLoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        deviceId:
+          type: string
+      required:
+        - email
+        - password
+        - deviceId
+    Tokens:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+      required:
+        - access
+        - refresh
+    NameLoginRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        password:
+          type: string
+        deviceId:
+          type: string
+      required:
+        - name
+        - password
+        - deviceId
+    UseRefreshRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+      required:
+        - refreshToken
+    OkResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          const: ok
+      required:
+        - message
+    SendVerificationMailRequest:
+      type: object
+      properties:
+        email:
+          type: string
+      required:
+        - email
+    SendVerificationMailResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          const: ok
+        email:
+          type: string
+        code:
+          type: number
+      required:
+        - message
+        - email
+        - code
+    VerifyEmailRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        code:
+          type: string
+      required:
+        - email
+        - code
+    GoogleOauthLinkResponse:
+      type: object
+      properties:
+        link:
+          type: string
+      required:
+        - link
+    GoogleOauthRequest:
+      type: object
+      properties:
+        code:
+          type: string
+      required:
+        - code
+    GoogleOauthResponse:
+      anyOf:
+        - $ref: "#/components/schemas/GoogleOauthCreatedResponse"
+        - $ref: "#/components/schemas/GoogleOauthAuthorizedResponse"
+    GoogleOauthCreatedResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          const: ok
+        email:
+          type: string
+        action:
+          type: string
+          const: user:created
+      required:
+        - message
+        - email
+        - action
+    GoogleOauthAuthorizedResponse:
+      type: object
+      properties:
+        action:
+          type: string
+          const: user:authorized
+        access:
+          type: string
+        refresh:
+          type: string
+      required:
+        - access
+        - action
+        - refresh
+    CheckoutSessionResponse:
+      type: object
+      properties:
+        url:
+          type:
+            - string
+            - "null"
+      required:
+        - url
+    SignUpRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        name:
+          type: string
+        deviceId:
+          type: string
+      required:
+        - email
+        - password
+        - name
+        - deviceId
+    UserProfileResponse:
+      type: object
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+        email:
+          type: string
+        balance:
+          type: number
+        winningBalance:
+          type: number
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - email
+        - balance
+        - winningBalance
+        - createdAt
+    UpdateUserRequest:
+      type: object
+      properties:
+        name:
+          type: string
+      required:
+        - name
+    UserGamesResponse:
+      type: object
+      properties:
+        games:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserGameItem"
+        wins:
+          type: number
+        looses:
+          type: number
+        draws:
+          type: number
+      required:
+        - games
+        - wins
+        - looses
+        - draws
+    UserGameItem:
+      type: object
+      properties:
+        id:
+          type: number
+        key:
+          type: number
+        cnf:
+          type: object
+          properties:
+            inc:
+              type: number
+            time:
+              type: number
+          required:
+            - inc
+            - time
+        date:
+          type: string
+        result:
+          $ref: "#/components/schemas/UserGameResult"
+        sidepick:
+          type: string
+        bet:
+          type: number
+      required:
+        - id
+        - key
+        - cnf
+        - date
+        - result
+        - sidepick
+        - bet
+    UserGameResult:
+      anyOf:
+        - type: object
+          properties:
+            pl1:
+              $ref: "#/components/schemas/UserGamePlayer"
+            pl2:
+              $ref: "#/components/schemas/UserGamePlayer"
+            winner:
+              not: {}
+          required:
+            - pl1
+            - pl2
+        - type: object
+          properties:
+            winner:
+              $ref: "#/components/schemas/UserGamePlayer"
+            looser:
+              $ref: "#/components/schemas/UserGamePlayer"
+          required:
+            - winner
+            - looser
+    UserGamePlayer:
+      type: object
+      properties:
+        userId:
+          type: number
+        side:
+          type: string
+        winner:
+          type: boolean
+        name:
+          type: string
+      required:
+        - userId
+        - side
+        - winner
+        - name
+    PaymentHistoryResponse:
+      type: object
+      properties:
+        total:
+          type: number
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentInvoice"
+      required:
+        - total
+        - invoices
+    PaymentInvoice:
+      type: object
+      properties:
+        id:
+          type: number
+        userId:
+          type: number
+        topUpAmount:
+          type: number
+        date:
+          type: string
+      required:
+        - id
+        - userId
+        - topUpAmount
+        - date

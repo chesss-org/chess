@@ -1,19 +1,21 @@
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
+import SwaggerParser from '@apidevtools/swagger-parser'
+import { Parser as AsyncApiParser } from '@asyncapi/parser'
+import { createGenerator } from 'ts-json-schema-generator'
+import { stringify } from 'yaml'
 import { handlers, isSource, walk } from './map.mjs'
 
+// Writes the OpenAPI spec from the controllers, the AsyncAPI spec from the event maps, and the schemas of both from the contract types.
 const ROOT = resolve(import.meta.dirname, '../..')
-const OUTPUT = 'docs/reference/api.md'
-const SOURCES = ['apps/backend/api/src', 'apps/backend/game-svc/src', 'packages/backend-kit/src', 'packages/game-protocol/src']
-const EVENTS = 'packages/contract/src/socket/events.ts'
-const EVENT_TYPES = 'packages/contract/src/socket/types.ts'
-const PROTO = 'packages/game-protocol/proto'
+const SOURCES = ['apps/backend/api/src', 'packages/backend-kit/src', 'packages/game-protocol/src']
+const CONTRACT = 'packages/contract'
 const HTTP_METHODS = ['Get', 'Post', 'Put', 'Patch', 'Delete']
 
-const code = (text) => (text ? `\`${text}\`` : '-')
+const schemaRef = (type) =>
+  type.endsWith('[]') ? { type: 'array', items: schemaRef(type.slice(0, -2)) } : { $ref: `#/components/schemas/${type}` }
 
-const table = (header, rows) =>
-  [header, header.map(() => '---'), ...rows].map((cells) => `| ${cells.join(' | ')} |`).join('\n')
+const jsonBody = (type) => ({ content: { 'application/json': { schema: schemaRef(type) } } })
 
 // Request classes implement contract types; the reference shows the contract name.
 export const contractNames = (sources) =>
@@ -32,21 +34,41 @@ export const signature = (source, method) => {
   }
 }
 
-export const httpRoutes = (source, names) => {
+const responses = ({ method, returns, body, guarded }) => {
+  const isContractType = /^\w+$/.test(returns) && returns !== 'void'
+  return {
+    [method === 'post' ? 201 : 200]: {
+      description: isContractType || returns === 'void' ? 'Success' : `Success, returns \`${returns}\``,
+      ...(isContractType && jsonBody(returns)),
+    },
+    ...(body && { 400: { description: 'The body is not valid' } }),
+    ...(guarded && { 401: { description: 'The access token is missing or not valid' } }),
+  }
+}
+
+export const httpPaths = (source, names) => {
   const base = source.match(/^@Controller\('([^']*)'\)/m)?.[1]
   if (base === undefined) return []
-  const unreadable = source.match(new RegExp(`@(${HTTP_METHODS.join('|')})\\((?!('[^']*')?\\)$).*`, 'm'))
+  const unreadable = source.match(new RegExp(`@(${HTTP_METHODS.join('|')})\\((?!('[^':]*')?\\)$).*`, 'm'))
   if (unreadable) throw new Error(`controller '${base}': write ${unreadable[0]} with a plain path on one line`)
   return handlers(source, HTTP_METHODS).map((route) => {
     const path = `/${base}/${route.value.replace(/'/g, '')}`.replace(/\/+/g, '/').replace(/\/$/, '')
-    const { body, returns } = signature(source, route.method.split('.')[1])
+    const method = route.name.toLowerCase()
+    const operationId = route.method.split('.')[1]
+    const { body: dto, returns } = signature(source, operationId)
     if (!returns) throw new Error(`${route.method}: add a return type from @chess/contract`)
-    return [
-      code(`${route.name.toUpperCase()} ${path}`),
-      code(route.guards.join(', ')),
-      code(names.get(body) ?? body),
-      code(returns === 'void' ? '' : returns),
-    ]
+    const unknownGuard = route.guards.find((guard) => guard !== 'AuthGuard')
+    if (unknownGuard) throw new Error(`${route.method}: describe ${unknownGuard} in reference.mjs`)
+    const guarded = route.guards.length > 0
+    const body = names.get(dto) ?? dto
+    const operation = {
+      operationId,
+      tags: [base],
+      ...(guarded && { security: [{ accessToken: [] }] }),
+      ...(body && { requestBody: { required: true, ...jsonBody(body) } }),
+      responses: responses({ method, returns, body, guarded }),
+    }
+    return { path, method, operation }
   })
 }
 
@@ -57,78 +79,109 @@ const wireNames = (events) =>
     ),
   )
 
-export const socketEvents = (events, types, direction) => {
+// Keys are the names in code, such as Game.init.
+export const socketMessages = (events, types, direction) => {
   const names = wireNames(events)
   const body = types.match(new RegExp(`export type ${direction} = \\{([^]*?)\\n\\};`))[1]
-  return [...body.matchAll(/\[(\w+\.\w+)\]: \((?:\w+(\??): (.+))?\) => void;/g)].map(([, key, optional, payload]) => [
-    code(names.get(key)),
-    code(payload && payload + optional),
-  ])
-}
-
-export const grpcMethods = (proto) => {
-  const pkg = proto.match(/^package (.+);/m)[1]
-  return [...proto.matchAll(/^service (\w+) \{([^]*?)^\}/gm)].flatMap(([, service, body]) =>
-    [...body.matchAll(/rpc (\w+)\s*\((.+?)\)\s*returns\s*\((.+?)\)/g)].map(([, method, request, reply]) => [
-      code(`${pkg}.${service}/${method}`),
-      code(request),
-      code(reply),
-    ]),
+  return Object.fromEntries(
+    body
+      .trim()
+      .split('\n')
+      .map((line) => {
+        const [, key, payload] = line.match(/^\s*\[(\w+\.\w+)\]: \((?:\w+: (\w+(?:\[\])?))?\) => void;$/) ?? []
+        if (!key) throw new Error(`${direction}: cannot read "${line.trim()}"`)
+        return [key, { name: names.get(key), ...(payload && { payload: schemaRef(payload) }) }]
+      }),
   )
 }
 
-const render = () => {
-  const read = (path) => readFileSync(join(ROOT, path), 'utf8')
-  const sources = SOURCES.flatMap((dir) => walk(join(ROOT, dir), isSource)).map((file) => readFileSync(file, 'utf8'))
-  const names = contractNames(sources)
-  const events = (direction) => table(['Event', 'Payload'], socketEvents(read(EVENTS), read(EVENT_TYPES), direction))
-  const protos = walk(join(ROOT, PROTO), (name) => name.endsWith('.proto')).map((file) => relative(ROOT, file))
-
-  return `---
-question: Which HTTP routes, socket events and gRPC methods can be called, and with which types?
----
-
-# API and event reference
-
-A dash means the code declares none. Generated by \`pnpm reference\`; do not edit.
-For the handler of each route and event, and what it does, see the [api map](../../apps/backend/api/MAP.md#rest-routes).
-
-## HTTP routes
-
-Served by core; browsers add the \`/api\` prefix. game-svc serves only the \`/health\` routes. Types: [rest](../../packages/contract/src/rest/).
-
-${table(['Route', 'Guard', 'Request body', 'Response'], sources.flatMap((source) => httpRoutes(source, names)))}
-
-## Socket events
-
-Socket.IO namespace \`/game\` on core. Types: [types.ts](../../${EVENT_TYPES}).
-
-### Client to server
-
-${events('ClientToServerEvents')}
-
-### Server to client
-
-${events('ServerToClientEvents')}
-
-## gRPC methods
-
-Served by game-svc. Types: ${protos.map((path) => `[${path.split('/').pop()}](../../${path})`).join(', ')}.
-
-${table(['Method', 'Request', 'Reply'], protos.flatMap((path) => grpcMethods(read(path))))}
-`
+const withSchemas = (spec, generator) => {
+  const used = [...JSON.stringify(spec).matchAll(/#\/components\/schemas\/(\w+)/g)].map((m) => m[1])
+  const definitions = Object.assign({}, ...used.map((type) => generator.createSchema(type).definitions))
+  const schemas = JSON.parse(JSON.stringify(definitions).replaceAll('#/definitions/', '#/components/schemas/'))
+  return { ...spec, components: { ...spec.components, schemas } }
 }
 
+const openApi = (sources) => {
+  const names = contractNames(sources)
+  const paths = {}
+  for (const { path, method, operation } of sources.flatMap((source) => httpPaths(source, names))) {
+    paths[path] = { ...paths[path], [method]: operation }
+  }
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: 'chess REST API',
+      version: '1.0.0',
+      description: 'Served by core. game-svc serves its own copy of the /health routes.',
+    },
+    servers: [{ url: '/api', description: 'For browsers. Inside the cluster there is no prefix.' }],
+    paths,
+    components: { securitySchemes: { accessToken: { type: 'http', scheme: 'bearer' } } },
+  }
+}
+
+const asyncApi = (events, types) => {
+  const received = socketMessages(events, types, 'ClientToServerEvents')
+  const sent = socketMessages(events, types, 'ServerToClientEvents')
+  const refs = (messages) => Object.keys(messages).map((key) => ({ $ref: `#/channels/game/messages/${key}` }))
+  const channel = { $ref: '#/channels/game' }
+  return {
+    asyncapi: '3.0.0',
+    info: {
+      title: 'chess socket events',
+      version: '1.0.0',
+      description:
+        'Written from the side of the server: it receives what the browser emits. Transport: Socket.IO. The token goes into the `Authorization` query parameter of the handshake.',
+    },
+    defaultContentType: 'application/json',
+    channels: { game: { address: '/game', description: 'Socket.IO namespace', messages: { ...received, ...sent } } },
+    operations: {
+      fromBrowser: { action: 'receive', channel, messages: refs(received) },
+      toBrowser: { action: 'send', channel, messages: refs(sent) },
+    },
+  }
+}
+
+const validateOpenApi = (spec) => SwaggerParser.validate(structuredClone(spec))
+
+const validateAsyncApi = async (text) => {
+  const errors = (await new AsyncApiParser().validate(text)).filter((d) => d.severity === 0)
+  if (errors.length) throw new Error(errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('\n'))
+}
+
+const toYaml = (spec) =>
+  `# Generated from the code by \`pnpm reference\`; do not edit.\n${stringify(spec, { aliasDuplicateObjects: false, lineWidth: 0 })}`
+
 if (existsSync(process.argv[1]) && realpathSync(process.argv[1]) === import.meta.filename) {
-  const text = render()
-  const file = join(ROOT, OUTPUT)
-  if (!process.argv.includes('--check')) {
-    writeFileSync(file, text)
-    console.log(`wrote ${OUTPUT}`)
-  } else if (!existsSync(file) || readFileSync(file, 'utf8') !== text) {
-    console.error(`${OUTPUT}: out of date, run pnpm reference`)
-    process.exitCode = 1
-  } else {
-    console.log(`${OUTPUT} matches the code`)
+  const read = (path) => readFileSync(join(ROOT, path), 'utf8')
+  const sources = SOURCES.flatMap((dir) => walk(join(ROOT, dir), isSource)).map((file) => readFileSync(file, 'utf8'))
+  const generator = createGenerator({
+    path: join(ROOT, CONTRACT, 'src/index.ts'),
+    tsconfig: join(ROOT, CONTRACT, 'tsconfig.json'),
+    // Clients must ignore fields they do not know: docs/compatibility.md
+    additionalProperties: true,
+  })
+  const rest = withSchemas(openApi(sources), generator)
+  const sockets = withSchemas(
+    asyncApi(read(`${CONTRACT}/src/socket/events.ts`), read(`${CONTRACT}/src/socket/types.ts`)),
+    generator,
+  )
+  await validateOpenApi(rest)
+  await validateAsyncApi(toYaml(sockets))
+
+  const check = process.argv.includes('--check')
+  for (const [path, spec] of [['docs/reference/openapi.yaml', rest], ['docs/reference/asyncapi.yaml', sockets]]) {
+    const file = join(ROOT, path)
+    const text = toYaml(spec)
+    if (!check) {
+      writeFileSync(file, text)
+      console.log(`wrote ${path}`)
+    } else if (!existsSync(file) || readFileSync(file, 'utf8') !== text) {
+      console.error(`${path}: out of date, run pnpm reference`)
+      process.exitCode = 1
+    } else {
+      console.log(`${path} is valid and matches the code`)
+    }
   }
 }

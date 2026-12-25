@@ -6,7 +6,7 @@ question: How do we change an event or API without breaking open tabs?
 
 Every change must work with the previous version on the other side. Add the new thing, move everyone to it, and only then remove the old one.
 
-What can be called today: [API reference](reference/api.md).
+What can be called today: the [OpenAPI](reference/openapi.yaml) and [AsyncAPI](reference/asyncapi.yaml) specs, and the `.proto` files.
 
 ## Who is still on the old version
 

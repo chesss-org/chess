@@ -3,22 +3,31 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
-import { approvals, breakingTypes, rows, typeChecks } from './compat.mjs'
+import { approvals, breakingTypes, operations, typeChecks } from './compat.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'compat-test-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
 
-const REFERENCE = `
-| Route | Guard | Request body | Response |
-| --- | --- | --- | --- |
-| \`PATCH /user\` | - | \`Rename\` | \`User\` |
-| \`GET /health\` | - | - | \`Record<string, string>\` |
+const OPENAPI = `
+paths:
+  /user:
+    patch:
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Rename' } } } }
+      responses:
+        "200": { content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        "401": { description: No token }
+  /health:
+    get:
+      responses: { "200": { description: Success } }
+`
 
-| Event | Payload |
-| --- | --- |
-| \`rejoin\` | - |
-| \`move\` | \`Move\` |
-| \`game:end\` | \`End\` |
+const ASYNCAPI = `
+channels:
+  game:
+    messages:
+      Emit.gameRejoin: { name: rejoin }
+      Emit.figureMove: { name: move }
+      Game.end: { name: 'game:end' }
 `
 
 const CONTRACT = `
@@ -39,7 +48,7 @@ const contract = (name, text) => {
 
 const change = (from, to) => {
   assert.ok(CONTRACT.includes(from))
-  const checks = typeChecks(rows(REFERENCE), rows(REFERENCE))
+  const checks = typeChecks(operations(OPENAPI, ASYNCAPI), operations(OPENAPI, ASYNCAPI))
   return breakingTypes(contract('old', CONTRACT), contract('new', CONTRACT.replace(from, to)), checks).map((p) => p.name)
 }
 
@@ -63,7 +72,12 @@ test('reports what an old tab does not send', () => {
   assert.deepEqual(change('Rename = { name: string', 'Rename = { name: string; title: string'), ['PATCH /user'])
 })
 
+test('reads routes and events from the specs', () => {
+  assert.deepEqual([...operations(OPENAPI, ASYNCAPI).keys()], ['PATCH /user', 'GET /health', 'rejoin', 'move', 'game:end'])
+  assert.equal(operations('', '').size, 0)
+})
+
 test('reads approvals only from their section', () => {
   const page = '| `move` | example |\n\n## Approved breaks\n\n| Name | Why |\n| --- | --- |\n| `game:end` | no tab uses it |\n'
-  assert.deepEqual([...approvals(page).keys()], ['game:end'])
+  assert.deepEqual([...approvals(page)], ['game:end'])
 })

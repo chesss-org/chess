@@ -36,6 +36,8 @@ We use an industry format where one fits, and our own where none does. A new kin
 | [State machines](state-machines.md) | Mermaid state diagrams, with a table of the states | Industry notation, our sections |
 | [Compatibility rules](compatibility.md) | A table of changes: the rule, and what checks it | Ours |
 | [context.yaml](../context.yaml) | Per topic: documents, flows, code, tests | Ours |
-| `MAP.md` files and the [API reference](reference/api.md) | Generated from the code | Ours |
+| [REST routes](reference/openapi.yaml) | [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0), generated from the code | Industry |
+| [Socket events](reference/asyncapi.yaml) | [AsyncAPI 3.0](https://www.asyncapi.com/docs/reference/specification/v3.0.0), generated from the code | Industry |
+| `MAP.md` files | Generated from the code | Ours |
 
 Cite a pull request rather than a commit: a squash or rebase removes commits.

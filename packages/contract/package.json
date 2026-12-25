@@ -20,6 +20,7 @@
     "compat": "node compat.mjs"
   },
   "devDependencies": {
-    "typescript": "~6.0.2"
+    "typescript": "~6.0.2",
+    "yaml": "^2.9.1"
   }
 }
