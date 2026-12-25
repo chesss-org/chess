@@ -12,7 +12,7 @@ Rules:
 - Mutate games only through `GameRepository.update(id, mutate)` with a side-effect-free `mutate`.
 - Proto changes: edit `packages/game-protocol/proto`, run `pnpm --filter @chess/game-protocol proto`, keep wire compatibility, never reuse field numbers.
 - Prisma schema changes: `pnpm --filter api generate`, then `pnpm --filter api exec prisma migrate dev --name <name>`.
-- Socket events, payloads and REST types live in `packages/contract` (backend-owned, additive changes only). Request DTO classes `implements` the contract type; response shapes must be compared by hand. List every contract change in your report.
+- Socket events, payloads and REST types live in `packages/contract` (backend-owned; every change follows `docs/compatibility.md`). Request DTO classes `implements` the contract type; response shapes must be compared by hand. List every contract change in your report.
 - No code comments, except one line for a rule the code itself cannot show.
 
 Before reporting, run from the repo root: `pnpm turbo run typecheck lint test:unit --filter=api --filter=game-svc --filter=backend-contract-tests --filter=@chess/backend-kit --filter=@chess/game-protocol --filter=@chess/contract`. Add or update tests in the package's `test/`, next to the existing tests for that area.

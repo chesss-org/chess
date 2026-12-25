@@ -49,9 +49,10 @@ pnpm --filter frontend dev                   # Fastify :3000 + Vite HMR; proxies
 pnpm --filter frontend lighthouse            # after build: first load size against docs/nfr/0001; needs Chrome
 pnpm --filter @chess/ui storybook            # Storybook on :6006
 pnpm turbo run build-storybook               # static Storybook (not part of build)
-pnpm --filter @chess/game-protocol proto      # buf lint + regenerate src/generated; then proto:breaking (compares with dev) must pass
+pnpm --filter @chess/game-protocol proto      # buf lint + regenerate src/generated; then `pnpm compat` must pass
 pnpm --filter api exec prisma migrate dev    # new migration; `pnpm --filter api generate` after editing the schema
 pnpm --filter game-svc views:rebuild         # after build: rebuild Redis read models from game snapshots; reads REDIS_URL from the shell, not .env
+pnpm compat                                  # finds contract and .proto changes that break open tabs or old pods; compares with origin/dev
 pnpm semgrep                                 # scan for insecure code, needs Docker; add `--severity WARNING` to see warnings too
 pnpm test:integration                        # recreates compose postgres-test/redis-test, then turbo test:integration; env from integration.env
 pnpm test:load                               # k6 plays games against core on :9200, fails when a limit of docs/nfr/0002 is exceeded
@@ -62,7 +63,7 @@ pnpm test:load                               # k6 plays games against core on :9
 | You changed | Do | Check |
 | --- | --- | --- |
 | A source file, REST route or socket event | `pnpm map`; add a note after the colon only if the name does not explain it | `pnpm map:check`, cost: `pnpm map:profile` |
-| An HTTP route, socket event, gRPC method, or the type it takes or returns | `pnpm reference` | `pnpm docs:check` |
+| An HTTP route, socket event, gRPC method, or the type it takes or returns | Follow [docs/compatibility.md](docs/compatibility.md), then `pnpm reference` | `pnpm compat`, `pnpm docs:check` |
 | A service, module, store or relationship | Edit `architecture/*.c4`; tag known problems `#defect`. Browse: `npx -y likec4@1.62.0 start architecture` | `pnpm model:check` |
 | Nothing yet: a decision that is costly to reverse is still open | Add `docs/rfc/NNNN-title.md` with the options, `status: draft`, then `accepted` or `rejected` | `pnpm docs:check` |
 | A decision that is costly to reverse | Add `docs/adr/NNNN-title.md`, list the [abstraction levels](docs/abstraction-levels.md) it changes, name the decisions it depends on, link its RFC in an `RFC:` line (or `RFC: none` and why), list it in [context.yaml](context.yaml) | `pnpm adr`, graph: `pnpm adr --graph` |

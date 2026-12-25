@@ -27,7 +27,7 @@
     "lint:fix": "eslint \"{src,test}/**/*.ts\" --fix",
     "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest --verbose",
     "proto": "buf lint && buf generate",
-    "proto:breaking": "buf breaking --against '../../.git#branch=dev,subdir=packages/game-protocol'"
+    "proto:breaking": "buf breaking --against '../../.git#ref=origin/dev,subdir=packages/game-protocol'"
   },
   "dependencies": {
     "@chess/contract": "workspace:*"

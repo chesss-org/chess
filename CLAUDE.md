@@ -14,6 +14,7 @@ Before changing code, find your topic in [context.yaml](context.yaml) and read w
 | Why is it built this way? | Decision records in [docs/adr/](docs/adr/). The discussion before a decision: [docs/rfc/](docs/rfc/) |
 | Which abstraction levels are there? | [docs/abstraction-levels.md](docs/abstraction-levels.md) |
 | What can be called: HTTP routes, socket events, gRPC methods? | Generated [API and event reference](docs/reference/api.md) |
+| How do we change an event or API without breaking open tabs? | [docs/compatibility.md](docs/compatibility.md) |
 | How should UI be reviewed? | [apps/frontend/CLAUDE.md](apps/frontend/CLAUDE.md) |
 | What must always be true for bets, payouts, top-ups, clocks and reconnects? | [docs/domain-rules.md](docs/domain-rules.md) |
 | Which states can a game, a bet and a payment be in? | [docs/state-machines.md](docs/state-machines.md) |
