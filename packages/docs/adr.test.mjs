@@ -1,22 +1,26 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { evaluate, graph, parse } from './adr.mjs'
+import { evaluate as evaluateWith, graph, levelNames, parse } from './adr.mjs'
 
+const LEVELS = levelNames('| Level | About |\n| --- | --- |\n| **service** | A |\n| **data access layer** | B |\n')
+const evaluate = (adrs) => evaluateWith(adrs, LEVELS)
 const adr = (id, status, dependsOn = [], supersedes = []) => ({
   id,
   title: `T${id}`,
   status,
+  levels: ['service'],
   dependsOn,
   supersedes,
 })
 const states = (adrs) => evaluate(adrs).adrs.map((a) => a.state)
 
 test('parses frontmatter and title', () => {
-  const text = '---\nstatus: accepted\ndepends-on: [0001, 0002]\nsupersedes: []\n---\n\n# 0003. Use X\n'
+  const text = '---\nstatus: accepted\nlevels: [service, data access layer]\ndepends-on: [0001, 0002]\nsupersedes: []\n---\n\n# 0003. Use X\n'
   assert.deepEqual(parse('0003-use-x.md', text), {
     id: '0003',
     title: 'Use X',
     status: 'accepted',
+    levels: ['service', 'data access layer'],
     dependsOn: ['0001', '0002'],
     supersedes: [],
   })
@@ -49,6 +53,13 @@ test('rejects broken links and inconsistent statuses', () => {
     [adr('0001', 'accepted'), adr('0002', 'accepted', [], ['0001'])],
   ]
   for (const adrs of failing) assert.notEqual(evaluate(adrs).errors.length, 0, JSON.stringify(adrs))
+})
+
+test('an ADR lists levels defined in the levels document', () => {
+  const errors = (levels) => evaluate([{ ...adr('0001', 'accepted'), levels }]).errors.join()
+  assert.equal(errors(['service', 'data access layer']), '')
+  assert.match(errors(['servise']), /level "servise" is not in/)
+  assert.match(errors([]), /needs a line "levels/)
 })
 
 test('draws reasons and replacements as different arrows', () => {

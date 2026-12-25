@@ -2,6 +2,7 @@
 question: Why do game commands travel over gRPC?
 status: accepted
 date: 2026-11-03
+levels: [service, contract]
 depends-on: [0001]
 supersedes: []
 ---

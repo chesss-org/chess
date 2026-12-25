@@ -23,7 +23,7 @@ Online chess app: pnpm workspaces and Turborepo, Node 24, default branch `main`.
 Outside packages:
 
 - `context.yaml`: what to read for each topic, across packages
-- `architecture/`: C4 model; `docs/`: RFCs, decision records, NFRs, design documents, API reference
+- `architecture/`: C4 model; `docs/`: architecture overview, abstraction levels, RFCs, decision records, NFRs, design documents, API reference
 - `load-tests/`: k6 script that plays games over sockets
 - `compose.yaml`: local Postgres and Redis; `integration.env`: test-only values
 - `turbo.json`: task graph; `pnpm-workspace.yaml`: pinned versions
@@ -65,7 +65,8 @@ pnpm test:load                               # k6 plays games against core on :9
 | An HTTP route, socket event, gRPC method, or the type it takes or returns | `pnpm reference` | `pnpm docs:check` |
 | A service, module, store or relationship | Edit `architecture/*.c4`; tag known problems `#defect`. Browse: `npx -y likec4@1.62.0 start architecture` | `pnpm model:check` |
 | Nothing yet: a decision that is costly to reverse is still open | Add `docs/rfc/NNNN-title.md` with the options, `status: draft`, then `accepted` or `rejected` | `pnpm docs:check` |
-| A decision that is costly to reverse | Add `docs/adr/NNNN-title.md`, name the decisions it depends on, link its RFC in an `RFC:` line (or `RFC: none` and why), list it in [context.yaml](context.yaml) | `pnpm adr`, graph: `pnpm adr --graph` |
+| A decision that is costly to reverse | Add `docs/adr/NNNN-title.md`, list the [abstraction levels](docs/abstraction-levels.md) it changes, name the decisions it depends on, link its RFC in an `RFC:` line (or `RFC: none` and why), list it in [context.yaml](context.yaml) | `pnpm adr`, graph: `pnpm adr --graph` |
+| A goal, a neighbour system, a service or store, how it is deployed, a big risk or a term | Update [docs/architecture.md](docs/architecture.md) | `pnpm docs:check` |
 | A quality the system must have, with a measurable limit | Add `docs/nfr/NNNN-title.md` with a `category` from ISO/IEC 25010:2023, list it in [context.yaml](context.yaml). No number, no NFR | `pnpm docs:check` |
 | Nothing yet: a task that needs a decision or touches several packages | Add `docs/design/NNNN-title.md`: link the decisions and NFRs, do not repeat them, then the plan. `status: draft`, `approved`, `done`. Not for bug fixes | `pnpm docs:check` |
 | A rule about bets, payouts, top-ups, clocks or reconnects, or a test that protects one | Update [docs/domain-rules.md](docs/domain-rules.md). A rule without a test needs a `Gap:` line | `pnpm docs:check` |
