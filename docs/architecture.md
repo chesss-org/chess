@@ -27,7 +27,7 @@ Chess is an online chess app. Players meet in a lobby and play with a clock, sig
 
 - One repository for all apps and packages, TypeScript in all of them.
 - Kubernetes manifests and Terraform live in two other repositories, `chess-gitops` and `chess-infra`. So a code change and its new env variable cannot ship in one step.
-- Old browser tabs and old pods run next to new ones during a rollout, so changes to a contract must be backward compatible.
+- Old browser tabs and old pods run next to new ones during a rollout, so changes to a contract must be backward compatible: [compatibility rules](compatibility.md).
 
 ## 3. Context & Scope
 
