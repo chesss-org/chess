@@ -3,6 +3,9 @@ import { join } from 'node:path'
 
 const STATUSES = ['proposed', 'accepted', 'superseded']
 
+// The level names are the bold cells of the table in docs/abstraction-levels.md.
+export const levelNames = (page) => [...page.matchAll(/^\| \*\*(.+?)\*\* \|/gm)].map((m) => m[1])
+
 export const parse = (file, text) => {
   const head = text.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? ''
   const field = (name) => head.match(new RegExp(`^${name}:(.*)$`, 'm'))?.[1].trim() ?? ''
@@ -11,12 +14,13 @@ export const parse = (file, text) => {
     id: file.slice(0, 4),
     title: text.match(/^# \d{4}\. (.+)$/m)?.[1].trim() ?? file,
     status: field('status'),
+    levels: field('levels').replace(/[[\]]/g, '').split(',').map((l) => l.trim()).filter(Boolean),
     dependsOn: ids('depends-on'),
     supersedes: ids('supersedes'),
   }
 }
 
-export const evaluate = (adrs) => {
+export const evaluate = (adrs, knownLevels) => {
   const errors = []
   const byId = new Map()
   const replacedBy = new Map()
@@ -26,6 +30,10 @@ export const evaluate = (adrs) => {
     if (byId.has(adr.id)) errors.push(`${adr.id}: number is used twice`)
     if (!STATUSES.includes(adr.status)) {
       errors.push(`${adr.id}: status "${adr.status}" is not one of ${STATUSES.join(', ')}`)
+    }
+    if (!adr.levels.length) errors.push(`${adr.id}: needs a line "levels: [...]"`)
+    for (const level of adr.levels) {
+      if (!knownLevels.includes(level)) errors.push(`${adr.id}: level "${level}" is not in docs/abstraction-levels.md`)
     }
     for (const ref of [...adr.dependsOn, ...adr.supersedes]) {
       if (!byId.has(ref) || ref === adr.id) errors.push(`${adr.id}: ${ref} is not an earlier ADR`)
@@ -69,17 +77,19 @@ export const graph = (adrs) =>
   ].join('\n')
 
 if (realpathSync(process.argv[1]) === import.meta.filename) {
-  const dir = join(import.meta.dirname, '../../docs/adr')
+  const docs = join(import.meta.dirname, '../../docs')
+  const dir = join(docs, 'adr')
   const result = evaluate(
     readdirSync(dir)
       .filter((f) => /^\d{4}-.+\.md$/.test(f))
       .map((f) => parse(f, readFileSync(join(dir, f), 'utf8'))),
+    levelNames(readFileSync(join(docs, 'abstraction-levels.md'), 'utf8')),
   )
   if (process.argv.includes('--graph')) {
     console.log(graph(result.adrs))
   } else {
     for (const a of result.adrs) {
-      console.log(`${a.id}  ${[a.state, a.note].filter(Boolean).join(' ')}  ${a.title}`)
+      console.log(`${a.id}  ${[a.state, a.note].filter(Boolean).join(' ')}  ${a.title}  [${a.levels.join(', ')}]`)
     }
   }
   if (result.errors.length) {

@@ -2,6 +2,7 @@
 question: Why is the game engine its own service?
 status: accepted
 date: 2026-10-10
+levels: [service, deployment]
 depends-on: []
 supersedes: []
 ---

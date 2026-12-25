@@ -26,6 +26,7 @@ test('reports each kind of problem', () => {
     [{ 'a/README.md': '# Readme\n' }, /a\/README\.md: unknown document type/],
     [{ 'docs/notes.md': '# Notes\n' }, /docs\/notes\.md: unknown document type/],
     [{ 'docs/adr/0001-x.md': '# 0001. X\n' }, /missing section "Decision Outcome"/],
+    [{ 'docs/architecture.md': '# Architecture\n' }, /missing section "12\. Glossary"/],
     [{ 'docs/nfr/0001-x.md': '# NFR-0001: X\n' }, /missing section "Acceptance criteria"/],
   ]
   for (const [docs, expected] of cases) assert.match(run(docs).join('\n'), expected)

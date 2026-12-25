@@ -2,13 +2,17 @@
 
 ## Documentation
 
+New to the project: read [docs/architecture.md](docs/architecture.md) first. It goes from the goals to the parts and links to everything below.
+
 Before changing code, find your topic in [context.yaml](context.yaml) and read what it lists. If it is not there, start from [MAP.md](MAP.md) and the map of the package it points to.
 
 | Question | Source |
 | --- | --- |
+| What is chess, and how is it built as a whole? | [docs/architecture.md](docs/architecture.md), in the arc42 format |
 | Where is the code, and how do I run it? | [MAP.md](MAP.md) |
 | How does it work: services, data, flows, delivery guarantees, known defects? | C4 model in [architecture/](architecture/): `model.c4` for parts and relationships, `views.c4` for flows |
 | Why is it built this way? | Decision records in [docs/adr/](docs/adr/). The discussion before a decision: [docs/rfc/](docs/rfc/) |
+| Which abstraction levels are there? | [docs/abstraction-levels.md](docs/abstraction-levels.md) |
 | What can be called: HTTP routes, socket events, gRPC methods? | Generated [API and event reference](docs/reference/api.md) |
 | How do we change an event or API without breaking open tabs? | [docs/compatibility.md](docs/compatibility.md) |
 | How should UI be reviewed? | [apps/frontend/CLAUDE.md](apps/frontend/CLAUDE.md) |

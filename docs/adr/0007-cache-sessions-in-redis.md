@@ -2,6 +2,7 @@
 question: Why are sign-in checks cached in Redis for 60 seconds?
 status: accepted
 date: 2026-12-23
+levels: [application logic, database, data access layer]
 depends-on: []
 supersedes: []
 ---

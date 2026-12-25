@@ -16,11 +16,28 @@ const ADR_SECTIONS = [
 const NFR_SECTIONS = ['Requirement', 'Acceptance criteria', 'How we check it']
 const RFC_SECTIONS = ['Problem', 'Proposal', 'Alternatives', 'Open questions']
 const DESIGN_SECTIONS = ['Goal', 'Decisions', 'Requirements', 'Design', 'Plan']
+// The section names of arc42, https://arc42.org/overview
+const ARC42_SECTIONS = [
+  '1. Introduction & Goals',
+  '2. Constraints',
+  '3. Context & Scope',
+  '4. Solution Strategy',
+  '5. Building Block View',
+  '6. Runtime View',
+  '7. Deployment View',
+  '8. Crosscutting Concepts',
+  '9. Architectural Decisions',
+  '10. Quality Requirements',
+  '11. Risks & Technical Debt',
+  '12. Glossary',
+]
 const RFC_LINE = /^RFC: (none, .+|\[\d{4}\]\(\.\.\/rfc\/\d{4}-[a-z0-9-]+\.md\).*)$/m
 // One question, so exactly one question mark, at the end.
 const QUESTION = /^---\n(?:.*\n)*?question: ([^?\n]+\?)\n(?:.*\n)*?---\n/
 const TYPES = [
   { match: /^docs\/standard\.md$/ },
+  { match: /^docs\/architecture\.md$/, sections: ARC42_SECTIONS },
+  { match: /^docs\/abstraction-levels\.md$/ },
   { match: /^\.claude\//, free: true },
   { match: /^docs\/adr\/\d{4}-[a-z0-9-]+\.md$/, sections: ADR_SECTIONS, inContext: true, rfcLine: true },
   { match: /^docs\/nfr\/\d{4}-[a-z0-9-]+\.md$/, sections: NFR_SECTIONS, inContext: true },

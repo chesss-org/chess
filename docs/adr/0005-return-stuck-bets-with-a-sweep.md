@@ -2,6 +2,7 @@
 question: Why does a periodic sweep return stuck bets?
 status: accepted
 date: 2026-12-23
+levels: [deployment, application logic, data access layer]
 depends-on: [0004]
 supersedes: []
 ---

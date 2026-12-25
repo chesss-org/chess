@@ -2,6 +2,7 @@
 question: Why is a top-up credited from the webhook, once per session?
 status: accepted
 date: 2026-12-23
+levels: [system, application logic, data access layer, schema]
 depends-on: []
 supersedes: []
 ---

@@ -2,6 +2,7 @@
 question: Why do users, games and matches have different kinds of ids?
 status: accepted
 date: 2026-12-23
+levels: [contract, database, schema]
 depends-on: [0001]
 supersedes: []
 ---
