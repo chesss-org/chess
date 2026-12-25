@@ -22,17 +22,20 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24.x
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile --filter @chess/docs
       - name: Update the maps
         run: node packages/docs/map.mjs
-      - name: Update the API reference
+      - name: Update the OpenAPI and AsyncAPI specs
         run: node packages/docs/reference.mjs
       - uses: stefanzweifel/git-auto-commit-action@v7
         with:
           commit_message: Update generated docs
-          file_pattern: '**/MAP.md docs/reference/api.md'
+          file_pattern: '**/MAP.md docs/reference/*.yaml'
 
   verify:
     runs-on: ubuntu-latest
@@ -41,15 +44,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24.x
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile --filter @chess/docs
       - name: Update the generated docs before checking dev
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
         run: node packages/docs/map.mjs && node packages/docs/reference.mjs
       - name: Maps match the code and fit the token budget
         run: node packages/docs/map.mjs --check --profile
-      - name: API reference matches the code
+      - name: OpenAPI and AsyncAPI specs are valid and match the code
         if: always()
         run: node packages/docs/reference.mjs --check
       - name: Documents, links and file paths

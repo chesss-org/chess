@@ -46,7 +46,6 @@ const TYPES = [
   { match: /^docs\/domain-rules\.md$/, inContext: true },
   { match: /^docs\/compatibility\.md$/, inContext: true },
   { match: /^docs\/state-machines\.md$/, inContext: true },
-  { match: /^docs\/reference\/api\.md$/ },
   { match: /(^|\/)CLAUDE\.md$/, manyQuestions: true },
   { match: /(^|\/)MAP\.md$/ },
 ]

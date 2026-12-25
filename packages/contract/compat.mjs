@@ -3,12 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import ts from 'typescript'
+import { parse } from 'yaml'
 
 // Compares the contract with the one in BASE, as an open tab would see it. The rules: docs/compatibility.md
 const ROOT = resolve(import.meta.dirname, '../..')
 const BASE = 'origin/dev'
 const CONTRACT = 'packages/contract/src'
-const REFERENCE = 'docs/reference/api.md'
+const OPENAPI = 'docs/reference/openapi.yaml'
+const ASYNCAPI = 'docs/reference/asyncapi.yaml'
 const RULES = 'docs/compatibility.md'
 const OPTIONS = {
   strict: true,
@@ -19,31 +21,41 @@ const OPTIONS = {
   moduleResolution: ts.ModuleResolutionKind.Bundler,
 }
 
-// Name -> the other cells, for every table row that starts with a name in backticks.
-export const rows = (markdown) =>
-  new Map([...markdown.matchAll(/^\| `([^`]+)` \| (.+) \|$/gm)].map(([, name, cells]) => [name, cells.split(' | ')]))
+// The names in backticks that start a row of the table.
+export const approvals = (page) =>
+  new Set([...(page.split('\n## Approved breaks\n')[1] ?? '').matchAll(/^\| `([^`]+)` \|/gm)].map((m) => m[1]))
 
-export const approvals = (page) => rows(page.split('\n## Approved breaks\n')[1] ?? '')
+const typeOf = (part) => part?.content?.['application/json'].schema.$ref.split('/').pop()
 
-const inSide = (side, cell) => cell.replaceAll('`', '').replace(/\b(?!Record\b)[A-Z]\w*/g, (type) => `${side}.${type}`)
+// Route or event name -> the contract types of a route's body and reply.
+export const operations = (openapi, asyncapi) => {
+  const routes = Object.entries(parse(openapi)?.paths ?? {}).flatMap(([path, methods]) =>
+    Object.entries(methods).map(([method, { requestBody, responses }]) => {
+      const success = Object.keys(responses).find((status) => status.startsWith('2'))
+      return [`${method.toUpperCase()} ${path}`, { body: typeOf(requestBody), reply: typeOf(responses[success]) }]
+    }),
+  )
+  const messages = Object.values(parse(asyncapi)?.channels.game.messages ?? {}).map(({ name }) => [name, {}])
+  return new Map([...routes, ...messages])
+}
+
+const inSide = (side, type) => (type ? `${side}.${type}` : 'undefined')
 
 // Each check says: a value of type `from` must work where `to` is expected.
-export const typeChecks = (oldRows, newRows) =>
-  [...oldRows].flatMap(([name, [, oldBody, oldReply]]) => {
-    if (!newRows.has(name) || name.includes('.')) return []
+export const typeChecks = (oldOperations, newOperations) =>
+  [...oldOperations].flatMap(([name, old]) => {
+    const current = newOperations.get(name)
+    if (!current) return []
     const isRoute = name.includes(' /')
     if (!isRoute) {
       const isSent = name.includes(':')
       const payload = (side) => `Parameters<${side}.${isSent ? 'ServerToClientEvents' : 'ClientToServerEvents'}['${name}']>`
       return [{ name, from: payload(isSent ? 'New' : 'Old'), to: payload(isSent ? 'Old' : 'New') }]
     }
-    const [, newBody, newReply] = newRows.get(name)
     return [
-      { name, from: inSide('Old', oldBody), to: inSide('New', newBody) },
-      { name, from: inSide('New', newReply), to: inSide('Old', oldReply) },
-    ]
-      .filter(({ to }) => to !== '-')
-      .map((check) => ({ ...check, from: check.from === '-' ? 'undefined' : check.from }))
+      { name, from: inSide('Old', old.body), to: inSide('New', current.body) },
+      { name, from: inSide('New', current.reply), to: inSide('Old', old.reply) },
+    ].filter(({ to }) => to !== 'undefined')
   })
 
 const reason = (message) => {
@@ -82,15 +94,16 @@ const checkoutContract = (dir) => {
 
 if (realpathSync(process.argv[1]) === import.meta.filename) {
   const read = (path) => readFileSync(join(ROOT, path), 'utf8')
-  // The rules page is missing in BASE only until its first merge.
+  // A file is missing in BASE only until its first merge.
   const readBase = (path) => (git('ls-tree', '--name-only', BASE, path) ? git('show', `${BASE}:${path}`) : '')
-  const [oldRows, newRows] = [rows(readBase(REFERENCE)), rows(read(REFERENCE))]
+  const oldOperations = operations(readBase(OPENAPI), readBase(ASYNCAPI))
+  const newOperations = operations(read(OPENAPI), read(ASYNCAPI))
   const [oldApproved, approved] = [approvals(readBase(RULES)), approvals(read(RULES))]
 
   const dir = mkdtempSync(join(tmpdir(), 'contract-'))
   try {
-    const removed = [...oldRows.keys()].filter((name) => !newRows.has(name)).map((name) => ({ name, reason: 'removed or renamed' }))
-    const changed = breakingTypes(checkoutContract(dir), join(ROOT, CONTRACT, 'index'), typeChecks(oldRows, newRows))
+    const removed = [...oldOperations.keys()].filter((name) => !newOperations.has(name)).map((name) => ({ name, reason: 'removed or renamed' }))
+    const changed = breakingTypes(checkoutContract(dir), join(ROOT, CONTRACT, 'index'), typeChecks(oldOperations, newOperations))
     // An approval counts once: a row that is already in BASE allows nothing.
     const problems = [...removed, ...changed].filter(({ name }) => !approved.has(name) || oldApproved.has(name))
     if (problems.length) {
@@ -98,7 +111,7 @@ if (realpathSync(process.argv[1]) === import.meta.filename) {
       console.error(`These changes break open tabs or running pods. What to do instead: ${RULES}`)
       process.exitCode = 1
     } else {
-      console.log(`${oldRows.size} routes, events and methods still work for clients of ${BASE}`)
+      console.log(`${oldOperations.size} routes and events still work for clients of ${BASE}`)
     }
   } finally {
     rmSync(dir, { recursive: true, force: true })

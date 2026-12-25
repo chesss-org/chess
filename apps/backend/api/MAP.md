@@ -95,7 +95,7 @@ Outside `src/`: `prisma/` (data model in `schema.prisma`, migrations, `seed.ts -
 
 ## REST routes
 
-What each route and event takes and returns: [API and event reference](../../../docs/reference/api.md).
+What each route takes and returns: [openapi.yaml](../../../docs/reference/openapi.yaml).
 
 <!-- map:routes src ../../../packages/backend-kit/src/health -->
 - POST /auth/login/email -> AuthController.emailLogin
@@ -119,7 +119,7 @@ What each route and event takes and returns: [API and event reference](../../../
 
 ## Socket events
 
-Client to server, namespace `/game`. Handshake: `connection.provider.ts`. Server to client: names in `packages/contract/src/socket/events.ts`, sent by `socket.notifier.ts` here and `socket.publisher.ts` in game-svc.
+Client to server, namespace `/game`. Payloads: [asyncapi.yaml](../../../docs/reference/asyncapi.yaml). Handshake: `connection.provider.ts`. Server to client: names in `packages/contract/src/socket/events.ts`, sent by `socket.notifier.ts` here and `socket.publisher.ts` in game-svc.
 
 <!-- map:events src -->
 - create -> GameGateway.createGame [IsBalanceEnough]: times in ms, bet in cents; `lobby:added` to all

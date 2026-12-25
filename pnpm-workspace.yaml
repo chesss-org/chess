@@ -6,6 +6,7 @@ allowBuilds:
   '@bufbuild/buf': true
   '@parcel/watcher': true
   '@prisma/engines': true
+  '@scarf/scarf': false
   bcrypt: true
   esbuild: true
   prisma: true

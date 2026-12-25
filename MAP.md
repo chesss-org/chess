@@ -23,7 +23,7 @@ Online chess app: pnpm workspaces and Turborepo, Node 24, default branch `main`.
 Outside packages:
 
 - `context.yaml`: what to read for each topic, across packages
-- `architecture/`: C4 model; `docs/`: architecture overview, abstraction levels, RFCs, decision records, NFRs, design documents, API reference
+- `architecture/`: C4 model; `docs/`: architecture overview, abstraction levels, RFCs, decision records, NFRs, design documents, OpenAPI and AsyncAPI specs
 - `load-tests/`: k6 script that plays games over sockets
 - `compose.yaml`: local Postgres and Redis; `integration.env`: test-only values
 - `turbo.json`: task graph; `pnpm-workspace.yaml`: pinned versions
@@ -52,6 +52,7 @@ pnpm turbo run build-storybook               # static Storybook (not part of bui
 pnpm --filter @chess/game-protocol proto      # buf lint + regenerate src/generated; then `pnpm compat` must pass
 pnpm --filter api exec prisma migrate dev    # new migration; `pnpm --filter api generate` after editing the schema
 pnpm --filter game-svc views:rebuild         # after build: rebuild Redis read models from game snapshots; reads REDIS_URL from the shell, not .env
+npx -y @redocly/cli@2.99.0 build-docs docs/reference/openapi.yaml -o /tmp/api.html  # REST routes as a web page; for socket events, paste asyncapi.yaml into studio.asyncapi.com
 pnpm compat                                  # finds contract and .proto changes that break open tabs or old pods; compares with origin/dev
 pnpm semgrep                                 # scan for insecure code, needs Docker; add `--severity WARNING` to see warnings too
 pnpm test:integration                        # recreates compose postgres-test/redis-test, then turbo test:integration; env from integration.env
