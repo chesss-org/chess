@@ -70,4 +70,6 @@ Every pod reads every held bet each minute. With 5,000 bet games and 4 pods that
 
 ## More Information
 
+RFC: [0005](../rfc/0005-how-stuck-bets-return.md), written after the decision.
+
 Revisit when: the game history consumer falls more than a minute behind. Then skip games whose `ended` event is still waiting, instead of relying on time.

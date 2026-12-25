@@ -6,6 +6,7 @@
 /.dockerignore @danyla1203
 /CLAUDE.md @danyla1203
 /MAP.md @danyla1203
+/context.yaml @danyla1203
 /.github/ @danyla1203
 /apps/backend/ @danyla1203
 /packages/contract/ @danyla1203

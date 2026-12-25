@@ -7,7 +7,7 @@ supersedes: []
 
 # 0001. Split game-svc out of api
 
-Recorded retrospectively on 2026-12-22 from commit `31ac9f4`. Git shows what was decided, not why.
+Recorded retrospectively on 2026-12-22 from commit `31ac9f4`. Git shows what was decided, not why. Danylo gave the reason on 2026-12-24.
 
 ## Context and Problem Statement
 
@@ -15,7 +15,7 @@ One backend held REST, sockets, game history, game rules, clocks and live game s
 
 ## Decision Drivers
 
-- TODO: why was the split worth it?
+- Scaling: the game engine must scale separately from REST, sockets and history
 
 ## Considered Options
 
@@ -24,7 +24,7 @@ One backend held REST, sockets, game history, game rules, clocks and live game s
 
 ## Decision Outcome
 
-Chosen: option 2, because TODO.
+Chosen: option 2, because game-svc can then get more pods without scaling the rest.
 
 api keeps REST, the Socket.IO gateway, game history and Postgres. game-svc owns the rules, clocks and live game state in Redis.
 
@@ -40,5 +40,7 @@ api keeps REST, the Socket.IO gateway, game history and Postgres. game-svc owns 
 `apps/backend/api` and `apps/backend/game-svc` build separate images in `ci.yml`.
 
 ## More Information
+
+RFC: [0001](../rfc/0001-where-the-game-engine-lives.md), written after the decision.
 
 Revisit when: TODO.

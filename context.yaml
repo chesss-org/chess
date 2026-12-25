@@ -1,0 +1,100 @@
+# What to read before working on a topic. Read only the topic you need.
+# docs: why and how well. flows: views in architecture/views.c4. code and tests: where to start.
+# Two levels and one item per line, checked by `pnpm docs:check`.
+
+service-boundary:
+  docs:
+    - docs/adr/0001-split-game-svc-from-api.md
+    - docs/adr/0002-commands-over-grpc.md
+    - docs/adr/0006-choose-ids-by-who-creates-them.md
+  flows:
+    - createGame
+  code:
+    - packages/game-protocol/proto/chess/game/v1/game.proto
+    - apps/backend/api/src/gateway/game.client.ts
+    - apps/backend/game-svc/src/transport/game.grpc.controller.ts
+  tests:
+    - apps/backend/contract-tests/test/grpc.int-test.ts
+
+gameplay:
+  docs:
+    - docs/nfr/0002-fast-moves-under-load.md
+  flows:
+    - makeMove
+    - clockTimeout
+    - gameEnd
+  code:
+    - apps/backend/game-svc/src/domain/
+    - apps/backend/game-svc/src/game/game.service.ts
+    - apps/frontend/src/vm/game/
+  tests:
+    - apps/backend/game-svc/test/game-entity/
+    - load-tests/game.js
+
+lobby-and-sockets:
+  docs:
+    - docs/nfr/0002-fast-moves-under-load.md
+  flows:
+    - socketConnect
+    - rejoin
+    - createGame
+    - joinGame
+  code:
+    - packages/contract/src/socket/
+    - apps/backend/api/src/gateway/game.gateway.ts
+    - apps/backend/game-svc/src/transport/socket.publisher.ts
+    - apps/frontend/src/vm/lobby.vm.ts
+  tests:
+    - apps/backend/api/test/gateway/connection.int-test.ts
+    - apps/backend/contract-tests/test/socket.publisher.int-test.ts
+
+bets-and-payments:
+  docs:
+    - docs/adr/0003-credit-stripe-session-once.md
+    - docs/adr/0004-hold-bets-at-game-start.md
+    - docs/adr/0005-return-stuck-bets-with-a-sweep.md
+  flows:
+    - joinGame
+    - gameEnd
+    - topUp
+  code:
+    - apps/backend/api/src/bets/
+    - apps/backend/api/src/payments/
+    - apps/backend/api/src/gateway/join.service.ts
+    - apps/backend/api/src/game-history/
+    - apps/backend/api/prisma/schema.prisma
+  tests:
+    - apps/backend/api/test/gateway/bets.int-test.ts
+    - apps/backend/api/test/payments/
+
+sign-in:
+  docs:
+    - docs/adr/0006-choose-ids-by-who-creates-them.md
+    - docs/adr/0007-cache-sessions-in-redis.md
+  flows:
+    - login
+    - googleOAuth
+    - socketConnect
+  code:
+    - apps/backend/api/src/auth/
+    - apps/backend/api/src/gateway/connection.provider.ts
+    - apps/frontend/src/vm/session.vm.ts
+  tests:
+    - apps/backend/api/test/auth/
+    - apps/backend/api/test/token/
+
+first-load:
+  docs:
+    - docs/nfr/0001-fast-first-load.md
+  code:
+    - apps/frontend/vite.config.ts
+    - apps/frontend/server/main.ts
+  tests:
+    - apps/frontend/lighthouserc.yml
+
+ci-and-docs:
+  docs:
+    - docs/nfr/0003-no-known-insecure-code.md
+  code:
+    - .github/workflows/
+    - packages/docs/

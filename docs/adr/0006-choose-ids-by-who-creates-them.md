@@ -74,6 +74,8 @@ The range fits JavaScript's safe integers and gRPC's `int64`, and makes a match 
 
 ## More Information
 
+RFC: [0006](../rfc/0006-which-ids-to-use.md), written after the decision.
+
 Revisit when:
 
 - Anonymous games are saved, or anonymous players keep their games after signing up.

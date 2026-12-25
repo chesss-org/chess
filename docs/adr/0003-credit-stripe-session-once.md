@@ -79,6 +79,8 @@ At scale this path is not a bottleneck: a top-up is one short transaction that t
 
 ## More Information
 
+RFC: [0003](../rfc/0003-when-to-credit-a-top-up.md), written after the decision.
+
 Next step worth taking: a periodic job that lists paid sessions in Stripe and credits the missing ones. The unique key already makes it safe to run next to the webhook.
 
 Revisit when: refunds, subscriptions or delayed payment methods are added.
