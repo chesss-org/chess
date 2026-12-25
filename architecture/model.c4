@@ -242,7 +242,7 @@ model {
       }
       cache = dataset 'HTTP cache' {
         technology 'Keyv'
-        description 'user:<id>:<path> responses, 60 s'
+        description 'user:<id>:<path> responses and session:<id>:<deviceId> sign-in checks, 60 s'
       }
     }
   }
@@ -278,6 +278,8 @@ model {
   gameSvc -[uses]-> contract 'socket events'
   gameProtocol -[uses]-> contract 'payload types'
 
+  player -[sync]-> thirdParty.stripe 'pays'
+  player -[sync]-> thirdParty.google 'gives consent'
   player -[sync]-> frontend 'uses' {
     technology 'HTTPS'
   }

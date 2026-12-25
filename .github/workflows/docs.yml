@@ -37,6 +37,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24.x
@@ -48,9 +50,15 @@ jobs:
       - name: Documents, links and file paths
         if: always()
         run: node packages/docs/docs.mjs
+      - name: Commits, events, env variables, limits and web links
+        if: always()
+        run: node packages/docs/facts.mjs
       - name: Decision graph
         if: always()
         run: node packages/docs/adr.mjs
       - name: C4 model matches the code
         if: always()
         run: node packages/docs/model.mjs
+      - name: Topics that need a review (only warns)
+        if: always()
+        run: node packages/docs/stale.mjs

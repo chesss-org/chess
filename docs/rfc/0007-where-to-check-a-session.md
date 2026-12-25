@@ -1,4 +1,5 @@
 ---
+question: Where do we check a session?
 status: accepted
 date: 2026-12-24
 ---

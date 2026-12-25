@@ -1,4 +1,5 @@
 ---
+question: When does a bet leave the balance?
 status: accepted
 date: 2026-12-24
 ---

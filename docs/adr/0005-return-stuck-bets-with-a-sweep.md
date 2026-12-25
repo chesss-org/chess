@@ -1,4 +1,5 @@
 ---
+question: Why does a periodic sweep return stuck bets?
 status: accepted
 date: 2026-12-23
 depends-on: [0004]
