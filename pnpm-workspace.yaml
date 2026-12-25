@@ -6,10 +6,12 @@ allowBuilds:
   '@bufbuild/buf': true
   '@parcel/watcher': true
   '@prisma/engines': true
+  '@scarf/scarf': false
   bcrypt: true
   esbuild: true
   prisma: true
   protobufjs: true
+# A second copy of either breaks tracing or socket types.
 overrides:
   '@opentelemetry/api': 1.9.1
   socket.io: 4.8.3

@@ -31,6 +31,7 @@ export function connectGrpc(
   port: number | string = process.env.GRPC_PORT ?? DEFAULT_GRPC_PORT,
 ): INestMicroservice {
   const grpc = app.connectMicroservice<GrpcOptions>(grpcServerOptions(port), {
+    // Without this Nest ignores the interceptor and filter added below.
     deferInitialization: true,
   });
   grpc.useGlobalInterceptors(new DeadlineInterceptor());

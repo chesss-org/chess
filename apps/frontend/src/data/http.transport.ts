@@ -28,7 +28,10 @@ export class Http {
     });
     const text = await res.text();
     try {
-      return text ? JSON.parse(text) : ({} as Failable<T>);
+      const data: Failable<T> = text ? JSON.parse(text) : {};
+      // The body of a 500 has a message but no error.
+      if (!res.ok) data.error ??= res.statusText || 'Request failed';
+      return data;
     } catch {
       return { error: res.statusText || 'Bad response' } as Failable<T>;
     }

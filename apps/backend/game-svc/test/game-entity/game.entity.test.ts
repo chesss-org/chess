@@ -181,6 +181,39 @@ describe('Game entity (unit)', () => {
       expect(g.turnStartedAt).toBe(0);
     });
   });
+  describe('turn after a check', () => {
+    const cases: [string, [string, string][]][] = [
+      [
+        'the checking piece can be captured',
+        [
+          ['pawn5', 'e4'],
+          ['pawn3', 'c5'],
+          ['B2', 'b5'],
+          ['pawn1', 'a6'],
+          ['B2', 'd7'],
+        ],
+      ],
+      [
+        'the check comes from a knight',
+        [
+          ['K1', 'c3'],
+          ['pawn1', 'a6'],
+          ['K1', 'd5'],
+          ['pawn1', 'a5'],
+          ['K1', 'f6'],
+        ],
+      ],
+    ];
+    test.each(cases)('should pass when %s', (_, moves) => {
+      const g = startedGame();
+      for (const [figure, cell] of moves) {
+        g.makeTurn(g.activePlayer().userId, figure, cell);
+      }
+      expect(g.process.store.shah?.shachedSide).toBe('b');
+      expect(g.activePlayer().side).toBe('b');
+      expect(g.moves.at(-1).side).toBe('w');
+    });
+  });
   describe('snapshot', () => {
     it('should survive a JSON round trip', () => {
       const g = startedGame(generateConfig('w', 50), 0);

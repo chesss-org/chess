@@ -79,15 +79,15 @@ views {
     title 'Backend / 4 Flows / Connection / Socket connect'
     chess.frontend.gameSocket -> chess.core.gateway 'connect /game ?Authorization=<access JWT>'
     chess.core.gateway -> chess.core.auth 'checkoutUserSession(id, deviceId)' {
-      notes 'Defect: reads payload.userId, user JWT carries id. Invalid or missing token gives an anonymous client with a random id in [0, 100000)'
+      notes 'Session looked up by id and deviceId of a user JWT; an anonymous token has neither and keeps its negative id. An invalid or missing token gives a new anonymous client with a random negative id'
     }
     chess.core.auth -> chess.postgres.sessions 'find session'
     chess.core.gateway -> chess.frontend.gameSocket 'user:anon-token (anonymous only)'
     chess.core.gateway -> chess.core.gameRead 'userGame(userId)'
-    chess.core.gameRead -> chess.redis.readViews 'HGET view:user:<id>'
+    chess.core.gameRead -> chess.redis.readViews 'HGETALL view:user:<id>'
     chess.core.gateway -> chess.frontend.gameSocket 'game:pending-one {gameId} (if in a game)'
     chess.core.gateway -> chess.core.gameRead 'lobby()'
-    chess.core.gameRead -> chess.redis.readViews 'HGETALL view:lobby'
+    chess.core.gameRead -> chess.redis.readViews 'HVALS view:lobby'
     chess.core.gateway -> chess.frontend.gameSocket 'lobby:update'
   }
 
@@ -97,8 +97,9 @@ views {
     chess.frontend.gameSocket -> chess.core.gateway 'rejoin'
     chess.core.gateway -> chess.core.gameClient 'pendingGame'
     chess.core.gameClient -> chess.gameSvc.grpc 'Pending(client)'
-    chess.gameSvc.grpc -> chess.redis.gameState 'load snapshot'
-    chess.core.gameClient <- chess.gameSvc.grpc 'PendingGame or 404'
+    chess.gameSvc.repository -> chess.redis.readViews 'HGET view:user:<id> gameId'
+    chess.gameSvc.repository -> chess.redis.gameState 'load snapshot'
+    chess.core.gameClient <- chess.gameSvc.grpc 'PendingReply, empty if no active game (gateway then answers 404)'
     chess.core.gateway -> chess.frontend.gameSocket 'game:init-data (board, side, clock)'
     chess.core.gateway -> chess.redis.socketBus 'game:player-reconnected to game:<id>'
   }
@@ -117,19 +118,23 @@ views {
     chess.gameSvc.service -> chess.gameSvc.publisher 'created'
     chess.gameSvc.publisher -> chess.redis.socketBus 'socketsJoin game:<id>, lobby:added to all'
     chess.core.gameClient <- chess.gameSvc.grpc '{id, matchId}'
-    chess.core.gateway -> chess.frontend.gameSocket 'ack {id}'
   }
 
   dynamic view joinGame {
     variant sequence
     title 'Backend / 4 Flows / Game / Join a game'
     chess.frontend.gameSocket -> chess.core.gateway 'join {gameId}'
-    chess.core.gateway -> chess.postgres.users 'IsBalanceEnough'
+    chess.core.gateway -> chess.core.gameRead 'lobbyGame: bet and creator'
+    chess.core.gateway -> chess.core.bets 'hold the bet of both players (bet > 0 needs auth)'
+    chess.core.bets -> chess.postgres.users 'tx: HeldBet rows, balance -= bet if balance >= bet' {
+      notes '409 if a player is short or another join is in progress. Released if the game does not start'
+    }
     chess.core.gateway -> chess.core.gameClient 'joinGame'
     chess.core.gameClient -> chess.gameSvc.grpc 'Join'
-    chess.gameSvc.grpc -> chess.gameSvc.service 'connectToGame'
+    chess.gameSvc.grpc -> chess.gameSvc.commands 'handle(join)'
+    chess.gameSvc.commands -> chess.gameSvc.service 'connectToGame'
     chess.gameSvc.service -> chess.gameSvc.domain 'addPlayer (opposite side), start (turnStartedAt = now)' {
-      notes '404 if not in lobby, 409 if already a player'
+      notes 'GameService answers 404 if not in lobby, 409 if already a player'
     }
     chess.gameSvc.service -> chess.gameSvc.repository 'update (CAS)'
     chess.gameSvc.repository -> chess.redis.indexes 'lobby -> active, add deadline'
@@ -188,7 +193,7 @@ views {
     chess.core.history -> chess.postgres.games 'Serializable tx: Game, UserInGame' {
       notes 'Skipped when a player is anonymous. P2002 on matchId means duplicate'
     }
-    chess.core.history -> chess.postgres.users 'settle bet'
+    chess.core.history -> chess.postgres.users 'return held bets, settle bet'
     chess.core.history -> chess.core.user 'UserCache.invalidate(both players)'
     chess.core.history -> chess.redis.events 'XACK'
   }
@@ -224,11 +229,12 @@ views {
     chess.core.payments -> thirdParty.stripe 'create Checkout session (fixed price, metadata.clientId)'
     chess.frontend.http <- chess.core.payments '{url}'
     player -> thirdParty.stripe 'pay'
-    thirdParty.stripe -> chess.core.payments 'webhook checkout.session.completed' {
-      notes 'Defect: no dedupe on event or session id, a retry credits twice'
-    }
+    thirdParty.stripe -> chess.core.payments 'webhook checkout.session.completed'
     chess.core.payments -> thirdParty.stripe 'retrieve session, payment_status paid'
-    chess.core.payments -> chess.postgres.payments 'tx: balance += amount_total, Payment row'
-    chess.core.payments -> chess.core.user 'UserCache.invalidate'
+    chess.core.payments -> chess.core.user 'topUpBalance'
+    chess.core.user -> chess.postgres.payments 'tx: balance += amount_total, Payment row' {
+      notes 'stripeSessionId is unique: a repeated webhook changes nothing and gets a 200'
+    }
+    chess.core.user -> chess.redis.cache 'invalidate'
   }
 }

@@ -16,7 +16,9 @@ export class UserService {
 
   public async create(createUserDto: CreateUserDto): Promise<Tokens> {
     const confirmation = await this.model.findConfirmation(createUserDto.email);
-    if (!confirmation) throw new ConflictException('Confirm email first');
+    if (!confirmation?.isConfirmed) {
+      throw new ConflictException('Confirm email first');
+    }
 
     const user = await this.model.findProfileByEmail(createUserDto.email);
     if (user) throw new ConflictException('User already exists');
@@ -93,10 +95,14 @@ export class UserService {
     return user;
   }
 
-  public async topUpBalance(id: number, amount: number) {
-    const result = await this.model.updateUserBalance(id, amount);
+  public async topUpBalance(
+    id: number,
+    amount: number,
+    stripeSessionId: string,
+  ): Promise<boolean> {
+    const credited = await this.model.topUpBalance(id, amount, stripeSessionId);
     await this.cache.invalidate(id);
-    return result;
+    return credited;
   }
 
   public async getUserInvoices(id: number) {

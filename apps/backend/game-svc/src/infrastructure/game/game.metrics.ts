@@ -65,7 +65,7 @@ export class GameMetrics {
   public gameEnded(game: Game, reason: GameEnd): void {
     const rated = game.players.every((pl) => pl.authorized);
     this.ended.add(1, { 'chess.game.end_reason': reason, rated });
-    if (rated && game.config.bet > 0 && reason !== GameEnd.draw) {
+    if (rated && game.config.bet > 0 && game.winner) {
       this.betVolume.add(game.config.bet);
     }
   }

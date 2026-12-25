@@ -19,6 +19,7 @@ services:
 
   redis:
     image: redis:8.10
+    # AOF is required: live games and stream entries exist only in Redis.
     command: ['redis-server', '--appendonly', 'yes']
     ports:
       - '127.0.0.1:6379:6379'
@@ -67,6 +68,17 @@ services:
       - '127.0.0.1:3001:3000'
       - '127.0.0.1:4317:4317'
       - '127.0.0.1:4318:4318'
+
+  k6:
+    profiles: [load]
+    image: grafana/k6:2.4.0
+    command: ['run', '/repo/load-tests/game.js']
+    environment:
+      # Plain ws: k6 and core run on the same machine.
+      CORE_URL: ${CORE_URL:-ws://host.docker.internal:9200} # nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
+      GAMES_PER_SECOND:
+    extra_hosts: ['host.docker.internal:host-gateway']
+    volumes: ['.:/repo:ro']
 
 volumes:
   postgres:

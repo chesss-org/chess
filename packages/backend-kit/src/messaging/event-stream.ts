@@ -46,6 +46,15 @@ type Subscription = {
   loop?: Promise<void>;
 };
 
+const parseEvent = (raw: string): IntegrationEvent | null => {
+  try {
+    const event = JSON.parse(raw) as IntegrationEvent | null;
+    return event?.type ? event : null;
+  } catch {
+    return null;
+  }
+};
+
 @Injectable()
 export class EventStream implements OnApplicationShutdown {
   private readonly subscriptions: Subscription[] = [];
@@ -219,7 +228,16 @@ export class EventStream implements OnApplicationShutdown {
     deliveries: number,
   ): Promise<void> {
     const raw = fields[1];
-    const event = JSON.parse(raw) as IntegrationEvent;
+    const event = parseEvent(raw);
+    if (!event) {
+      this.logger.error(
+        `Malformed event ${id} for ${sub.group}, moved to the dead stream`,
+        undefined,
+        EventStream.name,
+      );
+      await this.deadLetter(sub, id, raw, 'Malformed event');
+      return;
+    }
     if (event.type !== sub.type) {
       await this.redis.xack(RedisKeys.events, sub.group, id);
       return;
@@ -254,25 +272,7 @@ export class EventStream implements OnApplicationShutdown {
             EventStream.name,
           );
           if (dead) {
-            await this.redis
-              .multi()
-              .xadd(
-                RedisKeys.deadEvents,
-                'MAXLEN',
-                '~',
-                DEAD_STREAM_MAXLEN,
-                '*',
-                'message',
-                raw,
-                'group',
-                sub.group,
-                'id',
-                id,
-                'error',
-                (err as Error).message,
-              )
-              .xack(RedisKeys.events, sub.group, id)
-              .exec();
+            await this.deadLetter(sub, id, raw, (err as Error).message);
           }
         } finally {
           span.end();
@@ -283,5 +283,32 @@ export class EventStream implements OnApplicationShutdown {
         }
       },
     );
+  }
+
+  private async deadLetter(
+    sub: Subscription,
+    id: string,
+    raw: string,
+    error: string,
+  ): Promise<void> {
+    await this.redis
+      .multi()
+      .xadd(
+        RedisKeys.deadEvents,
+        'MAXLEN',
+        '~',
+        DEAD_STREAM_MAXLEN,
+        '*',
+        'message',
+        raw,
+        'group',
+        sub.group,
+        'id',
+        id,
+        'error',
+        error,
+      )
+      .xack(RedisKeys.events, sub.group, id)
+      .exec();
   }
 }

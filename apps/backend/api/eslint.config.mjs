@@ -70,32 +70,10 @@ export default backendConfig(import.meta.dirname, {
           { allow: { dependency: { relationship: { to: 'internal' } } } },
           {
             disallow: {
-              to: {
-                module: { origin: 'local' },
-                element: { isUnknown: true },
-              },
-            },
-            message:
-              '{{ dependency.source }} is outside the api architecture: apps never import each other.',
-          },
-          {
-            disallow: {
               dependency: { source: ['@chess/*/src/**', '@chess/*/dist/**'] },
             },
             message:
               'Import @chess/* packages by their entry, not src/ or dist/.',
-          },
-          {
-            disallow: {
-              to: external([
-                'frontend',
-                'frontend/**',
-                'game-svc',
-                'game-svc/**',
-              ]),
-            },
-            message:
-              'Apps never import each other; share code through @chess/* packages.',
           },
           {
             from: element('infra'),
@@ -140,6 +118,28 @@ export default backendConfig(import.meta.dirname, {
               'Repositories are the bottom layer: no services or controllers.',
           },
           ...rolePolicies,
+          {
+            disallow: {
+              to: {
+                module: { origin: 'local' },
+                element: { isUnknown: true },
+              },
+            },
+            message:
+              '{{ dependency.source }} is outside the api architecture: apps never import each other.',
+          },
+          {
+            disallow: {
+              to: external([
+                'frontend',
+                'frontend/**',
+                'game-svc',
+                'game-svc/**',
+              ]),
+            },
+            message:
+              'Apps never import each other; share code through @chess/* packages.',
+          },
         ],
       },
     ],

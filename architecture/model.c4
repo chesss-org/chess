@@ -8,10 +8,10 @@ model {
 
     stripe = external 'Stripe' {
       technology 'stripe SDK, HTTPS, signed webhooks'
-      description 'Balance top-up. core creates a Checkout session, the player pays on Stripe, Stripe calls the webhook, core credits the balance'
+      description 'Balance top-up. core creates a Checkout session, the player pays on Stripe, Stripe calls the webhook, core credits the balance. The price id is fixed in StripeService'
       metadata {
         calledBy 'core.payments; frontend redirects the player'
-        config 'STRIPE_KEY, STRIPE_SECRET, STRIPE_WEBHOOK_SECRET, STRIPE_CHECKOUT_SESSION_SUCCESS_URL, STRIPE_CHECKOUT_SESSION_CANCEL_URL'
+        config 'STRIPE_SECRET, STRIPE_WEBHOOK_SECRET, STRIPE_CHECKOUT_SESSION_SUCCESS_URL, STRIPE_CHECKOUT_SESSION_CANCEL_URL'
         ifDown 'top-up fails; games and login keep working'
       }
     }
@@ -50,17 +50,20 @@ model {
       }
       vms = component 'View models' {
         technology '@preact/signals-core'
-        description 'AppVm: Session, Lobby, Auth, Profile, Notifications. GameVm per game: Board, Clock (10 Hz projection), Chat'
+        description 'AppVm: Session, Lobby, Auth, Profile, Notifications. GameVm per game visit: Board, Clock (10 Hz projection of the server clock), Chat'
         link ../apps/frontend/src/vm
       }
       http = component 'REST repositories' {
         technology 'fetch, Bearer token'
-        description 'AuthRepository, UserRepository, PaymentsRepository, TokenStore'
+        description 'AuthRepository, UserRepository, PaymentsRepository, TokenStore. SessionVm refreshes the tokens once if GET /user fails'
         link ../apps/frontend/src/data
+        metadata {
+          storage 'localStorage: accessToken, refreshToken, anon-token (anonymous socket identity), anon-games (finished games of an anonymous player; mates are missing, because mate sends no game:end)'
+        }
       }
       gameSocket = component 'GameSocket' {
         technology 'socket.io-client, websocket only'
-        description 'Namespace /game, access token in handshake query Authorization'
+        description 'Namespace /game, access or anonymous token in handshake query Authorization. 5 reconnection attempts; emits are volatile, so they are dropped while disconnected'
         link ../apps/frontend/src/data/game-socket.transport.ts
       }
 
@@ -76,7 +79,7 @@ model {
 
       auth = component 'Auth' {
         technology 'JWT HS256, bcrypt, googleapis'
-        description 'AuthController, AuthService, TokenService, AuthGuard. Sessions per user and device, refresh rotation'
+        description 'AuthController, AuthService, TokenService, AuthGuard (user tokens only, sessions cached for 60 s). One session per user and device, refresh rotation'
         link ../apps/backend/api/src/auth
       }
       user = component 'User' {
@@ -90,7 +93,7 @@ model {
       }
       gateway = component 'GameGateway' {
         technology 'Socket.IO namespace /game'
-        description 'ConnectionPatchProvider, ClientStore, IsBalanceEnough guard, SocketNotifier, RedisIoAdapter'
+        description 'ConnectionPatchProvider, ClientStore, IsBalanceEnough guard, JoinService (holds bets, then starts the game), SocketNotifier, RedisIoAdapter'
         link ../apps/backend/api/src/gateway
       }
       gameClient = component 'GameClient' {
@@ -102,8 +105,12 @@ model {
         description 'Reads lobby and per-user views written by game-svc'
         link ../apps/backend/api/src/game-read
       }
+      bets = component 'Bets' {
+        description 'BetsModel holds the bet of both players from join to game end. StuckBetsService looks every 60 s for held bets without a running game and returns them on the second sighting'
+        link ../apps/backend/api/src/bets
+      }
       history = component 'Game history' {
-        description 'GameHistoryConsumer (group history), GameHistoryModel: idempotent save, bet settlement'
+        description 'GameHistoryConsumer (group history), GameHistoryModel: idempotent save, bet settlement. Saves only games where both players are signed in'
         link ../apps/backend/api/src/game-history
       }
       health = component 'Health' {
@@ -112,10 +119,17 @@ model {
       }
 
       gateway -[sync]-> gameClient 'game commands'
-      gateway -[sync]-> gameRead 'lobby, active game on connect'
+      gateway -[sync]-> gameRead 'lobby on connect, user game on connect and disconnect'
+      gateway -[sync]-> bets 'hold on join, release if the game did not start'
+      gateway -[sync]-> user 'UserCache.invalidate'
+      history -[sync]-> bets 'returnBets'
+      bets -[sync]-> gameRead 'running games, to find stuck bets'
+      bets -[sync]-> user 'UserCache.invalidate'
       gateway -[sync]-> auth 'checkoutUserSession on connect'
       history -[sync]-> user 'UserCache.invalidate'
       payments -[sync]-> user 'topUpBalance'
+      payments -[sync]-> auth 'AuthGuard'
+      user -[sync]-> auth 'AuthGuard, createSession on signup'
     }
 
     gameSvc = app 'game-svc' {
@@ -138,8 +152,11 @@ model {
       }
       domain = component 'Game aggregate' {
         technology 'custom engine'
-        description 'Game (lobby, active, ended, cancelled), GameProcess move rules, clocks, domain events'
+        description 'Game (lobby, active, ended, cancelled), GameProcess move rules with castling, en passant and promotion, mate and stalemate by searching for a legal move, clocks. Domain events stay in-process and are dropped when a CAS save retries. In code shah means check'
         link ../apps/backend/game-svc/src/domain/game
+        metadata {
+          notImplemented 'threefold repetition, 50-move rule, insufficient material, a timer for players who disconnect and never return'
+        }
       }
       repository = component 'GameRepository' {
         technology 'Lua SAVE_GAME'
@@ -147,16 +164,16 @@ model {
         link ../apps/backend/game-svc/src/infrastructure/game/game.repository.ts
       }
       clock = component 'GameClock' {
-        description 'Every 1 s the lease holder ends overdue games. Lease {chess}:clock:leader, 3 s'
+        description 'Every 1 s the lease holder ends overdue games. Lease {chess}:clock:leader, 3 s. Clients count down on their own from the clock in game events; only the server ends games'
         link ../apps/backend/game-svc/src/infrastructure/game/game-clock.service.ts
       }
       publisher = component 'SocketEventPublisher' {
         technology '@socket.io/redis-emitter'
-        description 'Maps domain events to socket events for rooms game:<id> and user:<id>'
+        description 'Maps domain events to socket events for rooms game:<id> and user:<id>. Mate sends only game:board-update, no game:end'
         link ../apps/backend/game-svc/src/transport/socket.publisher.ts
       }
       adapter = component 'GameAdapter' {
-        description 'Maps the Game aggregate to contract DTOs returned over gRPC: InitedGameData, PlainBoardState, winner and draw results'
+        description 'Maps the Game aggregate to contract DTOs: InitedGameData (gRPC Pending and game:init-data), winner and draw results (game:end)'
         link ../apps/backend/game-svc/src/game/game.adapter.ts
       }
       projections = component 'Read-model projections' {
@@ -170,7 +187,9 @@ model {
       service -[sync]-> repository 'create, update(CAS)'
       service -[sync]-> publisher 'publish events'
       service -[sync]-> adapter 'map to DTOs'
-      repository -[sync]-> projections 'lobbyView inside SAVE_GAME'
+      repository -[sync]-> projections 'lobbyView, saved by SAVE_GAME'
+      publisher -[sync]-> adapter 'init data, winner and draw results'
+      publisher -[sync]-> projections 'lobbyView for lobby:added'
       clock -[sync]-> repository 'dueDeadlines'
       clock -[sync]-> service 'endByTimeout'
     }
@@ -184,10 +203,13 @@ model {
         description 'User: balance, winningBalance (cents)'
       }
       sessions = dataset 'sessions' {
-        description 'Auth: refresh token per user and device, about 17 days. Confirmation'
+        description 'Auth: refresh token per user and device (delete then create, no unique constraint), about 17 days. Confirmation'
       }
       payments = dataset 'payments' {
         description 'Payment rows from Stripe top-ups'
+      }
+      heldBets = dataset 'held bets' {
+        description 'HeldBet: one row per player of a running game with a bet'
       }
       games = dataset 'game history' {
         description 'Game (matchId unique), UserInGame (side, isWinner, balanceChange)'
@@ -195,8 +217,8 @@ model {
     }
 
     redis = store 'Redis' {
-      technology 'Redis 8, AOF, keys under hash tag {chess}'
-      description 'Live game state, read models, messaging, cache. One cluster slot by design'
+      technology 'Redis 8, AOF, game keys under hash tag {chess}'
+      description 'Live game state, read models, messaging, cache. Game, view, stream and lease keys share one cluster slot by design; HTTP cache keys do not'
 
       gameState = dataset 'game state' {
         description 'game:<id> hash data + version, TTL 600 s after end. game:seq'
@@ -209,7 +231,7 @@ model {
       }
       events = dataset 'event stream' {
         technology 'Redis Streams'
-        description '{chess}:events, MAXLEN ~100000, dead letter {chess}:events:dead'
+        description '{chess}:events, MAXLEN ~100000 ACKED, dead letter {chess}:events:dead. Only entries acked by every group are trimmed, so a stopped consumer loses nothing but the stream grows'
       }
       socketBus = dataset 'socket bus' {
         technology 'pub/sub'
@@ -220,7 +242,7 @@ model {
       }
       cache = dataset 'HTTP cache' {
         technology 'Keyv'
-        description 'user:<id>:<path> responses'
+        description 'user:<id>:<path> responses and session:<id>:<deviceId> sign-in checks, 60 s'
       }
     }
   }
@@ -256,13 +278,15 @@ model {
   gameSvc -[uses]-> contract 'socket events'
   gameProtocol -[uses]-> contract 'payload types'
 
+  player -[sync]-> thirdParty.stripe 'pays'
+  player -[sync]-> thirdParty.google 'gives consent'
   player -[sync]-> frontend 'uses' {
     technology 'HTTPS'
   }
-  http -[sync]-> core.auth 'login, refresh, OAuth, signup' {
+  http -[sync]-> core.auth 'login, logout, refresh, OAuth, email verification' {
     technology 'REST /api/auth'
   }
-  http -[sync]-> core.user 'profile, games, invoices, rename' {
+  http -[sync]-> core.user 'signup, profile, games, invoices, rename' {
     technology 'REST /api/user'
   }
   http -[sync]-> core.payments 'checkout session' {
@@ -276,9 +300,10 @@ model {
   core.gameClient -[sync]-> gameSvc.grpc 'game commands' {
     technology 'gRPC unary, dns:///game-svc-grpc:50051'
     metadata {
-      delivery 'at-most-once'
+      delivery 'up to 2 attempts; may run twice if the connection drops after game-svc got the call'
       idempotent 'false'
-      timeout '5s'
+      timeout '5s; a command already running when it passes can still commit'
+      errors '400, 403, 404 and 409 reach the player as they are, everything else as Internal server error'
       retry 'UNAVAILABLE only, max 2 attempts'
     }
   }
@@ -287,10 +312,13 @@ model {
     technology 'Lua SAVE_GAME'
   }
   gameSvc.repository -[sync]-> redis.indexes 'lobby, active, deadlines'
-  gameSvc.repository -[sync]-> redis.readViews 'lobby and user views'
+  gameSvc.repository -[sync]-> redis.readViews 'write lobby and user views, find the game of a user'
   gameSvc.repository -[async]-> redis.events 'XADD game.v1.ended' {
     technology 'outbox in the same Lua script'
   }
+  gameSvc.grpc -[sync]-> redis 'health ping'
+  core.health -[sync]-> redis 'ping'
+  core.health -[sync]-> postgres 'SELECT 1'
   gameSvc.clock -[sync]-> redis.lease 'acquire, renew'
   gameSvc.publisher -[async]-> redis.socketBus 'PUBLISH socket events' {
     metadata {
@@ -302,39 +330,45 @@ model {
     technology '@socket.io/redis-adapter'
     metadata {
       delivery 'at-most-once'
-      recovery 'client sends rejoin'
+      recovery 'core rejoins the room on connect; full state only after the player opens the pending game (rejoin)'
     }
   }
   core.gateway -[sync]-> redis.socketBus 'fetchSockets, cross-pod rooms'
   core.gameRead -[sync]-> redis.readViews 'read'
+  core.gameRead -[sync]-> redis.indexes 'which games are active'
   redis.events -[async]-> core.history 'XREADGROUP group history' {
     technology 'EventStream, BLOCK 2 s, XAUTOCLAIM 30 s'
     metadata {
       delivery 'at-least-once'
       idempotent 'true, unique Game.matchId'
-      deadLetter 'after 5 deliveries'
+      deadLetter 'after 5 deliveries, a malformed entry at once'
     }
   }
   core.user -[sync]-> redis.cache 'cache GET responses'
+  core.auth -[sync]-> redis.cache 'cache sessions, 60 s, dropped on logout'
 
-  core.auth -[sync]-> postgres.users 'find, create'
-  core.auth -[sync]-> postgres.sessions 'create, rotate, check on every request'
-  core.user -[sync]-> postgres.users 'profile, rename, balance'
-  core.payments -[sync]-> postgres.payments 'insert with balance increment'
-  core.gateway -[sync]-> postgres.users 'IsBalanceEnough: balance >= bet'
+  core.auth -[sync]-> postgres.users 'find by email or name'
+  core.auth -[sync]-> postgres.sessions 'create, rotate, check on connect and on a guarded request that misses the cache'
+  core.user -[sync]-> postgres.users 'create, profile, rename, balance'
+  core.user -[sync]-> postgres.sessions 'read Confirmation on signup, must be confirmed'
+  core.user -[sync]-> postgres.games 'game list'
+  core.user -[sync]-> postgres.payments 'insert with balance increment, invoice list'
+  core.gateway -[sync]-> postgres.users 'IsBalanceEnough on create: balance >= bet'
   core.history -[sync]-> postgres.games 'Serializable tx: Game, UserInGame'
-  core.history -[sync]-> postgres.users 'settle bet: winner winningBalance += bet, loser balance -= bet' {
-    #defect
-  }
+  core.bets -[sync]-> postgres.users 'hold: balance -= bet if balance >= bet; release: balance += bet'
+  core.bets -[sync]-> postgres.heldBets 'insert on hold, delete on release'
+  core.history -[sync]-> postgres.heldBets 'delete at game end'
+  core.history -[sync]-> postgres.users 'settle bet: return held bets, then winner winningBalance += bet, loser balance -= bet'
 
   core.auth -[sync]-> thirdParty.google 'exchange code, read email'
   core.payments -[sync]-> thirdParty.stripe 'create Checkout session'
   thirdParty.stripe -[async]-> core.payments 'webhook checkout.session.completed' {
-    #defect
     metadata {
       delivery 'at-least-once'
-      idempotent 'false, a retry credits twice'
+      idempotent 'true, by unique Payment.stripeSessionId'
     }
   }
-  core.auth -[sync]-> thirdParty.sendgrid 'verification mail'
+  core.auth -[sync]-> thirdParty.sendgrid 'verification mail' {
+    #notImplemented
+  }
 }

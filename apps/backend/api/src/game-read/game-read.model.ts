@@ -14,6 +14,18 @@ export class GameReadModel {
       .sort((a, b) => a.id - b.id);
   }
 
+  public async lobbyGame(gameId: number): Promise<LobbyView | null> {
+    const entry = await this.redis.hget(RedisKeys.lobbyView, String(gameId));
+    return entry ? (JSON.parse(entry) as LobbyView) : null;
+  }
+
+  // The subset of the given games that is being played now.
+  public async runningGames(gameIds: number[]): Promise<Set<number>> {
+    if (gameIds.length === 0) return new Set();
+    const active = await this.redis.smismember(RedisKeys.active, gameIds);
+    return new Set(gameIds.filter((_, i) => active[i] === 1));
+  }
+
   public async userGame(userId: number): Promise<UserView | null> {
     const view = await this.redis.hgetall(RedisKeys.userView(userId));
     if (!view.gameId) return null;

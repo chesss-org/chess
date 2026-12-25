@@ -100,6 +100,7 @@ export class ChessTable extends LitElement {
 
   declare columns: TableColumn[];
   declare rows: TableRow[];
+  // Rendered in this shadow root: only chess-* elements, text or inline SVG look right.
   declare cell: (row: TableRow, key: string) => unknown;
   declare rowKey: (row: TableRow) => unknown;
   declare empty: string;

@@ -37,6 +37,19 @@ describe('UserService', () => {
         new ConflictException('Confirm email first'),
       );
     });
+    it('should refuse an email whose code was never entered', async () => {
+      const email = faker.internet.email();
+      await prisma.confirmation.create({ data: { email, code: '12345' } });
+      const dto = {
+        email,
+        password: faker.internet.password(),
+        name: faker.internet.username(),
+        deviceId: faker.string.nanoid(8),
+      };
+      await expect(service.create(dto)).rejects.toThrow(
+        new ConflictException('Confirm email first'),
+      );
+    });
     it('should throw Conflict err if confirmation exist and user is missing', async () => {
       const { email } = await prisma.user.findFirst({
         include: { confirmation: true },
@@ -119,7 +132,7 @@ describe('UserService', () => {
         },
       },
     });
-    await service.topUpBalance(user.id, 666);
+    await service.topUpBalance(user.id, 666, faker.string.uuid());
     const newUserBalance = (
       await prisma.user.findFirst({
         where: { id: user.id },

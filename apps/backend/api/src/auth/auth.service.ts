@@ -1,9 +1,11 @@
 import {
   BadRequestException as BadRequest,
   ConflictException as Conflict,
+  Inject,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { CACHE_MANAGER, Cache } from '@nestjs/cache-manager';
 import bcrypt from 'bcrypt';
 import { EmailLoginDto, NameLoginDto } from './dto';
 import { AuthModel } from './auth.model';
@@ -11,6 +13,12 @@ import { TokenService } from './tokens/token.service';
 import { InternalAuthorizedUserFields } from '../user/entities';
 import { Tokens } from './tokens/token.entity';
 import { ConfigService } from '@nestjs/config';
+import type { GoogleOauthResponse } from '@chess/contract';
+
+const SESSION_CACHE_MS = 60_000;
+
+const sessionKey = (id: number, deviceId: string) =>
+  `session:${id}:${deviceId}`;
 
 @Injectable()
 export class AuthService {
@@ -18,6 +26,7 @@ export class AuthService {
     private tokenService: TokenService,
     private model: AuthModel,
     private config: ConfigService,
+    @Inject(CACHE_MANAGER) private cache: Cache,
   ) {}
 
   public async sendVerificationMail(
@@ -95,6 +104,17 @@ export class AuthService {
     return { ...auth.user, deviceId: auth.deviceId };
   }
 
+  public cachedUserSession(
+    id: number,
+    deviceId: string,
+  ): Promise<InternalAuthorizedUserFields> {
+    return this.cache.wrap(
+      sessionKey(id, deviceId),
+      () => this.checkoutUserSession(id, deviceId),
+      SESSION_CACHE_MS,
+    );
+  }
+
   public async login(loginData: NameLoginDto | EmailLoginDto): Promise<Tokens> {
     const user =
       'email' in loginData
@@ -116,14 +136,19 @@ export class AuthService {
   }
   public async logout(id: number, deviceId: string) {
     await this.model.deleteSessionByUserId(id, deviceId);
+    await this.cache.del(sessionKey(id, deviceId));
   }
 
-  public async googleOAuth(code: string) {
+  public async googleOAuth(code: string): Promise<GoogleOauthResponse> {
     const { email } = await this.tokenService.getGoogleUser(code);
     const user = await this.model.findUserByEmail(email);
     if (!user) {
       const confirmation = await this.model.findConfirmation(email);
-      if (!confirmation) await this.model.createConfirmation(-1, email, true);
+      if (!confirmation) {
+        await this.model.createConfirmation(-1, email, true);
+      } else if (!confirmation.isConfirmed) {
+        await this.model.confirmConfirmation(email);
+      }
       return { message: 'ok', email, action: 'user:created' };
     } else {
       const tokens = await this.tokenService.getPair(

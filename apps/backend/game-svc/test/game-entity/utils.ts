@@ -1,4 +1,4 @@
-import { Cell, Figure, Figures } from '../../src/domain/game/entities/game';
+import { Cell, Figure } from '../../src/domain/game/entities/game';
 
 /**
  *
@@ -28,21 +28,6 @@ export const emptyBoard = (): {
   opponent: Map<Figure, Cell>;
 } => {
   return { board: new Map(), opponent: new Map() };
-};
-
-/**
- *
- * @param board
- * @param opponent
- * @description This function return mock for process.getBoard
- */
-export const gameBoardFabric = (board: Figures, opponent: Figures) => {
-  return () => {
-    return {
-      board,
-      opponent,
-    };
-  };
 };
 
 /**

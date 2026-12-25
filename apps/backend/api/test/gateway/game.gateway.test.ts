@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { GameGateway } from '../../src/gateway/game.gateway';
 import { GameClient } from '../../src/gateway/game.client';
+import { JoinService } from '../../src/gateway/join.service';
 import { ConnectionPatchProvider } from '../../src/gateway/connection.provider';
 import { ClientStore } from '../../src/gateway/client.store';
 import { GatewayMetrics } from '../../src/gateway/gateway.metrics';
@@ -52,6 +53,7 @@ describe('GameGateway (unit)', () => {
         GameGateway,
         ClientStore,
         { provide: GameClient, useValue: games },
+        { provide: JoinService, useValue: { join: games.joinGame } },
         { provide: GameReadModel, useValue: views },
         { provide: SocketNotifier, useValue: notifier },
         { provide: GatewayMetrics, useValue: metrics },

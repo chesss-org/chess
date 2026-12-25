@@ -1,4 +1,4 @@
-import { IsEnum, IsNumber } from 'class-validator';
+import { IsEnum, IsInt, IsNumber, Min } from 'class-validator';
 import type { CreateGame } from '@chess/contract';
 
 enum Side {
@@ -17,6 +17,7 @@ export class CreateGameDto implements CreateGame {
   @IsNumber()
   timeIncrement: number;
 
-  @IsNumber()
+  @IsInt()
+  @Min(0)
   bet: number;
 }

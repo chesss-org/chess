@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package chess.game.v1;
 
+// Never reuse or renumber a field: add a new one, then run proto:breaking.
+
 service GameCommands {
   rpc Create(CreateRequest) returns (CreateReply);
   rpc Join(InGameRequest) returns (JoinReply);
@@ -59,6 +61,7 @@ message Turn {
   int64 game_id = 1;
   string figure = 2;
   string cell = 3;
+  optional string promotion = 4;
 }
 
 message MoveRequest {

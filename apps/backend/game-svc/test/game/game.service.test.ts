@@ -183,6 +183,30 @@ describe('GameService (unit)', () => {
       expect(stored.winner.userId).toBe(1);
       expect(repo.outbox[0].payload).toMatchObject({ reason: GameEnd.mate });
     });
+    it('makeTurn should end the game in a draw on stalemate', async () => {
+      const game = await startGame();
+      jest.spyOn(GameProcess.prototype, 'makeTurn').mockReturnValueOnce({
+        shah: null,
+        strike: null,
+        mate: null,
+        stalemate: true,
+      });
+
+      await service.makeTurn(game.id, 1, {
+        gameId: game.id,
+        figure: 'Q',
+        cell: 'h5',
+      });
+
+      expect(publisher.types().slice(-2)).toStrictEqual(['moved', 'ended']);
+      const stored = await repo.get(game.id);
+      expect(stored.status).toBe('ended');
+      expect(stored.winner).toBeNull();
+      expect(repo.outbox[0].payload).toMatchObject({
+        reason: GameEnd.stalemate,
+        isDraw: true,
+      });
+    });
   });
 
   describe('moves', () => {

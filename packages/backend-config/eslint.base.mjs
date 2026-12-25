@@ -45,6 +45,7 @@ export const roleFiles = {
   ],
 };
 
+// Boundaries take no eslint-disable: add a policy or a role suffix instead.
 export const rolePolicies = [
   {
     from: { file: { isUnknown: true } },
@@ -85,6 +86,7 @@ export const backendConfig = (tsconfigRootDir, ...extra) =>
         '@typescript-eslint/interface-name-prefix': 'off',
         '@typescript-eslint/explicit-function-return-type': 'off',
         '@typescript-eslint/explicit-module-boundary-types': 'off',
+        // consistent-type-imports stays off: a type-only import of a constructor parameter breaks Nest injection.
         '@typescript-eslint/no-explicit-any': 'off',
         '@typescript-eslint/no-unsafe-assignment': 'off',
         '@typescript-eslint/no-unsafe-member-access': 'off',
@@ -127,6 +129,20 @@ export const backendConfig = (tsconfigRootDir, ...extra) =>
         'no-return-assign': 'error',
         'no-param-reassign': ['warn', { props: false }],
         'max-classes-per-file': ['error', 1],
+      },
+    },
+    {
+      files: ['src/main.ts'],
+      rules: {
+        'no-restricted-syntax': [
+          'error',
+          {
+            selector:
+              "Program > :first-child:not(ImportDeclaration[source.value='@chess/backend-kit/otel'])",
+            message:
+              'Import @chess/backend-kit/otel first: modules loaded before it are not instrumented.',
+          },
+        ],
       },
     },
     ...extra,

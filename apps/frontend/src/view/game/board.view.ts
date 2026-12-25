@@ -1,9 +1,15 @@
 import { html } from 'lit';
-import type { Side } from '@chess/contract';
+import type { PromotionPiece, Side } from '@chess/contract';
 import type { BoardVm } from '../../vm/game/board.vm.ts';
 import { View } from '../base.view.ts';
 
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+const PROMOTIONS: Record<PromotionPiece, string> = {
+  Q: 'queen',
+  R: 'rook',
+  B: 'bishop',
+  K: 'knight',
+};
 const RANKS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 export class AppBoard extends View {
@@ -13,6 +19,21 @@ export class AppBoard extends View {
   };
   declare vm: BoardVm;
   declare side: Side;
+
+  private promotionPicker() {
+    return html`<div
+      class="absolute inset-0 z-10 m-auto flex size-fit rounded bg-stone-300 shadow-lg"
+    >
+      ${Object.entries(PROMOTIONS).map(
+        ([piece, name]) =>
+          html`<button
+            class="figure size-20 cursor-pointer hover:bg-slate-400 ${piece} ${this.side}"
+            aria-label=${`Promote to ${name}`}
+            @click=${() => this.vm.promote(piece as PromotionPiece)}
+          ></button>`,
+      )}
+    </div>`;
+  }
 
   render() {
     const board = this.vm.board.value;
@@ -32,7 +53,7 @@ export class AppBoard extends View {
                 : side === shah?.shachedSide && figure === 'Kn'
                   ? 'bg-red-500 shadow-lg shadow-inner shadow-red-950'
                   : color;
-            const piece = figure ? `${figure.replace(/\d/, '')} ${side}` : '';
+            const piece = figure ? `${figure.replace(/\d+/, '')} ${side}` : '';
             return html`<div
               class="figure flex size-20 items-center justify-center ${background} ${piece}"
               @click=${() => this.vm.click(cell)}
@@ -48,8 +69,9 @@ export class AppBoard extends View {
           })}
         </div>`,
     );
-    return html`<div class="flex flex-col">
+    return html`<div class="relative flex flex-col">
       ${this.side === 'w' ? rows.reverse() : rows}
+      ${this.vm.promotion.value ? this.promotionPicker() : null}
     </div>`;
   }
 }

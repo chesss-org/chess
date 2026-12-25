@@ -62,14 +62,27 @@ model User {
   confirmationId Int            @unique
   confirmation   Confirmation   @relation(fields: [confirmationId], references: [id])
   payment        Payment[]
+  heldBets       HeldBet[]
 }
 
 model Payment {
-  id          Int      @id @default(autoincrement())
-  userId      Int
-  user        User     @relation(fields: [userId], references: [id])
-  topUpAmount Int
-  date        DateTime @default(now()) @db.Timestamptz()
+  id              Int      @id @default(autoincrement())
+  userId          Int
+  user            User     @relation(fields: [userId], references: [id])
+  topUpAmount     Int
+  // Null for payments saved before this column existed.
+  stripeSessionId String?  @unique
+  date            DateTime @default(now()) @db.Timestamptz()
+}
+
+// A bet taken from the balance while the game runs. gameId is the live game id in Redis, not Game.id.
+model HeldBet {
+  gameId Int
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+  amount Int
+
+  @@id([gameId, userId])
 }
 
 model LobbyMessage {

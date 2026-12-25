@@ -1,0 +1,578 @@
+# Generated from the code by `pnpm reference`; do not edit.
+asyncapi: 3.0.0
+info:
+  title: chess socket events
+  version: 1.0.0
+  description: "Written from the side of the server: it receives what the browser emits. Transport: Socket.IO. The token goes into the `Authorization` query parameter of the handshake."
+defaultContentType: application/json
+channels:
+  game:
+    address: /game
+    description: Socket.IO namespace
+    messages:
+      Emit.createGame:
+        name: create
+        payload:
+          $ref: "#/components/schemas/CreateGame"
+      Emit.gameJoin:
+        name: join
+        payload:
+          $ref: "#/components/schemas/ConnectToGame"
+      Emit.gameRejoin:
+        name: rejoin
+      Emit.figureMove:
+        name: move
+        payload:
+          $ref: "#/components/schemas/Turn"
+      Emit.pushMessage:
+        name: chat-message
+        payload:
+          $ref: "#/components/schemas/SendChatMessage"
+      Emit.addTime:
+        name: add_time
+        payload:
+          $ref: "#/components/schemas/GameRef"
+      Emit.surrender:
+        name: surrender
+        payload:
+          $ref: "#/components/schemas/GameRef"
+      Emit.drawPropose:
+        name: draw_propose
+        payload:
+          $ref: "#/components/schemas/GameRef"
+      Emit.drawReject:
+        name: draw_reject
+        payload:
+          $ref: "#/components/schemas/GameRef"
+      Emit.drawAccept:
+        name: draw_accept
+        payload:
+          $ref: "#/components/schemas/GameRef"
+      Emit.leave:
+        name: leave
+      User.anonymousToken:
+        name: user:anon-token
+        payload:
+          $ref: "#/components/schemas/AnonymousTokenPayload"
+      Lobby.update:
+        name: lobby:update
+        payload:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameData"
+      Lobby.added:
+        name: lobby:added
+        payload:
+          $ref: "#/components/schemas/GameData"
+      Lobby.removed:
+        name: lobby:removed
+        payload:
+          $ref: "#/components/schemas/GameRef"
+      Game.pendingGame:
+        name: game:pending-one
+        payload:
+          $ref: "#/components/schemas/GameRef"
+      Game.init:
+        name: game:init-data
+        payload:
+          $ref: "#/components/schemas/InitedGameData"
+      Game.boardUpdate:
+        name: game:board-update
+        payload:
+          $ref: "#/components/schemas/BoardUpdate"
+      Game.message:
+        name: game:chat-message
+        payload:
+          $ref: "#/components/schemas/ChatMessage"
+      Game.drawPropose:
+        name: game:draw_propose
+        payload:
+          $ref: "#/components/schemas/DrawAgreement"
+      Game.rejectDraw:
+        name: game:draw_rejected
+        payload:
+          $ref: "#/components/schemas/DrawAgreement"
+      Game.addTime:
+        name: game:add-time
+        payload:
+          $ref: "#/components/schemas/ClockState"
+      Game.end:
+        name: game:end
+        payload:
+          $ref: "#/components/schemas/GameEndPayload"
+      Game.playerDiconnected:
+        name: game:opponent-disconnected
+        payload:
+          $ref: "#/components/schemas/OpponentPresence"
+      Game.playerReconected:
+        name: game:player-reconnected
+        payload:
+          $ref: "#/components/schemas/OpponentPresence"
+operations:
+  fromBrowser:
+    action: receive
+    channel:
+      $ref: "#/channels/game"
+    messages:
+      - $ref: "#/channels/game/messages/Emit.createGame"
+      - $ref: "#/channels/game/messages/Emit.gameJoin"
+      - $ref: "#/channels/game/messages/Emit.gameRejoin"
+      - $ref: "#/channels/game/messages/Emit.figureMove"
+      - $ref: "#/channels/game/messages/Emit.pushMessage"
+      - $ref: "#/channels/game/messages/Emit.addTime"
+      - $ref: "#/channels/game/messages/Emit.surrender"
+      - $ref: "#/channels/game/messages/Emit.drawPropose"
+      - $ref: "#/channels/game/messages/Emit.drawReject"
+      - $ref: "#/channels/game/messages/Emit.drawAccept"
+      - $ref: "#/channels/game/messages/Emit.leave"
+  toBrowser:
+    action: send
+    channel:
+      $ref: "#/channels/game"
+    messages:
+      - $ref: "#/channels/game/messages/User.anonymousToken"
+      - $ref: "#/channels/game/messages/Lobby.update"
+      - $ref: "#/channels/game/messages/Lobby.added"
+      - $ref: "#/channels/game/messages/Lobby.removed"
+      - $ref: "#/channels/game/messages/Game.pendingGame"
+      - $ref: "#/channels/game/messages/Game.init"
+      - $ref: "#/channels/game/messages/Game.boardUpdate"
+      - $ref: "#/channels/game/messages/Game.message"
+      - $ref: "#/channels/game/messages/Game.drawPropose"
+      - $ref: "#/channels/game/messages/Game.rejectDraw"
+      - $ref: "#/channels/game/messages/Game.addTime"
+      - $ref: "#/channels/game/messages/Game.end"
+      - $ref: "#/channels/game/messages/Game.playerDiconnected"
+      - $ref: "#/channels/game/messages/Game.playerReconected"
+components:
+  schemas:
+    CreateGame:
+      type: object
+      properties:
+        side:
+          anyOf:
+            - $ref: "#/components/schemas/Side"
+            - type: string
+              const: rand
+        time:
+          type: number
+        timeIncrement:
+          type: number
+        bet:
+          type: number
+      required:
+        - side
+        - time
+        - timeIncrement
+        - bet
+    Side:
+      type: string
+      enum:
+        - w
+        - b
+    ConnectToGame:
+      type: object
+      properties:
+        gameId:
+          type: number
+      required:
+        - gameId
+    Turn:
+      type: object
+      properties:
+        gameId:
+          type: number
+        figure:
+          type: string
+        cell:
+          type: string
+        promotion:
+          $ref: "#/components/schemas/PromotionPiece"
+      required:
+        - gameId
+        - figure
+        - cell
+    PromotionPiece:
+      type: string
+      enum:
+        - Q
+        - R
+        - B
+        - K
+    SendChatMessage:
+      type: object
+      properties:
+        gameId:
+          type: number
+        text:
+          type: string
+      required:
+        - gameId
+        - text
+    GameRef:
+      type: object
+      properties:
+        gameId:
+          type: number
+      required:
+        - gameId
+    AnonymousTokenPayload:
+      type: object
+      properties:
+        tempToken:
+          type: string
+        userId:
+          type: number
+      required:
+        - tempToken
+        - userId
+    GameData:
+      type: object
+      properties:
+        id:
+          type: number
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayerInfo"
+        config:
+          $ref: "#/components/schemas/GameConfig"
+      required:
+        - id
+        - players
+        - config
+    PlayerInfo:
+      type: object
+      properties:
+        userId:
+          type: number
+        name:
+          type: string
+        side:
+          $ref: "#/components/schemas/Side"
+      required:
+        - userId
+        - name
+        - side
+    GameConfig:
+      type: object
+      properties:
+        side:
+          anyOf:
+            - $ref: "#/components/schemas/Side"
+            - type: string
+              const: rand
+        time:
+          type: number
+        timeIncrement:
+          type: number
+        bet:
+          type: number
+      required:
+        - side
+        - time
+        - timeIncrement
+        - bet
+    InitedGameData:
+      type: object
+      properties:
+        board:
+          $ref: "#/components/schemas/PlainBoardState"
+        gameId:
+          type: number
+        side:
+          $ref: "#/components/schemas/Side"
+        maxTime:
+          type: number
+        timeIncrement:
+          type: number
+        clock:
+          $ref: "#/components/schemas/ClockState"
+      required:
+        - board
+        - gameId
+        - side
+        - maxTime
+        - timeIncrement
+        - clock
+    PlainBoardState:
+      type: object
+      properties:
+        b:
+          type: object
+          additionalProperties:
+            type: string
+        w:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+        - b
+        - w
+    ClockState:
+      type: object
+      properties:
+        w:
+          type: number
+        b:
+          type: number
+        running:
+          anyOf:
+            - $ref: "#/components/schemas/Side"
+            - type: "null"
+        serverNow:
+          type: number
+      required:
+        - w
+        - b
+        - running
+        - serverNow
+    BoardUpdate:
+      type: object
+      properties:
+        effect:
+          $ref: "#/components/schemas/CompletedMove"
+        update:
+          $ref: "#/components/schemas/MoveUpdate"
+        clock:
+          $ref: "#/components/schemas/ClockState"
+      required:
+        - effect
+        - update
+        - clock
+    CompletedMove:
+      type: object
+      properties:
+        mate:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/MateData"
+        shah:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ShahData"
+        strike:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StrikedData"
+        stalemate:
+          type: boolean
+        castling:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/CastlingData"
+        promotedTo:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Figure"
+      required:
+        - mate
+        - shah
+        - strike
+    MateData:
+      type: object
+      properties:
+        matedSide:
+          $ref: "#/components/schemas/Side"
+        byFigure:
+          type: string
+      required:
+        - matedSide
+        - byFigure
+    ShahData:
+      type: object
+      properties:
+        shachedSide:
+          $ref: "#/components/schemas/Side"
+        byFigure:
+          type: string
+      required:
+        - shachedSide
+        - byFigure
+    StrikedData:
+      type: object
+      properties:
+        strikedSide:
+          $ref: "#/components/schemas/Side"
+        figure:
+          type: string
+        cell:
+          type: string
+      required:
+        - strikedSide
+        - figure
+        - cell
+    CastlingData:
+      type: object
+      properties:
+        figure:
+          $ref: "#/components/schemas/Figure"
+        from:
+          $ref: "#/components/schemas/Cell"
+        to:
+          $ref: "#/components/schemas/Cell"
+      required:
+        - figure
+        - from
+        - to
+    Figure:
+      type: string
+    Cell:
+      type: string
+    MoveUpdate:
+      type: object
+      properties:
+        figure:
+          $ref: "#/components/schemas/Figure"
+        cell:
+          $ref: "#/components/schemas/Cell"
+        prevCell:
+          $ref: "#/components/schemas/Cell"
+        side:
+          $ref: "#/components/schemas/Side"
+      required:
+        - figure
+        - cell
+        - prevCell
+        - side
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: number
+        text:
+          type: string
+        author:
+          $ref: "#/components/schemas/ChatAuthor"
+        date:
+          type: string
+      required:
+        - id
+        - text
+        - author
+        - date
+    ChatAuthor:
+      type: object
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+      required:
+        - id
+        - name
+    DrawAgreement:
+      type: object
+      properties:
+        w:
+          type: boolean
+        b:
+          type: boolean
+      required:
+        - w
+        - b
+    GameEndPayload:
+      anyOf:
+        - $ref: "#/components/schemas/GameEndDraw"
+        - $ref: "#/components/schemas/GameEndDecisive"
+    GameEndDraw:
+      type: object
+      properties:
+        reason:
+          type: string
+          enum:
+            - draw
+            - stalemate
+        game:
+          $ref: "#/components/schemas/DrawGame"
+      required:
+        - reason
+        - game
+    DrawGame:
+      type: object
+      properties:
+        pl1:
+          $ref: "#/components/schemas/PlayerInfo"
+        pl2:
+          $ref: "#/components/schemas/PlayerInfo"
+        id:
+          type: number
+        config:
+          $ref: "#/components/schemas/GameConfig"
+        moves:
+          type: array
+          items:
+            $ref: "#/components/schemas/Move"
+      required:
+        - config
+        - id
+        - moves
+        - pl1
+        - pl2
+    Move:
+      type: object
+      properties:
+        side:
+          $ref: "#/components/schemas/Side"
+        figure:
+          $ref: "#/components/schemas/Figure"
+        from:
+          $ref: "#/components/schemas/Cell"
+        to:
+          $ref: "#/components/schemas/Cell"
+        strikedData:
+          $ref: "#/components/schemas/StrikedData"
+        shahData:
+          $ref: "#/components/schemas/ShahData"
+        mateData:
+          $ref: "#/components/schemas/MateData"
+      required:
+        - side
+        - figure
+        - from
+        - to
+    GameEndDecisive:
+      type: object
+      properties:
+        reason:
+          type: string
+          enum:
+            - surrender
+            - timeout
+            - playerLeave
+        winner:
+          type: boolean
+        game:
+          $ref: "#/components/schemas/GameWithWinner"
+      required:
+        - reason
+        - winner
+        - game
+    GameWithWinner:
+      type: object
+      properties:
+        winner:
+          $ref: "#/components/schemas/PlayerInfo"
+        looser:
+          $ref: "#/components/schemas/PlayerInfo"
+        id:
+          type: number
+        config:
+          $ref: "#/components/schemas/GameConfig"
+        moves:
+          type: array
+          items:
+            $ref: "#/components/schemas/Move"
+      required:
+        - config
+        - id
+        - looser
+        - moves
+        - winner
+    OpponentPresence:
+      type: object
+      properties:
+        opponent:
+          $ref: "#/components/schemas/ChatAuthor"
+      required:
+        - opponent

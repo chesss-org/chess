@@ -214,6 +214,34 @@ describe('core <-> game-svc over gRPC (integration, Redis)', () => {
     );
   });
 
+  it('should carry the chosen promotion figure', async () => {
+    const { id } = await startGame();
+    const moves = [
+      ['pawn1', 'a4'],
+      ['pawn2', 'b5'],
+      ['pawn1', 'b5'],
+      ['pawn1', 'a6'],
+      ['pawn1', 'a6'],
+      ['K1', 'c6'],
+      ['pawn1', 'a7'],
+      ['R1', 'b8'],
+    ];
+    for (const [i, [figure, cell]] of moves.entries()) {
+      const player = i % 2 === 0 ? white : black;
+      await games.move(player, { gameId: id, figure, cell });
+    }
+    await games.move(white, {
+      gameId: id,
+      figure: 'pawn1',
+      cell: 'b8',
+      promotion: 'K',
+    });
+    expect(publisher.published.at(-1).event).toMatchObject({
+      type: 'moved',
+      result: { promotedTo: 'K3' },
+    });
+  });
+
   it('should map unexpected server errors to a 500 and log them', async () => {
     const { id } = await startGame();
     jest

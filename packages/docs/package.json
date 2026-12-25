@@ -1,0 +1,15 @@
+{
+  "name": "@chess/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:unit": "node --test *.test.mjs"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0",
+    "@asyncapi/parser": "^3.6.6",
+    "ts-json-schema-generator": "^3.0.0",
+    "yaml": "^2.9.1"
+  }
+}
