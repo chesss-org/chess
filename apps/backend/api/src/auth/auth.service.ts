@@ -13,6 +13,7 @@ import { TokenService } from './tokens/token.service';
 import { InternalAuthorizedUserFields } from '../user/entities';
 import { Tokens } from './tokens/token.entity';
 import { ConfigService } from '@nestjs/config';
+import type { GoogleOauthResponse } from '@chess/contract';
 
 const SESSION_CACHE_MS = 60_000;
 
@@ -138,7 +139,7 @@ export class AuthService {
     await this.cache.del(sessionKey(id, deviceId));
   }
 
-  public async googleOAuth(code: string) {
+  public async googleOAuth(code: string): Promise<GoogleOauthResponse> {
     const { email } = await this.tokenService.getGoogleUser(code);
     const user = await this.model.findUserByEmail(email);
     if (!user) {

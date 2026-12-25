@@ -26,6 +26,8 @@ const TYPES = [
   { match: /^docs\/nfr\/\d{4}-[a-z0-9-]+\.md$/, sections: NFR_SECTIONS, inContext: true },
   { match: /^docs\/rfc\/\d{4}-[a-z0-9-]+\.md$/, sections: RFC_SECTIONS, standalone: true },
   { match: /^docs\/design\/\d{4}-[a-z0-9-]+\.md$/, sections: DESIGN_SECTIONS, standalone: true },
+  { match: /^docs\/domain-rules\.md$/, inContext: true },
+  { match: /^docs\/reference\/api\.md$/ },
   { match: /(^|\/)CLAUDE\.md$/, manyQuestions: true },
   { match: /(^|\/)MAP\.md$/ },
 ]

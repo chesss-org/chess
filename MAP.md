@@ -23,7 +23,7 @@ Online chess app: pnpm workspaces and Turborepo, Node 24, default branch `main`.
 Outside packages:
 
 - `context.yaml`: what to read for each topic, across packages
-- `architecture/`: C4 model; `docs/`: RFCs, decision records, NFRs, design documents
+- `architecture/`: C4 model; `docs/`: RFCs, decision records, NFRs, design documents, API reference
 - `load-tests/`: k6 script that plays games over sockets
 - `compose.yaml`: local Postgres and Redis; `integration.env`: test-only values
 - `turbo.json`: task graph; `pnpm-workspace.yaml`: pinned versions
@@ -62,13 +62,15 @@ pnpm test:load                               # k6 plays games against core on :9
 | You changed | Do | Check |
 | --- | --- | --- |
 | A source file, REST route or socket event | `pnpm map`; add a note after the colon only if the name does not explain it | `pnpm map:check`, cost: `pnpm map:profile` |
+| An HTTP route, socket event, gRPC method, or the type it takes or returns | `pnpm reference` | `pnpm docs:check` |
 | A service, module, store or relationship | Edit `architecture/*.c4`; tag known problems `#defect`. Browse: `npx -y likec4@1.62.0 start architecture` | `pnpm model:check` |
 | Nothing yet: a decision that is costly to reverse is still open | Add `docs/rfc/NNNN-title.md` with the options, `status: draft`, then `accepted` or `rejected` | `pnpm docs:check` |
 | A decision that is costly to reverse | Add `docs/adr/NNNN-title.md`, name the decisions it depends on, link its RFC in an `RFC:` line (or `RFC: none` and why), list it in [context.yaml](context.yaml) | `pnpm adr`, graph: `pnpm adr --graph` |
 | A quality the system must have, with a measurable limit | Add `docs/nfr/NNNN-title.md` with a `category` from ISO/IEC 25010:2023, list it in [context.yaml](context.yaml). No number, no NFR | `pnpm docs:check` |
 | Nothing yet: a task that needs a decision or touches several packages | Add `docs/design/NNNN-title.md`: link the decisions and NFRs, do not repeat them, then the plan. `status: draft`, `approved`, `done`. Not for bug fixes | `pnpm docs:check` |
+| A rule about bets, payouts, top-ups, clocks or reconnects, or a test that protects one | Update [docs/domain-rules.md](docs/domain-rules.md). A rule without a test needs a `Gap:` line | `pnpm docs:check` |
 | A path or flow named in [context.yaml](context.yaml) | Update it there | `pnpm docs:check` |
 | Code of a topic in [context.yaml](context.yaml) | Run `/docs-review <topic>`, fix its documents, set `reviewed` to today | `pnpm docs:check`, only warns |
 | Any other document | Keep it reachable from [CLAUDE.md](CLAUDE.md) | `pnpm docs:check` |
 
-A map says only where things are. How they work goes into the model, why into a decision record, how well they must work into an NFR, a rule into a lint rule, a test or a one-line comment at the code it protects. The rules for every document: [docs/standard.md](docs/standard.md). `pnpm docs:check` runs all these checks, CI runs them too and updates the maps on each push to `dev`.
+A map says only where things are. How they work goes into the model, why into a decision record, how well they must work into an NFR, a rule into a lint rule, a test or a one-line comment at the code it protects. The rules for every document: [docs/standard.md](docs/standard.md). `pnpm docs:check` runs all these checks, CI runs them too and updates generated files on each push to `dev`.

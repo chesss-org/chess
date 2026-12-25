@@ -10,7 +10,7 @@ question: What makes a document in this repo good?
 | It has a known type with fixed sections. The types and when to write each: [MAP.md](../MAP.md#documentation) | Script |
 | A fact lives in one document. Others link to it | Review |
 | Documents do not contradict each other or the code | Review |
-| Links work, and named files, events, env variables, commits and flows exist | Script |
+| Links work, and named files, events, env variables, commits and flows exist. Plans may name events that do not exist yet | Script |
 | A limit is the same in its NFR and in the tool that measures it | Script |
 | It says what is true now. Plans go to `docs/design/`, open choices to `docs/rfc/` | Review |
 | A reason holds only for the chosen option. If the chosen option has the same problem, it is not a reason | Review |
