@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 
-const CHECKS = [['docs.mjs'], ['facts.mjs'], ['map.mjs', '--check'], ['adr.mjs'], ['model.mjs'], ['stale.mjs']]
+const CHECKS = [['docs.mjs'], ['facts.mjs'], ['map.mjs', '--check'], ['reference.mjs', '--check'], ['adr.mjs'], ['model.mjs'], ['stale.mjs']]
 
 for (const [script, ...args] of CHECKS) {
   console.log(`\n${script}`)
