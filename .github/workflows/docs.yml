@@ -61,6 +61,9 @@ jobs:
       - name: Domain rules name real tests
         if: always()
         run: node packages/docs/rules.mjs
+      - name: State machines match the code
+        if: always()
+        run: node packages/docs/states.mjs
       - name: Decision graph
         if: always()
         run: node packages/docs/adr.mjs
