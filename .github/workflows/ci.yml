@@ -127,7 +127,7 @@ jobs:
       GRPC_PORT: 50061
       HEALTH_PORT: 9310
       GAME_SVC_GRPC_TARGET: localhost:50061
-      CORE_URL: ws://host.docker.internal:9210 # nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
+      CORE_URL: ws://127.0.0.1:9210 # nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
