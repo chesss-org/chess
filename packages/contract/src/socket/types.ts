@@ -214,4 +214,6 @@ export type ClientToServerEvents = {
   [Emit.drawReject]: (payload: GameRef) => void;
   [Emit.drawAccept]: (payload: GameRef) => void;
   [Emit.leave]: () => void;
+  [Emit.lobbySubscribe]: () => void;
+  [Emit.lobbyUnsubscribe]: () => void;
 };

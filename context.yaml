@@ -43,6 +43,7 @@ lobby-and-sockets:
   docs:
     - docs/domain-rules.md
     - docs/compatibility.md
+    - docs/adr/0008-subscribe-on-the-lobby-page.md
     - docs/nfr/0002-fast-moves-under-load.md
   flows:
     - socketConnect
@@ -57,6 +58,7 @@ lobby-and-sockets:
     - apps/frontend/src/vm/lobby.vm.ts
   tests:
     - apps/backend/api/test/gateway/connection.int-test.ts
+    - apps/backend/api/test/gateway/lobby.int-test.ts
     - apps/backend/contract-tests/test/socket.publisher.int-test.ts
 
 bets-and-payments:

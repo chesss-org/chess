@@ -50,3 +50,21 @@ test('create sends integer milliseconds and cents', () => {
     },
   ]);
 });
+
+test('subscribes while the lobby is open, again after a reconnect', () => {
+  const channel = new FakeChannel();
+  const vm = new LobbyVm(channel);
+  const events = () => channel.emitted.splice(0).map((e) => e.event);
+  channel.connect();
+  assert.deepEqual(events(), []);
+
+  const close = vm.open();
+  assert.deepEqual(events(), [Emit.lobbySubscribe]);
+  channel.connect();
+  assert.deepEqual(events(), [Emit.lobbySubscribe]);
+
+  close();
+  assert.deepEqual(events(), [Emit.lobbyUnsubscribe]);
+  channel.connect();
+  assert.deepEqual(events(), []);
+});

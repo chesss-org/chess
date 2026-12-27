@@ -21,6 +21,6 @@ src/grpc/: `/grpc`
 - grpc.errors.ts (HTTP_ERROR_KEY, GrpcError, toGrpcError, GameServiceUnavailableError, fromGrpcError): HttpException <-> gRPC status
 - grpc.options.ts (GAME_PROTO, HEALTH_PROTO, GAME_PACKAGE, HEALTH_PACKAGE, DEFAULT_GRPC_PORT, COMMAND_DEADLINE_MS, +3): proto paths, loader and channel options, deadlines
 src/socket/
-- rooms.ts (room, userRoom): `game:<id>`, `user:<id>`
+- rooms.ts (room, lobbyRoom, userRoom): `game:<id>`, `lobby`, `user:<id>`
 - socket.types.ts (GameNamespace, GameSocket, GameEmitter)
 <!-- /map -->

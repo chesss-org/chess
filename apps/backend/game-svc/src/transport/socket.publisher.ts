@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Game as GameEvent, GameEnd, Lobby } from '@chess/contract';
-import { room, userRoom } from '@chess/game-protocol';
+import { lobbyRoom, room, userRoom } from '@chess/game-protocol';
 import type { GameEmitter } from '@chess/game-protocol';
 import type { Game, GameDomainEvent } from '../domain/game/entities/game';
 import type { GameAdapterI } from '../game/game.adapter.interface';
@@ -26,11 +26,11 @@ export class SocketEventPublisher extends GamePublisher {
     switch (event.type) {
       case 'created': {
         this.io.in(userRoom(game.players[0].userId)).socketsJoin(gameRoom);
-        this.io.emit(Lobby.added, lobbyView(game));
+        this.io.to(lobbyRoom).emit(Lobby.added, lobbyView(game));
         break;
       }
       case 'cancelled':
-        this.io.emit(Lobby.removed, { gameId: game.id });
+        this.io.to(lobbyRoom).emit(Lobby.removed, { gameId: game.id });
         break;
       case 'started':
         for (const pl of game.players) {
@@ -42,7 +42,7 @@ export class SocketEventPublisher extends GamePublisher {
               this.adapter.initedGameDataDto(pl.userId, game),
             );
         }
-        this.io.emit(Lobby.removed, { gameId: game.id });
+        this.io.to(lobbyRoom).emit(Lobby.removed, { gameId: game.id });
         break;
       case 'moved':
         this.io.to(gameRoom).emit(GameEvent.boardUpdate, {

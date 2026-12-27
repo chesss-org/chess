@@ -15,8 +15,7 @@ A player can start, find, play and leave each of their running games, and no gam
 - [REC-3 and REC-5](../domain-rules.md#reconnects): Danylo chose several games over one at a time on 2026-12-24.
 - [ADR 0004](../adr/0004-hold-bets-at-game-start.md): each game holds its own bet, so bets already work.
 - [ADR 0001](../adr/0001-split-game-svc-from-api.md) and [0002](../adr/0002-commands-over-grpc.md): game-svc sends to sockets itself, so both services change.
-
-Conflict: [design 0001](0001-lobby-room.md), still a draft, takes players in a game out of the lobby. They now need the lobby to find another game. In [RFC-0008](../rfc/0008-who-gets-lobby-updates.md), options 2 and 3 still fit, option 1 does not.
+- [ADR 0008](../adr/0008-subscribe-on-the-lobby-page.md): a player in a game still gets lobby updates on the lobby page, so they can find another game there.
 
 ## Requirements
 

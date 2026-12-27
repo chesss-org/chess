@@ -1,6 +1,8 @@
 import { WebSocket } from 'k6/websockets'
+import { LOBBY_SUBSCRIBE_QUERY } from '../packages/contract/src/socket/events.ts'
 
-const URL = `${__ENV.CORE_URL}/socket.io/?EIO=4&transport=websocket`
+const CORE_URL = __ENV.CORE_URL ?? 'ws://127.0.0.1:9200' // nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
+const URL = `${CORE_URL}/socket.io/?EIO=4&transport=websocket&lobby=${LOBBY_SUBSCRIBE_QUERY.lobby}`
 
 // k6 has no Socket.IO client, so this speaks the wire format of the /game namespace.
 export function connect() {
@@ -18,7 +20,7 @@ export function connect() {
 
   return {
     on: (event, handler) => (handlers[event] = handler),
-    emit: (event, payload) => socket.send(`42/game,${JSON.stringify([event, payload])}`),
+    emit: (...message) => socket.send(`42/game,${JSON.stringify(message)}`),
     close: () => socket.close(),
   }
 }

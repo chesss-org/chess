@@ -132,7 +132,7 @@ const asyncApi = (events, types) => {
       title: 'chess socket events',
       version: '1.0.0',
       description:
-        'Written from the side of the server: it receives what the browser emits. Transport: Socket.IO. The token goes into the `Authorization` query parameter of the handshake.',
+        'Written from the side of the server: it receives what the browser emits. Transport: Socket.IO. The token goes into the `Authorization` query parameter of the handshake. With `lobby=subscribe` there too, the socket enters the lobby on `lobby:subscribe`; without it, on connect.',
     },
     defaultContentType: 'application/json',
     channels: { game: { address: '/game', description: 'Socket.IO namespace', messages: { ...received, ...sent } } },

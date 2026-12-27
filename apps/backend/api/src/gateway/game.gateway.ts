@@ -22,10 +22,17 @@ import {
   TurnBody,
   ChatMessage,
   GameRefBody,
+  lobbyRoom,
   room,
 } from '@chess/game-protocol';
 import type { GameNamespace, GameSocket } from '@chess/game-protocol';
-import { Emit, Game, Lobby, User } from '@chess/contract';
+import {
+  Emit,
+  Game,
+  Lobby,
+  LOBBY_SUBSCRIBE_QUERY,
+  User,
+} from '@chess/contract';
 import type { ConnectToGame } from '@chess/contract';
 import { GameReadModel } from '../game-read';
 import { annotateActiveSpan } from '@chess/backend-kit/telemetry';
@@ -107,7 +114,22 @@ export class GameGateway
       socket.emit(Game.pendingGame, { gameId: view.gameId });
     }
 
+    if (socket.handshake.query.lobby !== LOBBY_SUBSCRIBE_QUERY.lobby) {
+      await this.subscribeToLobby(socket);
+    }
+  }
+
+  @SubscribeMessage(Emit.lobbySubscribe)
+  async subscribeToLobby(@ConnectedSocket() socket: GameSocket): Promise<void> {
+    await socket.join(lobbyRoom);
     socket.emit(Lobby.update, await this.views.lobby());
+  }
+
+  @SubscribeMessage(Emit.lobbyUnsubscribe)
+  async unsubscribeFromLobby(
+    @ConnectedSocket() socket: GameSocket,
+  ): Promise<void> {
+    await socket.leave(lobbyRoom);
   }
 
   @SubscribeMessage(Emit.createGame)

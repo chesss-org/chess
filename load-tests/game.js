@@ -67,7 +67,11 @@ export default function playGame() {
     connected += 1
     if (connected === 2) white.emit(Emit.createGame, { side: 'w', time: 600_000, timeIncrement: 0, bet: 0 })
   }
-  white.on(User.anonymousToken, ({ userId }) => (whiteId = userId))
+  white.on(User.anonymousToken, ({ userId }) => {
+    whiteId = userId
+    white.emit(Emit.lobbySubscribe)
+  })
+  black.on(User.anonymousToken, () => black.emit(Emit.lobbySubscribe))
   white.on(Lobby.update, createGame)
   black.on(Lobby.update, createGame)
   black.on(Lobby.added, ({ id, players }) => {
@@ -75,7 +79,11 @@ export default function playGame() {
     gameId = id
     black.emit(Emit.gameJoin, { gameId })
   })
-  black.on(Game.init, move)
+  white.on(Game.init, () => white.emit(Emit.lobbyUnsubscribe))
+  black.on(Game.init, () => {
+    black.emit(Emit.lobbyUnsubscribe)
+    move()
+  })
 
   // Each move is timed on the opponent's socket.
   white.on(Game.boardUpdate, ({ update }) => update.side === 'b' && onMove())

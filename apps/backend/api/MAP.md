@@ -122,7 +122,9 @@ What each route takes and returns: [openapi.yaml](../../../docs/reference/openap
 Client to server, namespace `/game`. Payloads: [asyncapi.yaml](../../../docs/reference/asyncapi.yaml). Handshake: `connection.provider.ts`. Server to client: names in `packages/contract/src/socket/events.ts`, sent by `socket.notifier.ts` here and `socket.publisher.ts` in game-svc.
 
 <!-- map:events src -->
-- create -> GameGateway.createGame [IsBalanceEnough]: times in ms, bet in cents; `lobby:added` to all
+- lobby:subscribe -> GameGateway.subscribeToLobby: joins the room `lobby`, sends `lobby:update`; done on connect without `lobby=subscribe` in the handshake
+- lobby:unsubscribe -> GameGateway.unsubscribeFromLobby: leaves the room
+- create -> GameGateway.createGame [IsBalanceEnough]: times in ms, bet in cents; `lobby:added` to room `lobby`
 - rejoin -> GameGateway.rejoinGame: re-sends `game:init-data`; `game:player-reconnected` to the room, sender included
 - leave -> GameGateway.leaveGame: leaver loses; `game:end` (`playerLeave`)
 - join -> GameGateway.joinGame: `game:init-data` to each player, clocks start

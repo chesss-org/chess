@@ -34,7 +34,11 @@ export enum Emit {
   drawReject = 'draw_reject',
   drawAccept = 'draw_accept',
   leave = 'leave',
+  lobbySubscribe = 'lobby:subscribe',
+  lobbyUnsubscribe = 'lobby:unsubscribe',
 }
+
+export const LOBBY_SUBSCRIBE_QUERY = { lobby: 'subscribe' } as const;
 
 export enum GameEnd {
   surrender = 'surrender',

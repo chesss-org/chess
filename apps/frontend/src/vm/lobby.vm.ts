@@ -55,6 +55,16 @@ export class LobbyVm {
     channel.on(Game.init, clearPending);
   }
 
+  open() {
+    const subscribe = () => this.#channel.emit(Emit.lobbySubscribe);
+    const off = this.#channel.onConnect(subscribe);
+    subscribe();
+    return () => {
+      off();
+      this.#channel.emit(Emit.lobbyUnsubscribe);
+    };
+  }
+
   create(side: CreateGame['side'], minutes: number, inc: number, bet: number) {
     this.#channel.emit(Emit.createGame, {
       side,

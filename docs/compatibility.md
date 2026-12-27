@@ -49,12 +49,10 @@ Gap: nothing shows which version open tabs run, and nothing makes them reload. U
 
 ## Examples
 
-Both plans are drafts, so these show the rules, not decisions.
+Neither is finished, so these show the rules, not what runs today.
 
 - [Several games at once](design/0002-several-games.md) adds `gameId` to events and an optional one to `rejoin`. Old tabs ignore the first and leave out the second, so `rejoin` without an id must keep opening a game.
-- [Who gets lobby updates](rfc/0008-who-gets-lobby-updates.md):
-  - Option 1 changes no types, so the script finds nothing. Whether a tab may miss updates is a question for review.
-  - Options 2 and 3 change how updates arrive. Old tabs still need `lobby:added` and `lobby:removed`, so a new tab has to say that it uses the new way. Otherwise the server must keep sending everything to everyone, and nothing is saved.
+- [Lobby room](design/0001-lobby-room.md) lets a tab subscribe to lobby updates. Old tabs never subscribe but still need `lobby:added` and `lobby:removed`, so a new tab says when it connects that it subscribes itself. Otherwise the server must keep sending everything to everyone, and nothing is saved.
 
 ## Approved breaks
 

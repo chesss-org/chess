@@ -9,6 +9,7 @@ type Handler = (...args: unknown[]) => void;
 export class FakeChannel implements GameChannel {
   readonly emitted: { event: keyof ClientEvents; args: unknown[] }[] = [];
   #handlers = new Map<string, Set<Handler>>();
+  #connectHandlers = new Set<() => void>();
 
   on<E extends keyof ServerEvents>(event: E, handler: ServerEvents[E]) {
     const set = this.#handlers.get(event) ?? new Set<Handler>();
@@ -22,6 +23,15 @@ export class FakeChannel implements GameChannel {
     ...args: Parameters<ClientEvents[E]>
   ) {
     this.emitted.push({ event, args });
+  }
+
+  onConnect(handler: () => void) {
+    this.#connectHandlers.add(handler);
+    return () => void this.#connectHandlers.delete(handler);
+  }
+
+  connect() {
+    this.#connectHandlers.forEach((handler) => handler());
   }
 
   push<E extends keyof ServerEvents>(

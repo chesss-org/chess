@@ -1,7 +1,8 @@
 import { io, type Socket } from 'socket.io-client';
-import type {
-  ClientToServerEvents,
-  ServerToClientEvents,
+import {
+  LOBBY_SUBSCRIBE_QUERY,
+  type ClientToServerEvents,
+  type ServerToClientEvents,
 } from '@chess/contract';
 
 export type ServerEvents = ServerToClientEvents;
@@ -21,6 +22,7 @@ export interface GameChannel {
     event: E,
     ...args: Parameters<ClientEvents[E]>
   ): void;
+  onConnect(handler: () => void): () => void;
 }
 
 export class GameSocket implements GameChannel {
@@ -35,7 +37,10 @@ export class GameSocket implements GameChannel {
   }
 
   connect(token: string | null) {
-    this.#socket.io.opts.query = { Authorization: String(token) };
+    this.#socket.io.opts.query = {
+      Authorization: String(token),
+      ...LOBBY_SUBSCRIBE_QUERY,
+    };
     if (this.#socket.connected || this.#socket.active) {
       this.#socket.disconnect();
     }
@@ -58,6 +63,11 @@ export class GameSocket implements GameChannel {
     ...args: Parameters<ClientEvents[E]>
   ) {
     (this.#socket.volatile as unknown as Socket).emit(event, ...args);
+  }
+
+  onConnect(handler: () => void) {
+    this.#socket.on('connect', handler);
+    return () => void this.#socket.off('connect', handler);
   }
 
   onStatus(handler: (status: SocketStatus) => void) {

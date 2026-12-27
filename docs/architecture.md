@@ -103,7 +103,7 @@ The goals of section 1 with measurable limits and the way each is checked: [docs
 | Risk | Details |
 | --- | --- |
 | Players can lose or gain money in known cases | Lines marked `Gap:` in the [domain rules](domain-rules.md) |
-| core reaches its limit first under load. The likely cause: every lobby change goes to every open socket | [NFR-0002](nfr/0002-fast-moves-under-load.md), [RFC-0008](rfc/0008-who-gets-lobby-updates.md) |
+| core reaches its limit first under load. Lobby changes go to every open lobby page and to tabs opened before the lobby room, so a full lobby is still expensive | [NFR-0002](nfr/0002-fast-moves-under-load.md), [ADR 0008](adr/0008-subscribe-on-the-lobby-page.md) |
 | All live games depend on one Redis | [ADR 0006](adr/0006-choose-ids-by-who-creates-them.md) on what a data loss means for ids |
 | A paid top-up can stay uncredited, and nothing detects it | [ADR 0003](adr/0003-credit-stripe-session-once.md) |
 
