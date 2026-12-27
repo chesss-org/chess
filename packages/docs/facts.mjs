@@ -12,7 +12,8 @@ const NFR_1 = 'docs/nfr/0001-fast-first-load.md'
 const NFR_2 = 'docs/nfr/0002-fast-moves-under-load.md'
 const LOAD_TEST = 'load-tests/game.js'
 const LIMITS = [
-  { doc: NFR_1, says: /at most .*?\(([\d,]+) bytes\)/, file: 'apps/frontend/lighthouserc.yml', has: /maxNumericValue: (\d+)/ },
+  { doc: NFR_1, says: /at most .*?\(([\d,]+) bytes\)/, file: 'apps/frontend/lighthouserc.yml', has: /total:size: .*maxNumericValue: (\d+)/ },
+  { doc: NFR_1, says: /within ([\d,]+) ms/, file: 'apps/frontend/lighthouserc.yml', has: /largest-contentful-paint: .*maxNumericValue: (\d+)/ },
   { doc: NFR_2, says: /load is (\d+) new games per second/, file: LOAD_TEST, has: /GAMES_PER_SECOND \?\? (\d+)/ },
   { doc: NFR_2, says: /Each game has (\d+) moves/, file: LOAD_TEST, has: /MOVES = (\d+)/ },
   { doc: NFR_2, says: /under (\d+) ms for 95%/, file: LOAD_TEST, has: /p\(95\)<(\d+)/ },

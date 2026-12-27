@@ -96,7 +96,7 @@ Decision records are in [docs/adr/](adr/). `pnpm adr` lists them with their stat
 
 ## 10. Quality Requirements
 
-The goals of section 1 with measurable limits and the way each is checked: [docs/nfr/](nfr/). All current limits are proposals.
+The goals of section 1 with measurable limits and the way each is checked: [docs/nfr/](nfr/).
 
 ## 11. Risks & Technical Debt
 

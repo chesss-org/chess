@@ -1,6 +1,6 @@
 ---
 question: How fast must a move arrive when many games run?
-status: proposed
+status: accepted
 date: 2026-12-24
 category: performance efficiency
 ---
@@ -18,7 +18,7 @@ The load is 15 new games per second. Each game has 20 moves, one second apart, s
 - From sending a move to the opponent's socket receiving it takes under 100 ms for 95% of moves, and under 250 ms for 99%.
 - More than 99% of games are played to the end.
 
-All numbers are proposals. The time excludes the player's own network, because k6 runs next to the services.
+The time excludes the player's own network, because k6 runs next to the services.
 
 ## How we check it
 

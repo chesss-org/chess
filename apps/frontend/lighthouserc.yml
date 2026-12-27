@@ -3,10 +3,10 @@ ci:
   collect:
     startServerCommand: pnpm start
     url: http://localhost:3000/
-    # Transfer size does not vary between runs, unlike timings.
-    numberOfRuns: 1
+    numberOfRuns: 3
     settings:
       chromeFlags: --no-sandbox
   assert:
     assertions:
       resource-summary:total:size: [error, { maxNumericValue: 50000 }]
+      largest-contentful-paint: [error, { maxNumericValue: 2500, aggregationMethod: median }]
