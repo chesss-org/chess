@@ -35,7 +35,9 @@ export const operations = (openapi, asyncapi) => {
       return [`${method.toUpperCase()} ${path}`, { body: typeOf(requestBody), reply: typeOf(responses[success]) }]
     }),
   )
-  const messages = Object.values(parse(asyncapi)?.channels.game.messages ?? {}).map(({ name }) => [name, {}])
+  const spec = parse(asyncapi)
+  const fromBrowser = new Set(spec?.operations.fromBrowser.messages.map(({ $ref }) => $ref.split('/').pop()))
+  const messages = Object.entries(spec?.channels.game.messages ?? {}).map(([id, { name }]) => [name, { isSent: !fromBrowser.has(id) }])
   return new Map([...routes, ...messages])
 }
 
@@ -48,7 +50,7 @@ export const typeChecks = (oldOperations, newOperations) =>
     if (!current) return []
     const isRoute = name.includes(' /')
     if (!isRoute) {
-      const isSent = name.includes(':')
+      const { isSent } = old
       const payload = (side) => `Parameters<${side}.${isSent ? 'ServerToClientEvents' : 'ClientToServerEvents'}['${name}']>`
       return [{ name, from: payload(isSent ? 'New' : 'Old'), to: payload(isSent ? 'Old' : 'New') }]
     }
