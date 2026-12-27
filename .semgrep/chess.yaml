@@ -1,0 +1,23 @@
+rules:
+  - id: gateway-without-validation-pipe
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      This socket handler takes a message body, but neither it nor its gateway has
+      @UsePipes. Global pipes from main.ts do not apply to gateways, so the body
+      is not validated.
+    patterns:
+      - pattern-regex: '@MessageBody\('
+      - pattern-not-inside: |
+          @UsePipes(...)
+          $HANDLER(...) { ... }
+      - pattern-not-inside: |
+          @UsePipes(...)
+          class $GATEWAY { ... }
+  - id: prisma-raw-unsafe
+    languages: [typescript]
+    severity: ERROR
+    message: Use $queryRaw or $executeRaw with a tagged template; the Unsafe variants allow SQL injection.
+    pattern-either:
+      - pattern: $DB.$queryRawUnsafe(...)
+      - pattern: $DB.$executeRawUnsafe(...)

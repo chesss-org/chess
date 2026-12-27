@@ -77,7 +77,7 @@ views {
   dynamic view socketConnect {
     variant sequence
     title 'Backend / 4 Flows / Connection / Socket connect'
-    chess.frontend.gameSocket -> chess.core.gateway 'connect /game ?Authorization=<access JWT>'
+    chess.frontend.gameSocket -> chess.core.gateway 'connect /game ?Authorization=<access JWT>&lobby=subscribe'
     chess.core.gateway -> chess.core.auth 'checkoutUserSession(id, deviceId)' {
       notes 'Session looked up by id and deviceId of a user JWT; an anonymous token has neither and keeps its negative id. An invalid or missing token gives a new anonymous client with a random negative id'
     }
@@ -86,7 +86,10 @@ views {
     chess.core.gateway -> chess.core.gameRead 'userGame(userId)'
     chess.core.gameRead -> chess.redis.readViews 'HGETALL view:user:<id>'
     chess.core.gateway -> chess.frontend.gameSocket 'game:pending-one {gameId} (if in a game)'
-    chess.core.gateway -> chess.core.gameRead 'lobby()'
+    chess.frontend.gameSocket -> chess.core.gateway 'lobby:subscribe (if the lobby page is open)'
+    chess.core.gateway -> chess.core.gameRead 'lobby()' {
+      notes 'After joining the room lobby. A tab opened before the lobby room has no lobby=subscribe in its query and gets this on connect, without asking'
+    }
     chess.core.gameRead -> chess.redis.readViews 'HVALS view:lobby'
     chess.core.gateway -> chess.frontend.gameSocket 'lobby:update'
   }
@@ -116,7 +119,7 @@ views {
     chess.gameSvc.service -> chess.gameSvc.repository 'nextId (INCR game:seq), create'
     chess.gameSvc.repository -> chess.redis.gameState 'Lua SAVE_GAME: snapshot, lobby index, views'
     chess.gameSvc.service -> chess.gameSvc.publisher 'created'
-    chess.gameSvc.publisher -> chess.redis.socketBus 'socketsJoin game:<id>, lobby:added to all'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'socketsJoin game:<id>, lobby:added to room lobby'
     chess.core.gameClient <- chess.gameSvc.grpc '{id, matchId}'
   }
 
@@ -139,7 +142,7 @@ views {
     chess.gameSvc.service -> chess.gameSvc.repository 'update (CAS)'
     chess.gameSvc.repository -> chess.redis.indexes 'lobby -> active, add deadline'
     chess.gameSvc.service -> chess.gameSvc.publisher 'started'
-    chess.gameSvc.publisher -> chess.redis.socketBus 'game:init-data per player, lobby:removed to all'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'game:init-data per player, lobby:removed to room lobby'
     chess.redis.socketBus -> chess.core.gateway 'deliver'
     chess.core.gateway -> chess.frontend.gameSocket 'game:init-data'
   }

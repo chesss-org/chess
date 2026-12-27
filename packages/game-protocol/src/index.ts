@@ -7,7 +7,7 @@ export type {
 } from './game.contract';
 export * from './dto';
 export type { LobbyView, UserView } from './views';
-export { room, userRoom } from './socket/rooms';
+export { lobbyRoom, room, userRoom } from './socket/rooms';
 export type {
   GameEmitter,
   GameNamespace,

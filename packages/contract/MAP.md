@@ -14,6 +14,6 @@ src/rest/
 - payments.ts (CheckoutSessionResponse)
 - user.ts (SignUpRequest, UpdateUserRequest, UserProfileResponse, UserGamePlayer, UserGameResult, UserGameItem, +3)
 src/socket/
-- events.ts (Lobby, Game, User, Emit, GameEnd)
+- events.ts (Lobby, Game, User, Emit, LOBBY_SUBSCRIBE_QUERY, GameEnd)
 - types.ts (Side, Cell, Figure, PlainBoardState, ClockState, StrikedData, +30)
 <!-- /map -->

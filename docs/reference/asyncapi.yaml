@@ -3,7 +3,7 @@ asyncapi: 3.0.0
 info:
   title: chess socket events
   version: 1.0.0
-  description: "Written from the side of the server: it receives what the browser emits. Transport: Socket.IO. The token goes into the `Authorization` query parameter of the handshake."
+  description: "Written from the side of the server: it receives what the browser emits. Transport: Socket.IO. The token goes into the `Authorization` query parameter of the handshake. With `lobby=subscribe` there too, the socket enters the lobby on `lobby:subscribe`; without it, on connect."
 defaultContentType: application/json
 channels:
   game:
@@ -50,6 +50,10 @@ channels:
           $ref: "#/components/schemas/GameRef"
       Emit.leave:
         name: leave
+      Emit.lobbySubscribe:
+        name: lobby:subscribe
+      Emit.lobbyUnsubscribe:
+        name: lobby:unsubscribe
       User.anonymousToken:
         name: user:anon-token
         payload:
@@ -125,6 +129,8 @@ operations:
       - $ref: "#/channels/game/messages/Emit.drawReject"
       - $ref: "#/channels/game/messages/Emit.drawAccept"
       - $ref: "#/channels/game/messages/Emit.leave"
+      - $ref: "#/channels/game/messages/Emit.lobbySubscribe"
+      - $ref: "#/channels/game/messages/Emit.lobbyUnsubscribe"
   toBrowser:
     action: send
     channel:

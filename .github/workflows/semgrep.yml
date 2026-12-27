@@ -1,4 +1,4 @@
-name: Semgrep
+name: SCA
 
 on:
   push:
@@ -12,11 +12,19 @@ permissions:
   contents: read
 
 jobs:
-  semgrep:
+  sca-run:
     name: NFR-0003 No known insecure code
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+      - name: Audit dependencies
+        run: pnpm audit --audit-level high
       - name: Scan, see docs/nfr/0003-no-known-insecure-code.md
+        if: ${{ !cancelled() }}
         run: npm run semgrep

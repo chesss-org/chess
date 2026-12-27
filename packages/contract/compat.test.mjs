@@ -27,7 +27,14 @@ channels:
     messages:
       Emit.gameRejoin: { name: rejoin }
       Emit.figureMove: { name: move }
+      Emit.lobbySubscribe: { name: 'lobby:subscribe' }
       Game.end: { name: 'game:end' }
+operations:
+  fromBrowser:
+    messages:
+      - $ref: '#/channels/game/messages/Emit.gameRejoin'
+      - $ref: '#/channels/game/messages/Emit.figureMove'
+      - $ref: '#/channels/game/messages/Emit.lobbySubscribe'
 `
 
 const CONTRACT = `
@@ -36,7 +43,7 @@ export type Rename = { name: string };
 export type User = { id: number; name: string };
 export type Move = { cell: string };
 export type End = { reason: Reason; winner: { id: number } };
-export type ClientToServerEvents = { rejoin: () => void; move: (move: Move) => void };
+export type ClientToServerEvents = { rejoin: () => void; move: (move: Move) => void; ['lobby:subscribe']: () => void };
 export type ServerToClientEvents = { ['game:end']: (end: End) => void };
 `
 
@@ -69,11 +76,12 @@ test('reports what the server stops sending or sends differently', () => {
 test('reports what an old tab does not send', () => {
   assert.deepEqual(change('Move = { cell: string', 'Move = { cell: string; gameId: number'), ['move'])
   assert.deepEqual(change('rejoin: ()', 'rejoin: (payload: { gameId: number })'), ['rejoin'])
+  assert.deepEqual(change("['lobby:subscribe']: ()", "['lobby:subscribe']: (payload: { page: number })"), ['lobby:subscribe'])
   assert.deepEqual(change('Rename = { name: string', 'Rename = { name: string; title: string'), ['PATCH /user'])
 })
 
 test('reads routes and events from the specs', () => {
-  assert.deepEqual([...operations(OPENAPI, ASYNCAPI).keys()], ['PATCH /user', 'GET /health', 'rejoin', 'move', 'game:end'])
+  assert.deepEqual([...operations(OPENAPI, ASYNCAPI).keys()], ['PATCH /user', 'GET /health', 'rejoin', 'move', 'lobby:subscribe', 'game:end'])
   assert.equal(operations('', '').size, 0)
 })
 

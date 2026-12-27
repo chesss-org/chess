@@ -8,7 +8,7 @@ import { RedisIoAdapter } from 'api/src/infrastructure/socket/redis-io.adapter';
 import { SocketEventPublisher } from 'game-svc/src/transport/socket.publisher';
 import { socketEmitterProvider } from 'game-svc/src/transport/socket-emitter.provider';
 import { Game as GameEvent, GameEnd, Lobby } from '@chess/contract';
-import { userRoom } from '@chess/game-protocol';
+import { lobbyRoom, userRoom } from '@chess/game-protocol';
 import { Game } from 'game-svc/src/domain/game/entities/game';
 import { GameAdapter } from 'game-svc/src/game/game.adapter';
 import { LoggerService } from '@chess/backend-kit/logger';
@@ -25,17 +25,18 @@ const startNode = async (): Promise<Node & { url: string }> => {
   } as ServerOptions);
   server.of('/game').on('connection', (socket) => {
     void socket.join(userRoom(Number(socket.handshake.query.userId)));
+    if (socket.handshake.query.lobby) void socket.join(lobbyRoom);
   });
   await new Promise<void>((resolve) => http.listen(0, resolve));
   const { port } = http.address() as AddressInfo;
   return { http, io: server, adapter, url: `http://localhost:${port}` };
 };
 
-const connect = (url: string, userId: number) =>
+const connect = (url: string, userId: number, lobby = {}) =>
   new Promise<ClientSocket>((resolve) => {
     const socket = io(`${url}/game`, {
       transports: ['websocket'],
-      query: { userId: String(userId) },
+      query: { userId: String(userId), ...lobby },
     });
     socket.on('connect', () => resolve(socket));
   });
@@ -59,8 +60,8 @@ describe('SocketEventPublisher from game-svc (integration, Redis emitter)', () =
   beforeAll(async () => {
     a = await startNode();
     b = await startNode();
-    white = await connect(a.url, 1);
-    black = await connect(b.url, 2);
+    white = await connect(a.url, 1, { lobby: '1' });
+    black = await connect(b.url, 2, { lobby: '1' });
     redis = new Redis(process.env.REDIS_URL);
     const emitter = (
       socketEmitterProvider as { useFactory: (...args: unknown[]) => Emitter }
@@ -122,5 +123,29 @@ describe('SocketEventPublisher from game-svc (integration, Redis emitter)', () =
       reason: GameEnd.surrender,
     });
     expect(blackEnd).toMatchObject({ winner: true, game: { id: 42 } });
+  });
+
+  it('should send lobby changes only to sockets in the lobby room', async () => {
+    const outside = await connect(b.url, 3);
+    const received: string[] = [];
+    outside.onAny((event: string) => received.push(event));
+
+    const started = new Game(whiteClient, generateConfig('w', 0), 43);
+    publisher.publish(started, started.pullEvents());
+    started.addPlayer(blackClient);
+    started.start();
+    const removed = next(black, Lobby.removed);
+    publisher.publish(started, started.pullEvents());
+    expect(await removed).toStrictEqual({ gameId: 43 });
+
+    const cancelled = new Game(whiteClient, generateConfig('w', 0), 44);
+    publisher.publish(cancelled, cancelled.pullEvents());
+    const cancel = next(black, Lobby.removed);
+    publisher.publish(cancelled, [{ type: 'cancelled' }]);
+    expect(await cancel).toStrictEqual({ gameId: 44 });
+
+    await settle();
+    outside.disconnect();
+    expect(received).toStrictEqual([]);
   });
 });

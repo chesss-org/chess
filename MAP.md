@@ -26,8 +26,9 @@ Outside packages:
 - `architecture/`: C4 model; `docs/`: architecture overview, abstraction levels, RFCs, decision records, NFRs, design documents, OpenAPI and AsyncAPI specs
 - `load-tests/`: k6 script that plays games over sockets
 - `compose.yaml`: local Postgres and Redis; `integration.env`: test-only values
+- `.semgrep/`: our own Semgrep rules, `chess.yaml`, and the code they are tested on, `chess.ts`
 - `turbo.json`: task graph; `pnpm-workspace.yaml`: pinned versions
-- `.github/workflows/`: `ci.yml` builds and deploys images, `docs.yml` checks documents, `semgrep.yml` scans for insecure code; each app has its own Dockerfile
+- `.github/workflows/`: `ci.yml` builds and deploys images, `docs.yml` checks documents, `semgrep.yml` audits dependencies and scans for insecure code; each app has its own Dockerfile
 - `.claude/`: agents and `/check`, `/sync-contract`, `/design-review`, `/feature`
 - Manifests: `../chess-gitops`; Terraform: `../chess-infra`
 
@@ -55,6 +56,7 @@ pnpm --filter game-svc views:rebuild         # after build: rebuild Redis read m
 npx -y @redocly/cli@2.99.0 build-docs docs/reference/openapi.yaml -o /tmp/api.html  # REST routes as a web page; for socket events, paste asyncapi.yaml into studio.asyncapi.com
 pnpm compat                                  # finds contract and .proto changes that break open tabs or old pods; compares with origin/dev
 pnpm semgrep                                 # scan for insecure code, needs Docker; add `--severity WARNING` to see warnings too
+uvx semgrep@1.190.0 scan --test --metrics=off --config .semgrep/chess.yaml .semgrep/chess.ts  # test our own rules after changing them
 pnpm test:integration                        # recreates compose postgres-test/redis-test, then turbo test:integration; env from integration.env
 pnpm test:load                               # k6 plays games against core on :9200, fails when a limit of docs/nfr/0002 is exceeded
 ```

@@ -7,6 +7,18 @@ import './create-game.view.ts';
 export class AppLobbyPage extends View {
   static properties = { vm: { attribute: false } };
   declare vm: AppVm;
+  #close?: () => void;
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.#close = this.vm.lobby.open();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.#close?.();
+    this.#close = undefined;
+  }
 
   render() {
     return html`<main class="flex p-10">
