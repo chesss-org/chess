@@ -23,4 +23,4 @@ The first scan on 2026-12-24 had 39 findings: 9 errors, all expired tokens in th
 
 CI job "NFR-0003 No known insecure code" in [semgrep.yml](../../.github/workflows/semgrep.yml) runs on every pull request, on pushes to `dev` and `main`, and every Monday on `main`, because the rules and the vulnerability database are updated outside this repo. It runs the audit first, then Semgrep, even when the audit fails. Run the same checks locally with `pnpm audit --audit-level high` and `pnpm semgrep`, which needs Docker.
 
-A failed check does not block the merge button, because `dev` and `main` have no branch protection. The checks also do not find logic errors such as a missing ownership check.
+GitHub rulesets on `dev` and `main` require this check, so a failed one blocks the merge. On `main` nobody can bypass it. On `dev` repository admins can, so that the owner can still push directly. The checks do not find logic errors such as a missing ownership check.

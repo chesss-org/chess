@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+
+unstaged() {
+  git diff --name-only -- 'MAP.md' '*/MAP.md' docs/reference
+}
+
+before=$(unstaged)
+node packages/docs/map.mjs >/dev/null
+node packages/docs/reference.mjs >/dev/null
+
+unstaged | while IFS= read -r file; do
+  if printf '%s\n' "$before" | grep -qxF "$file"; then
+    echo "pre-commit: $file has unstaged edits, stage it yourself" >&2
+  else
+    git add -- "$file"
+    echo "pre-commit: updated $file" >&2
+  fi
+done

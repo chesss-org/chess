@@ -29,6 +29,7 @@ Outside packages:
 - `.semgrep/`: our own Semgrep rules, `chess.yaml`, and the code they are tested on, `chess.ts`
 - `turbo.json`: task graph; `pnpm-workspace.yaml`: pinned versions
 - `.github/workflows/`: `ci.yml` builds and deploys images, `docs.yml` checks documents, `semgrep.yml` audits dependencies and scans for insecure code; each app has its own Dockerfile
+- `.githooks/`: `pre-commit` regenerates and stages maps and API specs
 - `.claude/`: agents and `/check`, `/sync-contract`, `/design-review`, `/feature`
 - Manifests: `../chess-gitops`; Terraform: `../chess-infra`
 
@@ -38,6 +39,7 @@ From the repo root:
 
 ```bash
 pnpm install
+git config core.hooksPath .githooks          # once per clone: the pre-commit hook updates maps and API specs
 docker compose up -d --wait                  # local infra (compose.yaml): Postgres :5434, Redis :6379; --profile otel adds Grafana LGTM (UI :3001, OTLP :4318)
 pnpm dev                                     # turbo watch: frontend, api, game-svc; rebuilds @chess/* on change and restarts the apps
 pnpm check                                   # turbo: typecheck + lint + test:unit, all packages; a change is done when it passes
@@ -47,7 +49,7 @@ pnpm turbo run <task> --affected             # only packages changed vs main
 pnpm --filter api start:dev                  # core: REST + Socket.IO (needs apps/backend/api/.env)
 pnpm --filter game-svc start:dev             # game-svc: gRPC (needs apps/backend/game-svc/.env)
 pnpm --filter frontend dev                   # Fastify :3000 + Vite HMR; proxies /api, /socket.io to core :9200
-pnpm --filter frontend lighthouse            # after build: first load size against docs/nfr/0001; needs Chrome
+pnpm --filter frontend lighthouse            # after build: first load size and time against docs/nfr/0001; needs Chrome
 pnpm --filter @chess/ui storybook            # Storybook on :6006
 pnpm turbo run build-storybook               # static Storybook (not part of build)
 pnpm --filter @chess/game-protocol proto      # buf lint + regenerate src/generated; then `pnpm compat` must pass
@@ -79,4 +81,4 @@ pnpm test:load                               # k6 plays games against core on :9
 | Code of a topic in [context.yaml](context.yaml) | Run `/docs-review <topic>`, fix its documents, set `reviewed` to today | `pnpm docs:check`, only warns |
 | Any other document | Keep it reachable from [CLAUDE.md](CLAUDE.md) | `pnpm docs:check` |
 
-A map says only where things are. How they work goes into the model, why into a decision record, how well they must work into an NFR, a rule into a lint rule, a test or a one-line comment at the code it protects. The rules for every document: [docs/standard.md](docs/standard.md). `pnpm docs:check` runs all these checks, CI runs them too and updates generated files on each push to `dev`.
+A map says only where things are. How they work goes into the model, why into a decision record, how well they must work into an NFR, a rule into a lint rule, a test or a one-line comment at the code it protects. The rules for every document: [docs/standard.md](docs/standard.md). `pnpm docs:check` runs all these checks, CI runs them too.
