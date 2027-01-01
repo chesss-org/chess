@@ -10,7 +10,7 @@ const precompress = (): Plugin => ({
   writeBundle: ({ dir = 'dist' }) => {
     const files = readdirSync(dir, { recursive: true, encoding: 'utf8' });
     for (const file of files.filter((f) =>
-      /\.(js|css|html|svg|json|txt)$/.test(f),
+      /\.(js|css|html|svg|json|txt|wasm)$/.test(f),
     )) {
       const path = join(dir, file);
       const data = readFileSync(path);

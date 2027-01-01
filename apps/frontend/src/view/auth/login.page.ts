@@ -1,12 +1,11 @@
 import { html } from 'lit';
 import { githubIcon, googleIcon } from '@chess/ui';
-import type { AppVm } from '../../vm/app.vm.ts';
+import type { AuthVm } from '../../vm/auth.vm.ts';
 import { View } from '../base.view.ts';
 import { navigate } from '../app.router.ts';
 import { authLayout } from './auth-layout.view.ts';
 import { inputValue } from './fields.util.ts';
 import { signInWithGoogle } from './google-sign-in.util.ts';
-import { authVm } from './auth-vm.util.ts';
 
 export class AppLoginPage extends View {
   static properties = {
@@ -14,7 +13,7 @@ export class AppLoginPage extends View {
     emailOrName: { state: true },
     password: { state: true },
   };
-  declare vm: AppVm;
+  declare vm: AuthVm;
   declare emailOrName: string;
   declare password: string;
 
@@ -25,9 +24,7 @@ export class AppLoginPage extends View {
   }
 
   private async login() {
-    if (await authVm(this.vm).login(this.emailOrName, this.password)) {
-      navigate('/');
-    }
+    if (await this.vm.login(this.emailOrName, this.password)) navigate('/');
   }
 
   render() {

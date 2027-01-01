@@ -101,6 +101,20 @@ tournaments:
     - apps/backend/api/test/tournaments/tournaments.int-test.ts
     - apps/frontend/src/vm/tournament.vm.test.ts
 
+chess-engine:
+  reviewed: 2027-01-01
+  docs:
+    - docs/design/0004-computer-opponent.md
+    - docs/nfr/0001-fast-first-load.md
+  code:
+    - apps/frontend/src/data/engine.transport.ts
+    - apps/frontend/src/vm/engine/
+    - apps/frontend/src/view/computer/
+    - apps/frontend/src/view/spectate/
+  tests:
+    - apps/frontend/src/vm/engine/computer.vm.test.ts
+    - apps/frontend/src/vm/engine/analysis.vm.test.ts
+
 bets-and-payments:
   reviewed: 2026-12-24
   docs:

@@ -6,6 +6,8 @@ import type { TokenStore } from '../data/token.store.ts';
 import type { AnonGamesStore } from '../data/anon-games.store.ts';
 import type { TournamentsRepository } from '../data/tournaments.repository.ts';
 import type { PuzzleStore } from '../data/puzzle.store.ts';
+import type { ComputerGameStore } from '../data/computer-game.store.ts';
+import type { Engine } from '../data/engine.transport.ts';
 import type { SettingsStore } from '../data/settings.store.ts';
 import type { GameSocket } from '../data/game-socket.transport.ts';
 import { GameVm } from './game/game.vm.ts';
@@ -23,6 +25,8 @@ export type AppDeps = {
   anonGames: AnonGamesStore;
   puzzles: PuzzleStore;
   tournaments: TournamentsRepository;
+  computerGames: ComputerGameStore;
+  loadEngine: () => Promise<Engine>;
   settings: SettingsStore;
   socket: GameSocket;
 };

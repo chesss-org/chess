@@ -1,10 +1,9 @@
 import { html } from 'lit';
-import type { AppVm } from '../../vm/app.vm.ts';
+import type { AuthVm } from '../../vm/auth.vm.ts';
 import { View } from '../base.view.ts';
 import { navigate } from '../app.router.ts';
 import { authLayout } from './auth-layout.view.ts';
 import { inputValue } from './fields.util.ts';
-import { authVm } from './auth-vm.util.ts';
 
 export class AppCompleteSignupPage extends View {
   static properties = {
@@ -13,7 +12,7 @@ export class AppCompleteSignupPage extends View {
     name: { state: true },
     password: { state: true },
   };
-  declare vm: AppVm;
+  declare vm: AuthVm;
   declare email: string;
   declare name: string;
   declare password: string;
@@ -26,7 +25,7 @@ export class AppCompleteSignupPage extends View {
   }
 
   private async submit() {
-    const done = await authVm(this.vm).completeSignup(
+    const done = await this.vm.completeSignup(
       this.email,
       this.name,
       this.password,

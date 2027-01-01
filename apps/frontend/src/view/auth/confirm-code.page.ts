@@ -1,10 +1,9 @@
 import { html } from 'lit';
-import type { AppVm } from '../../vm/app.vm.ts';
+import type { AuthVm } from '../../vm/auth.vm.ts';
 import { View } from '../base.view.ts';
 import { navigate } from '../app.router.ts';
 import { authLayout } from './auth-layout.view.ts';
 import { inputValue } from './fields.util.ts';
-import { authVm } from './auth-vm.util.ts';
 
 export class AppConfirmCodePage extends View {
   static properties = {
@@ -12,7 +11,7 @@ export class AppConfirmCodePage extends View {
     email: { attribute: false },
     code: { state: true },
   };
-  declare vm: AppVm;
+  declare vm: AuthVm;
   declare email: string;
   declare code: string;
 
@@ -23,7 +22,7 @@ export class AppConfirmCodePage extends View {
   }
 
   private async verify() {
-    const next = await authVm(this.vm).confirmCode(this.code, this.email);
+    const next = await this.vm.confirmCode(this.code, this.email);
     if (next) navigate(next);
   }
 

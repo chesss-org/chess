@@ -1,5 +1,6 @@
 import { effect } from '@preact/signals-core';
 import type { PlainBoardState } from '@chess/contract';
+import type { ComputerVm } from './engine/computer.vm.ts';
 import type { GameVm } from './game/game.vm.ts';
 import type { Position } from './game/position.model.ts';
 import type { PuzzleVm } from './puzzle.vm.ts';
@@ -73,6 +74,17 @@ export const puzzleSounds = (puzzle: PuzzleVm, play: Play) => {
     effect(() => {
       if (status.value === 'wrong') play('wrong');
       if (status.value === 'solved') play('win');
+    }),
+  ];
+  return () => off.forEach((stop) => stop());
+};
+
+export const computerSounds = (computer: ComputerVm, play: Play) => {
+  const { board, shah, result } = computer;
+  const off = [
+    boardSounds(() => ({ board: board.value, shah: shah.value }), play),
+    effect(() => {
+      if (result.value) play(result.value.outcome);
     }),
   ];
   return () => off.forEach((stop) => stop());

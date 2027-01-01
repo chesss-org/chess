@@ -50,7 +50,7 @@ model {
       }
       vms = component 'View models' {
         technology '@preact/signals-core'
-        description 'AppVm: Session, Lobby, RunningGamesVm, Notifications, Settings. GameVm per game visit: Board, Clock (10 Hz projection of the server clock), Chat, History (moves and notation). Lazy pages have their own: Auth, Profile, Watch, Review, Leaderboard, Tournaments, Tournament, Puzzle (checked in the browser)'
+        description 'AppVm: Session, Lobby, RunningGamesVm, Notifications, Settings. GameVm per game visit: Board, Clock (10 Hz projection of the server clock), Chat, History (moves and notation). Lazy pages have their own: Auth, Profile, Watch, Review, Leaderboard, Tournaments, Tournament, Puzzle (checked in the browser), Computer and Analysis (Stockfish in a Web Worker, no server calls)'
         link ../apps/frontend/src/vm
       }
       http = component 'REST repositories' {

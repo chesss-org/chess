@@ -31,6 +31,7 @@
     "@preact/signals-core": "^1.14.5",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^22.15.0",
+    "chess.js": "^1.4.0",
     "eslint": "^9.39.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-boundaries": "^7.4.1",

@@ -23,7 +23,9 @@ const lazy = (load: () => Promise<unknown>) => {
 };
 const auth = lazy(() => import('./auth/auth.pages.view.ts'));
 const profile = lazy(() => import('./profile/profile.page.ts'));
-const spectate = lazy(() => import('./spectate/spectate.pages.view.ts'));
+const watch = lazy(() => import('./spectate/watch.page.ts'));
+const review = lazy(() => import('./spectate/review.page.ts'));
+const computer = lazy(() => import('./computer/computer.page.ts'));
 const puzzle = lazy(() => import('./puzzle/puzzle.page.ts'));
 const leaderboard = lazy(() => import('./leaderboard/leaderboard.page.ts'));
 const tournaments = lazy(
@@ -80,7 +82,7 @@ export class AppShell extends View {
           ></app-game-page>`,
         );
       case '/watch':
-        return spectate(
+        return watch(
           keyed(
             url.search,
             html`<app-watch-page
@@ -90,7 +92,7 @@ export class AppShell extends View {
           ),
         );
       case '/review':
-        return spectate(
+        return review(
           keyed(
             url.search,
             html`<app-review-page
@@ -101,6 +103,10 @@ export class AppShell extends View {
         );
       case '/puzzle':
         return puzzle(html`<app-puzzle-page .vm=${vm}></app-puzzle-page>`);
+      case '/computer':
+        return computer(
+          html`<app-computer-page .vm=${vm}></app-computer-page>`,
+        );
       case '/leaderboard':
         return leaderboard(
           html`<app-leaderboard-page .vm=${vm}></app-leaderboard-page>`,
@@ -120,39 +126,18 @@ export class AppShell extends View {
           ),
         );
       case '/authorization':
-        return auth(html`<app-login-page .vm=${vm}></app-login-page>`);
       case '/authorization/google':
-        return auth(
-          keyed(
-            url.search,
-            html`<app-google-callback-page
-              .vm=${vm}
-              .code=${q.get('code')}
-            ></app-google-callback-page>`,
-          ),
-        );
       case '/authorization/signup':
-        return auth(html`<app-signup-page .vm=${vm}></app-signup-page>`);
       case '/authorization/signup/confirm-code':
-        return auth(
-          html`<app-confirm-code-page
-            .vm=${vm}
-            .email=${q.get('email') ?? ''}
-          ></app-confirm-code-page>`,
-        );
       case '/authorization/signup/complete-signup':
-        return auth(
-          html`<app-complete-signup-page
-            .vm=${vm}
-            .email=${q.get('email') ?? ''}
-          ></app-complete-signup-page>`,
-        );
       case '/authorization/signup/mail-sent':
-        return message({
-          icon: html`<div class="text-primary">${invader}</div>`,
-          title: 'Email sent',
-          text: 'Open it to go on.',
-        });
+        return auth(
+          html`<app-auth-pages
+            .vm=${vm}
+            .path=${path}
+            .url=${url}
+          ></app-auth-pages>`,
+        );
       case '/user':
         return profile(html`<app-profile-page .vm=${vm}></app-profile-page>`);
       case '/user/payment':

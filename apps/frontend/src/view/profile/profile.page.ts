@@ -22,8 +22,7 @@ export class AppProfilePage extends View {
   connectedCallback() {
     super.connectedCallback();
     const { deps, session, notifications } = this.vm;
-    const { users, payments } = deps;
-    this.#profile = new ProfileVm({ users, payments, session, notifications });
+    this.#profile = new ProfileVm({ ...deps, session, notifications });
     void this.vm.session.refresh();
   }
 

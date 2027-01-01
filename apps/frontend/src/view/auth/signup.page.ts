@@ -1,19 +1,18 @@
 import { html } from 'lit';
 import { googleIcon } from '@chess/ui';
-import type { AppVm } from '../../vm/app.vm.ts';
+import type { AuthVm } from '../../vm/auth.vm.ts';
 import { View } from '../base.view.ts';
 import { navigate } from '../app.router.ts';
 import { authLayout } from './auth-layout.view.ts';
 import { inputValue } from './fields.util.ts';
 import { signInWithGoogle } from './google-sign-in.util.ts';
-import { authVm } from './auth-vm.util.ts';
 
 export class AppSignupPage extends View {
   static properties = {
     vm: { attribute: false },
     email: { state: true },
   };
-  declare vm: AppVm;
+  declare vm: AuthVm;
   declare email: string;
 
   constructor() {
@@ -22,7 +21,7 @@ export class AppSignupPage extends View {
   }
 
   private async verify() {
-    const next = await authVm(this.vm).sendVerification(this.email);
+    const next = await this.vm.sendVerification(this.email);
     if (next) navigate(next);
   }
 
