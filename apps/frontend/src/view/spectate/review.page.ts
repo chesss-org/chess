@@ -8,7 +8,7 @@ import { navigate } from '../app.router.ts';
 import { View } from '../base.view.ts';
 import { message } from '../message.view.ts';
 import { playerSeed } from '../player.util.ts';
-import './playback.view.ts';
+import './game-review.view.ts';
 
 export class AppReviewPage extends View {
   static properties = {
@@ -53,12 +53,13 @@ export class AppReviewPage extends View {
     }
     const game = vm?.game.value;
     if (!vm || !game) return html`<chess-loader></chess-loader>`;
-    return html`<app-playback
-      .vm=${vm.history}
+    return html`<app-game-review
+      .history=${vm.history}
+      .loadEngine=${this.vm.deps.loadEngine}
       .title=${`Game of ${dateTime(game.date)}`}
       .white=${this.seat(vm, 'w')}
       .black=${this.seat(vm, 'b')}
-    ></app-playback>`;
+    ></app-game-review>`;
   }
 }
 

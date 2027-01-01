@@ -61,6 +61,9 @@ export class AppGameList extends View {
               ${repeat(games, (g) => g.id, row)}
             </ul>`
       }
+      <p class="mt-4 text-center">
+        <a href="/computer" class="text-warning underline">Play the computer</a>
+      </p>
       ${live?.featured.length ? liveGames(live) : null}
     </chess-card>`;
   }

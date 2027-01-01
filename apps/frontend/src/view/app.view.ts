@@ -23,7 +23,9 @@ const lazy = (load: () => Promise<unknown>) => {
 };
 const auth = lazy(() => import('./auth/auth.pages.view.ts'));
 const profile = lazy(() => import('./profile/profile.page.ts'));
-const spectate = lazy(() => import('./spectate/spectate.pages.view.ts'));
+const watch = lazy(() => import('./spectate/watch.page.ts'));
+const review = lazy(() => import('./spectate/review.page.ts'));
+const computer = lazy(() => import('./computer/computer.page.ts'));
 const puzzle = lazy(() => import('./puzzle/puzzle.page.ts'));
 const leaderboard = lazy(() => import('./leaderboard/leaderboard.page.ts'));
 const payment = lazy(() => import('./payment/payment.page.ts'));
@@ -76,7 +78,7 @@ export class AppShell extends View {
           ></app-game-page>`,
         );
       case '/watch':
-        return spectate(
+        return watch(
           keyed(
             url.search,
             html`<app-watch-page
@@ -86,7 +88,7 @@ export class AppShell extends View {
           ),
         );
       case '/review':
-        return spectate(
+        return review(
           keyed(
             url.search,
             html`<app-review-page
@@ -97,6 +99,10 @@ export class AppShell extends View {
         );
       case '/puzzle':
         return puzzle(html`<app-puzzle-page .vm=${vm}></app-puzzle-page>`);
+      case '/computer':
+        return computer(
+          html`<app-computer-page .vm=${vm}></app-computer-page>`,
+        );
       case '/leaderboard':
         return leaderboard(
           html`<app-leaderboard-page .vm=${vm}></app-leaderboard-page>`,

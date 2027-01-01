@@ -4,6 +4,8 @@ import type { PaymentsRepository } from '../data/payments.repository.ts';
 import type { TokenStore } from '../data/token.store.ts';
 import type { AnonGamesStore } from '../data/anon-games.store.ts';
 import type { PuzzleStore } from '../data/puzzle.store.ts';
+import type { ComputerGameStore } from '../data/computer-game.store.ts';
+import type { Engine } from '../data/engine.transport.ts';
 import type { GameSocket } from '../data/game-socket.transport.ts';
 import { AuthVm } from './auth.vm.ts';
 import { GameVm } from './game/game.vm.ts';
@@ -19,6 +21,8 @@ export type AppDeps = {
   tokens: TokenStore;
   anonGames: AnonGamesStore;
   puzzles: PuzzleStore;
+  computerGames: ComputerGameStore;
+  loadEngine: () => Promise<Engine>;
   socket: GameSocket;
 };
 
