@@ -54,4 +54,4 @@ The engine is a separate program that we talk to by messages. Its licence is ser
 
 1. Built, not live yet: the engine, the computer opponent and the mistakes, with tests next to the code.
 2. Release: the frontend alone. Nothing changes in the contract or on the server.
-3. To update Stockfish: copy `stockfish-<version>-lite-single.js` and `.wasm` from the npm package, and change the name in `engine.transport.ts`.
+3. To update Stockfish: copy `stockfish-<version>-lite-single.js` and `.wasm` from the npm package, keep the two comment lines about `nosemgrep` at the top of the script, and change the name in `engine.transport.ts`.
