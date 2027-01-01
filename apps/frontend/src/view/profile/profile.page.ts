@@ -9,6 +9,7 @@ import './games-table.view.ts';
 import './invoices.view.ts';
 import './balance.view.ts';
 import './change-name.view.ts';
+import '../settings.view.ts';
 
 export class AppProfilePage extends View {
   static properties = { vm: { attribute: false } };
@@ -56,6 +57,7 @@ export class AppProfilePage extends View {
           }
           <div>${stats(profile)}</div>
           ${authorized ? this.account(profile) : this.logIn()}
+          <app-settings .vm=${this.vm.settings}></app-settings>
         </div>
       </chess-card>
       <div class="flex flex-col gap-6">

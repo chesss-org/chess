@@ -46,6 +46,7 @@ export class AppGamePage extends View {
       <app-side-panel
         class="w-full max-w-160 lg:max-w-96"
         .vm=${game}
+        .settings=${this.vm.settings}
         .profile=${this.vm.session.profile.value}
       ></app-side-panel>
     </main>`;

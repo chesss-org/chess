@@ -41,6 +41,7 @@ src/data/
 - http.transport.ts (Failable, RequestOptions, Http)
 - payments.repository.ts
 - puzzle.store.ts (PuzzleProgress)
+- settings.store.ts (Settings)
 - token.store.ts
 - user.repository.ts
 src/view/
@@ -53,7 +54,9 @@ src/view/
 - navbar.view.ts (AppNavbar)
 - pending-game.view.ts (AppPendingGame)
 - player.util.ts (playerSeed)
+- settings.view.ts (AppSettings)
 - side.util.ts (SIDE_NAMES, sideMark)
+- sound.util.ts (player)
 src/view/auth/
 - auth-layout.view.ts (authLayout)
 - auth.pages.view.ts
@@ -112,6 +115,8 @@ src/vm/
 - replay.model.ts (ReplayPiece, Replay, position, moveLabel, OPERA_GAME, Opening, +1)
 - review.vm.ts (ReviewDeps)
 - session.vm.ts (SessionDeps)
+- settings.vm.ts
+- sounds.model.ts (Sound, Play, boardSounds, gameSounds, puzzleSounds)
 - watch.vm.ts
 src/vm/game/
 - board.vm.ts (Selection, Promotion, PlayableBoard)

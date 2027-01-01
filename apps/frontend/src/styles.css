@@ -1,3 +1,4 @@
 @import '@chess/ui/styles.css';
 @import './view/game/pieces.css';
+@import './view/board-themes.css';
 @source './';

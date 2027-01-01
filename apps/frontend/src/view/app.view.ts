@@ -38,6 +38,7 @@ export class AppShell extends View {
   render() {
     const vm = this.vm;
     if (!vm?.session.ready.value) return html`<chess-loader></chess-loader>`;
+    this.dataset.board = vm.settings.theme.value;
     const connection = vm.session.connection.value;
     if (connection.state === 'failed') {
       return message({
