@@ -1,21 +1,29 @@
 import { html } from 'lit';
 import type { AppVm } from '../../vm/app.vm.ts';
 import { fromNow } from '../../vm/format.util.ts';
+import { achievements } from '../../vm/achievements.model.ts';
 import { avatarSeed, type Profile } from '../../vm/profile.model.ts';
+import { ProfileVm } from '../../vm/profile.vm.ts';
 import { View } from '../base.view.ts';
 import { navigate } from '../app.router.ts';
+import { achievementsCard } from './achievements.view.ts';
 import { stats } from './stats.view.ts';
 import './games-table.view.ts';
 import './invoices.view.ts';
 import './balance.view.ts';
 import './change-name.view.ts';
+import '../settings.view.ts';
 
 export class AppProfilePage extends View {
   static properties = { vm: { attribute: false } };
   declare vm: AppVm;
+  #profile?: ProfileVm;
 
   connectedCallback() {
     super.connectedCallback();
+    const { deps, session, notifications } = this.vm;
+    const { users, payments } = deps;
+    this.#profile = new ProfileVm({ users, payments, session, notifications });
     void this.vm.session.refresh();
   }
 
@@ -56,9 +64,11 @@ export class AppProfilePage extends View {
           }
           <div>${stats(profile)}</div>
           ${authorized ? this.account(profile) : this.logIn()}
+          <app-settings .vm=${this.vm.settings}></app-settings>
         </div>
       </chess-card>
       <div class="flex flex-col gap-6">
+        ${achievementsCard(achievements(profile, this.vm.deps.puzzles.get()))}
         <app-games-table .profile=${profile}></app-games-table>
         ${
           authorized
@@ -80,12 +90,12 @@ export class AppProfilePage extends View {
 
   private account(profile: Profile) {
     return html`<app-balance
-        .vm=${this.vm.profile}
+        .vm=${this.#profile}
         .profile=${profile}
       ></app-balance>
       <div>
         <app-change-name
-          .vm=${this.vm.profile}
+          .vm=${this.#profile}
           .name=${profile.name}
         ></app-change-name>
         <chess-button

@@ -1,13 +1,14 @@
-import type { AuthVm } from '../../vm/auth.vm.ts';
+import type { AppVm } from '../../vm/app.vm.ts';
 import { View } from '../base.view.ts';
 import { navigate } from '../app.router.ts';
+import { authVm } from './auth-vm.util.ts';
 
 export class AppGoogleCallbackPage extends View {
   static properties = {
     vm: { attribute: false },
     code: { attribute: false },
   };
-  declare vm: AuthVm;
+  declare vm: AppVm;
   declare code: string | null;
 
   connectedCallback() {
@@ -16,7 +17,7 @@ export class AppGoogleCallbackPage extends View {
       navigate('/authorization');
       return;
     }
-    void this.vm.googleCallback(this.code).then(navigate);
+    void authVm(this.vm).googleCallback(this.code).then(navigate);
   }
 
   render() {

@@ -1,0 +1,20 @@
+/* The names are listed in settings.view.ts. Arcade is the default from the tokens of @chess/ui. */
+[data-board='arcade'] {
+  --color-board-light: #e6dcf0;
+  --color-board-dark: #8a67ab;
+}
+
+[data-board='forest'] {
+  --color-board-light: #e9edcf;
+  --color-board-dark: #6c9354;
+}
+
+[data-board='ocean'] {
+  --color-board-light: #dce8f0;
+  --color-board-dark: #5688ad;
+}
+
+[data-board='wood'] {
+  --color-board-light: #ecd8b6;
+  --color-board-dark: #a87650;
+}

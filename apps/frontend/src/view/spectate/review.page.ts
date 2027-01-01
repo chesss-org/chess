@@ -55,6 +55,7 @@ export class AppReviewPage extends View {
     if (!vm || !game) return html`<chess-loader></chess-loader>`;
     return html`<app-playback
       .vm=${vm.history}
+      .settings=${this.vm.settings}
       .title=${`Game of ${dateTime(game.date)}`}
       .white=${this.seat(vm, 'w')}
       .black=${this.seat(vm, 'b')}

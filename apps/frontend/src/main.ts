@@ -7,6 +7,7 @@ import { TokenStore } from './data/token.store.ts';
 import { AnonGamesStore } from './data/anon-games.store.ts';
 import { TournamentsRepository } from './data/tournaments.repository.ts';
 import { PuzzleStore } from './data/puzzle.store.ts';
+import { SettingsStore } from './data/settings.store.ts';
 import { GameSocket } from './data/game-socket.transport.ts';
 import { AppVm } from './vm/app.vm.ts';
 import './view/app.view.ts';
@@ -20,6 +21,7 @@ const app = new AppVm({
   anonGames: new AnonGamesStore(),
   puzzles: new PuzzleStore(),
   tournaments: new TournamentsRepository(http),
+  settings: new SettingsStore(),
   socket: new GameSocket(config.wsHost),
 });
 

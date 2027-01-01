@@ -41,6 +41,7 @@ src/data/
 - http.transport.ts (Failable, RequestOptions, Http)
 - payments.repository.ts
 - puzzle.store.ts (PuzzleProgress)
+- settings.store.ts (Settings)
 - token.store.ts
 - tournaments.repository.ts
 - user.repository.ts
@@ -54,9 +55,12 @@ src/view/
 - navbar.view.ts (AppNavbar)
 - player.util.ts (playerSeed)
 - running-games.view.ts (AppRunningGames)
+- settings.view.ts (AppSettings)
 - side.util.ts (SIDE_NAMES, sideMark)
+- sound.util.ts (player)
 src/view/auth/
 - auth-layout.view.ts (authLayout)
+- auth-vm.util.ts (authVm)
 - auth.pages.view.ts
 - complete-signup.page.ts (AppCompleteSignupPage)
 - confirm-code.page.ts (AppConfirmCodePage)
@@ -86,6 +90,7 @@ src/view/lobby/
 src/view/payment/
 - payment.page.ts (AppPaymentPage)
 src/view/profile/
+- achievements.view.ts (achievementsCard)
 - balance.view.ts (AppBalance)
 - change-name.view.ts (AppChangeName)
 - games-table.view.ts (AppGamesTable)
@@ -106,6 +111,7 @@ src/view/tournaments/
 - tournaments.page.ts (AppTournamentsPage)
 - tournaments.pages.view.ts
 src/vm/
+- achievements.model.ts (Achievement, isEarned, bestStreak, peakRating, achievements)
 - app.vm.ts (AppDeps)
 - auth.vm.ts (AuthDeps)
 - format.util.ts (clock, money, dollars, dateTime, longDateTime, hoursMinutes, +1)
@@ -120,6 +126,8 @@ src/vm/
 - review.vm.ts (ReviewDeps)
 - running-games.vm.ts (RunningGamesDeps)
 - session.vm.ts (SessionDeps)
+- settings.vm.ts
+- sounds.model.ts (Sound, Play, boardSounds, gameSounds, puzzleSounds)
 - tournament.vm.ts (TournamentDeps)
 - tournaments.vm.ts (TournamentsDeps)
 - watch.vm.ts

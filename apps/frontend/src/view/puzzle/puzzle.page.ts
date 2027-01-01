@@ -2,22 +2,28 @@ import { html } from 'lit';
 import { trophyIcon } from '@chess/ui';
 import type { AppVm } from '../../vm/app.vm.ts';
 import { PuzzleVm } from '../../vm/puzzle.vm.ts';
+import { puzzleSounds } from '../../vm/sounds.model.ts';
 import { View } from '../base.view.ts';
 import { SIDE_NAMES, sideMark } from '../side.util.ts';
+import { player } from '../sound.util.ts';
+import '../settings.view.ts';
 import '../game/board.view.ts';
 
 export class AppPuzzlePage extends View {
   static properties = { vm: { attribute: false } };
   declare vm: AppVm;
   #puzzle?: PuzzleVm;
+  #stopSounds?: () => void;
 
   connectedCallback() {
     super.connectedCallback();
     this.#puzzle = new PuzzleVm(this.vm.deps.puzzles);
+    this.#stopSounds = puzzleSounds(this.#puzzle, player(this.vm.settings));
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.#stopSounds?.();
     this.#puzzle?.dispose();
     this.#puzzle = undefined;
   }
@@ -71,6 +77,7 @@ export class AppPuzzlePage extends View {
         <p class="text-sm text-default-500">
           Everyone gets the same position today.
         </p>
+        <app-settings .vm=${this.vm.settings}></app-settings>
       </div>
     </main>`;
   }

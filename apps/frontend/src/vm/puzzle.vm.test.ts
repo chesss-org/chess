@@ -59,4 +59,5 @@ test('a streak grows once a day and breaks after a missed day', (t) => {
   assert.equal(solve(NOW + DAY), 2);
   assert.equal(new PuzzleVm(store, NOW + 3 * DAY).streak.value, 0);
   assert.equal(solve(NOW + 3 * DAY), 1);
+  assert.equal(store.get()?.best, 2);
 });
