@@ -23,6 +23,9 @@ const lazy = (load: () => Promise<unknown>) => {
 };
 const auth = lazy(() => import('./auth/auth.pages.view.ts'));
 const profile = lazy(() => import('./profile/profile.page.ts'));
+const spectate = lazy(() => import('./spectate/spectate.pages.view.ts'));
+const puzzle = lazy(() => import('./puzzle/puzzle.page.ts'));
+const leaderboard = lazy(() => import('./leaderboard/leaderboard.page.ts'));
 const payment = lazy(() => import('./payment/payment.page.ts'));
 
 // After a deploy the old chunks are gone, so an open tab needs the new version.
@@ -71,6 +74,32 @@ export class AppShell extends View {
             .action=${q.get('action')}
             .gameId=${q.get('id')}
           ></app-game-page>`,
+        );
+      case '/watch':
+        return spectate(
+          keyed(
+            url.search,
+            html`<app-watch-page
+              .vm=${vm}
+              .gameId=${Number(q.get('id'))}
+            ></app-watch-page>`,
+          ),
+        );
+      case '/review':
+        return spectate(
+          keyed(
+            url.search,
+            html`<app-review-page
+              .vm=${vm}
+              .gameId=${Number(q.get('id'))}
+            ></app-review-page>`,
+          ),
+        );
+      case '/puzzle':
+        return puzzle(html`<app-puzzle-page .vm=${vm}></app-puzzle-page>`);
+      case '/leaderboard':
+        return leaderboard(
+          html`<app-leaderboard-page .vm=${vm}></app-leaderboard-page>`,
         );
       case '/authorization':
         return auth(html`<app-login-page .vm=${vm.auth}></app-login-page>`);

@@ -182,6 +182,54 @@ describe('core <-> game-svc over gRPC (integration, Redis)', () => {
     expect(Object.keys(pending.initData.board.w)).toHaveLength(16);
   });
 
+  it('should tell a player who the opponent is and which moves were made', async () => {
+    const { id } = await startGame();
+    await games.move(white, { gameId: id, figure: 'pawn5', cell: 'e4' });
+
+    const { initData } = await games.pendingGame(black);
+
+    expect(initData.opponent).toStrictEqual({
+      userId: 1,
+      name: white.name,
+      side: 'w',
+    });
+    expect(initData.moves).toHaveLength(1);
+    expect(initData.moves[0].update).toStrictEqual({
+      figure: 'pawn5',
+      cell: 'e4',
+      prevCell: 'e2',
+      side: 'w',
+    });
+  });
+
+  it('should show a running and a finished game to a spectator, but not one in the lobby', async () => {
+    const waiting = await games.createGame(stranger, generateConfig('w', 0));
+    await expect(games.watchGame(waiting.id)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+
+    const { id } = await startGame();
+    await games.move(white, { gameId: id, figure: 'pawn5', cell: 'e4' });
+    const running = await games.watchGame(id);
+    expect(running).toMatchObject({
+      gameId: id,
+      board: { w: { e4: 'pawn5' } },
+      players: [
+        { userId: 1, side: 'w' },
+        { userId: 2, side: 'b' },
+      ],
+      moves: [{ update: { cell: 'e4' } }],
+      clock: { running: 'b' },
+    });
+    expect(running.result).toBeUndefined();
+
+    await games.surrender(black, id);
+    expect((await games.watchGame(id)).result).toStrictEqual({
+      winner: 'w',
+      reason: GameEnd.surrender,
+    });
+  });
+
   it('should keep false and empty values on the wire', async () => {
     const anon = generateClient(false, 50);
     const { id } = await games.createGame(anon, generateConfig('b', 0));

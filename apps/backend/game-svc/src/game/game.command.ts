@@ -93,6 +93,7 @@ export class GameCommandHandler {
       await this.service.addTimeToAnotherPlayer(gameId, toClient(client));
       return null;
     },
+    watch: ({ gameId }) => this.service.watchGame(gameId),
   };
 
   constructor(
@@ -111,9 +112,6 @@ export class GameCommandHandler {
       throw new BadRequestException(`Unknown command ${type}`);
     }
     const request = payload as { client?: ClientIdentity; gameId?: number };
-    if (!request.client) {
-      throw new BadRequestException('client is required');
-    }
     annotateActiveSpan({
       'chess.command': type,
       ...(request.client && { 'enduser.id': request.client.userId }),

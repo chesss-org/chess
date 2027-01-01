@@ -4,6 +4,7 @@ import { View } from '../base.view.ts';
 import './game-list.view.ts';
 import './create-game.view.ts';
 import './replay.view.ts';
+import { liveNumbers } from './live.view.ts';
 import { openings } from './openings.view.ts';
 
 export class AppLobbyPage extends View {
@@ -23,11 +24,13 @@ export class AppLobbyPage extends View {
   }
 
   render() {
+    const live = this.vm.lobby.live.value;
     return html`<main class="mx-auto w-full max-w-7xl px-6 pt-6 pb-16">
       <h1 class="text-4xl sm:text-5xl">Your move.</h1>
       <p class="mt-2 text-default-500">
         Set a clock or join an open game. You need an account only to bet.
       </p>
+      ${live ? liveNumbers(live) : null}
       <div
         class="mt-8 grid items-start gap-8 md:grid-cols-2 xl:grid-cols-[25rem_1fr_1fr]"
       >

@@ -1,4 +1,4 @@
-import type { Emit, Game, GameEnd, Lobby, User } from './events';
+import type { Emit, Game, GameEnd, Lobby, User, Watch } from './events';
 
 export type Side = 'w' | 'b';
 export type Cell = string;
@@ -64,6 +64,8 @@ export type InitedGameData = {
   maxTime: number;
   timeIncrement: number;
   clock: ClockState;
+  opponent?: PlayerInfo;
+  moves?: PlayedMove[];
 };
 
 export type GameConfig = {
@@ -162,11 +164,19 @@ export type MoveUpdate = {
   side: Side;
 };
 
+export type PlayedMove = {
+  effect: CompletedMove;
+  update: MoveUpdate;
+};
+
 export type BoardUpdate = {
   effect: CompletedMove;
   update: MoveUpdate;
   clock: ClockState;
+  gameId?: number;
 };
+
+export type ClockUpdate = ClockState & { gameId?: number };
 
 export type OpponentPresence = {
   opponent: ChatAuthor;
@@ -185,18 +195,46 @@ export type GameEndDecisive = {
 
 export type GameEndPayload = GameEndDraw | GameEndDecisive;
 
+export type LiveStats = {
+  online: number;
+  games: number;
+  featured: GameData[];
+};
+
+export type WatchResult = {
+  // Null on a draw.
+  winner: Side | null;
+  reason: GameEnd;
+};
+
+export type WatchState = {
+  gameId: number;
+  board: PlainBoardState;
+  players: PlayerInfo[];
+  moves: PlayedMove[];
+  clock: ClockState;
+  // Only when the game is over.
+  result?: WatchResult;
+};
+
+export type WatchEnd = WatchResult & { gameId: number };
+
 export type ServerToClientEvents = {
   [User.anonymousToken]: (payload: AnonymousTokenPayload) => void;
   [Lobby.update]: (games: GameData[]) => void;
   [Lobby.added]: (game: GameData) => void;
   [Lobby.removed]: (payload: GameRef) => void;
+  [Lobby.live]: (stats: LiveStats) => void;
+  [Watch.state]: (state: WatchState) => void;
+  [Watch.end]: (payload: WatchEnd) => void;
+  [Watch.missing]: (payload: GameRef) => void;
   [Game.pendingGame]: (payload: GameRef) => void;
   [Game.init]: (data: InitedGameData) => void;
   [Game.boardUpdate]: (payload: BoardUpdate) => void;
   [Game.message]: (message: ChatMessage) => void;
   [Game.drawPropose]: (draw: DrawAgreement) => void;
   [Game.rejectDraw]: (draw: DrawAgreement) => void;
-  [Game.addTime]: (clock: ClockState) => void;
+  [Game.addTime]: (clock: ClockUpdate) => void;
   [Game.end]: (payload: GameEndPayload) => void;
   [Game.playerDiconnected]: (payload: OpponentPresence) => void;
   [Game.playerReconected]: (payload: OpponentPresence) => void;
@@ -216,4 +254,6 @@ export type ClientToServerEvents = {
   [Emit.leave]: () => void;
   [Emit.lobbySubscribe]: () => void;
   [Emit.lobbyUnsubscribe]: () => void;
+  [Emit.watch]: (payload: GameRef) => void;
+  [Emit.unwatch]: () => void;
 };

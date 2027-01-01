@@ -46,6 +46,18 @@ Each rule names the tests that protect it. `Gap:` marks where the code breaks th
 - **TOP-2** Only a paid session is credited, and only when Stripe's signature is valid.
   - Test: [payments service](../apps/backend/api/test/payments/payments.service.test.ts) `Incompleted payment error`, `construct event from webhook is failed`
 
+## Rating
+
+- **RAT-1** A game changes ratings only if both players are signed in and both have moved. The winner gains exactly what the loser loses.
+  - Test: [rating](../apps/backend/api/test/game-history/rating.model.test.ts) `should not rate a game that ended before both sides moved`
+  - Test: [history](../apps/backend/api/test/game-history/game-history.model.int-test.ts) `should not rate a game without moves`
+- **RAT-2** A game is rated once, even if its event is delivered twice.
+  - Test: [history](../apps/backend/api/test/game-history/game-history.model.int-test.ts) `should rate a played game once and remember the change`
+- **RAT-3** The leaderboard shows only players with a rated game.
+  - Test: [leaderboard](../apps/backend/api/test/leaderboard/leaderboard.model.int-test.ts) `should list rated players from the best, without newcomers`
+
+Gap: nothing stops a player from winning against their own second account.
+
 ## Clocks
 
 - **CLK-1** Only the clock of the player to move runs.

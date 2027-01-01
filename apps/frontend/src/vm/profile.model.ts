@@ -14,6 +14,7 @@ export type GameRow = {
   time: number;
   inc: number;
   bet?: number;
+  ratingChange?: number | null;
   sidepick: string;
   winner?: Player;
   looser?: Player;
@@ -33,6 +34,8 @@ export type Profile = {
   draws: number;
   games: GameRow[];
   invoices: InvoiceRow[];
+  // Null until the first rated game.
+  rating: number | null;
 };
 
 // Anonymous players share one name, so their avatar comes from the id.
@@ -45,6 +48,7 @@ const fromUserGame = (g: UserGameItem): GameRow => ({
   time: g.cnf.time,
   inc: g.cnf.inc,
   bet: g.bet,
+  ratingChange: g.ratingChange,
   sidepick: g.sidepick,
   ...(g.result.winner
     ? { winner: g.result.winner, looser: g.result.looser }
@@ -75,6 +79,7 @@ export const toProfile = (
   wins: games.wins ?? 0,
   looses: games.looses ?? 0,
   draws: games.draws ?? 0,
+  rating: user.ratedGames ? (user.rating ?? null) : null,
   games: (games.games ?? []).map(fromUserGame),
   invoices: (history.invoices ?? []).map(({ id, topUpAmount, date }) => ({
     id,
@@ -99,5 +104,6 @@ export const anonProfile = (userId: number, games: AnonGame[]): Profile => {
     looses: rows.length - wins - draws,
     games: rows,
     invoices: [],
+    rating: null,
   };
 };

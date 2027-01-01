@@ -5,12 +5,14 @@ import {
   GameEnd,
   type GameEndPayload,
   type InitedGameData,
+  type PlayedMove,
 } from '@chess/contract';
 import type { GameChannel } from '../../data/game-socket.transport.ts';
 import type { AnonGamesStore } from '../../data/anon-games.store.ts';
 import { BoardVm } from './board.vm.ts';
 import { ChatVm } from './chat.vm.ts';
 import { ClockVm } from './clock.vm.ts';
+import { isOtherGame } from './game-id.util.ts';
 
 export type DrawState = null | 'waiting' | 'accepted' | 'incoming';
 
@@ -37,10 +39,13 @@ export class GameVm {
   #draw = signal<DrawState>(null);
   #opponentOnline = signal(true);
   #end = signal<GameResult | null>(null);
+  #moves = signal<PlayedMove[]>([]);
   #off: (() => void)[];
   readonly config: ReadonlySignal<InitedGameData | null> = this.#config;
   readonly draw: ReadonlySignal<DrawState> = this.#draw;
   readonly opponentOnline: ReadonlySignal<boolean> = this.#opponentOnline;
+  // Raw: the lazy move list writes the notation, to keep the first load small.
+  readonly moves: ReadonlySignal<PlayedMove[]> = this.#moves;
   readonly side = computed(() => this.#config.value?.side ?? 'w');
   // The server sends no end event on mate, so it comes from the board.
   readonly result = computed<GameResult | null>(() => {
@@ -61,13 +66,20 @@ export class GameVm {
     this.chat = new ChatVm(channel, gameId);
     this.#off = [
       channel.on(Game.init, (data) => {
-        this.board.reset(data.board, data.side);
+        this.board.reset(data.board, data.side, data.moves);
+        this.#moves.value = data.moves ?? [];
+        this.clock.apply(data.clock);
         this.#draw.value = null;
         this.#end.value = null;
         this.#opponentOnline.value = true;
         this.#config.value = data;
       }),
+      channel.on(Game.boardUpdate, (move) => {
+        if (isOtherGame(move.gameId, gameId())) return;
+        this.#moves.value = [...this.#moves.value, move];
+      }),
       channel.on(Game.end, (end) => {
+        this.clock.stop();
         this.#end.value = toResult(end);
         if (!isAuthorized()) anonGames.add(end.game);
       }),

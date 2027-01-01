@@ -10,6 +10,7 @@ import {
 } from '@nestjs/websockets';
 import {
   BeforeApplicationShutdown,
+  HttpException,
   NotFoundException,
   UseFilters,
   UseGuards,
@@ -22,8 +23,10 @@ import {
   TurnBody,
   ChatMessage,
   GameRefBody,
+  isWatchRoom,
   lobbyRoom,
   room,
+  watchRoom,
 } from '@chess/game-protocol';
 import type { GameNamespace, GameSocket } from '@chess/game-protocol';
 import {
@@ -32,6 +35,7 @@ import {
   Lobby,
   LOBBY_SUBSCRIBE_QUERY,
   User,
+  Watch,
 } from '@chess/contract';
 import type { ConnectToGame } from '@chess/contract';
 import { GameReadModel } from '../game-read';
@@ -43,6 +47,7 @@ import { GatewayMetrics } from './gateway.metrics';
 import { SocketNotifier, userRoom } from './socket.notifier';
 import { GameClient } from './game.client';
 import { JoinService } from './join.service';
+import { LiveStatsService } from './live-stats.service';
 
 @WebSocketGateway({ namespace: 'game', cors: true, transports: ['websocket'] })
 @UsePipes(new ValidationPipe())
@@ -64,6 +69,7 @@ export class GameGateway
     private readonly clientStore: ClientStore,
     private readonly metrics: GatewayMetrics,
     private readonly notifier: SocketNotifier,
+    private readonly liveStats: LiveStatsService,
   ) {}
 
   @WebSocketServer()
@@ -71,6 +77,7 @@ export class GameGateway
 
   afterInit(server: GameNamespace): void {
     this.notifier.bind(server);
+    this.liveStats.bind(server);
   }
 
   beforeApplicationShutdown(): void {
@@ -123,6 +130,7 @@ export class GameGateway
   async subscribeToLobby(@ConnectedSocket() socket: GameSocket): Promise<void> {
     await socket.join(lobbyRoom);
     socket.emit(Lobby.update, await this.views.lobby());
+    if (this.liveStats.latest) socket.emit(Lobby.live, this.liveStats.latest);
   }
 
   @SubscribeMessage(Emit.lobbyUnsubscribe)
@@ -130,6 +138,30 @@ export class GameGateway
     @ConnectedSocket() socket: GameSocket,
   ): Promise<void> {
     await socket.leave(lobbyRoom);
+  }
+
+  @SubscribeMessage(Emit.watch)
+  async watchGame(
+    @ConnectedSocket() socket: GameSocket,
+    @MessageBody() { gameId }: GameRefBody,
+  ): Promise<void> {
+    await this.unwatchGame(socket);
+    // Joins first, so no move is lost between the state and the updates.
+    await socket.join(watchRoom(gameId));
+    try {
+      socket.emit(Watch.state, await this.games.watchGame(gameId));
+    } catch (err) {
+      await socket.leave(watchRoom(gameId));
+      if (!(err instanceof HttpException) || err.getStatus() !== 404) throw err;
+      socket.emit(Watch.missing, { gameId });
+    }
+  }
+
+  @SubscribeMessage(Emit.unwatch)
+  async unwatchGame(@ConnectedSocket() socket: GameSocket): Promise<void> {
+    for (const joined of socket.rooms) {
+      if (isWatchRoom(joined)) await socket.leave(joined);
+    }
   }
 
   @SubscribeMessage(Emit.createGame)

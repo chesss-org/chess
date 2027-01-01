@@ -97,15 +97,25 @@ describe('UserService', () => {
   });
   describe('profile', () => {
     it('should return user profile', async () => {
-      const { id, name, email, balance, winningBalance, createdAt } =
-        await prisma.user.findFirst();
-      expect(service.profile(id)).resolves.toStrictEqual({
+      const {
+        id,
+        name,
+        email,
+        balance,
+        winningBalance,
+        createdAt,
+        rating,
+        ratedGames,
+      } = await prisma.user.findFirst();
+      await expect(service.profile(id)).resolves.toStrictEqual({
         id,
         name,
         email,
         createdAt,
         balance,
         winningBalance,
+        rating,
+        ratedGames,
       });
     });
   });

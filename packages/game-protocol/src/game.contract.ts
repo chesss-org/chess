@@ -1,4 +1,4 @@
-import type { InitedGameData } from '@chess/contract';
+import type { InitedGameData, WatchState } from '@chess/contract';
 import type { CreateGameDto, TurnBody } from './dto';
 
 export type ClientIdentity = {
@@ -29,6 +29,7 @@ export type GameCommands = {
   acceptDraw: Command<InGame, null>;
   rejectDraw: Command<InGame, null>;
   addTime: Command<InGame, null>;
+  watch: Command<{ gameId: number }, WatchState>;
 };
 
 export type GameCommandName = keyof GameCommands;

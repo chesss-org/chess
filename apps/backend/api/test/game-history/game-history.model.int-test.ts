@@ -3,6 +3,7 @@ import { User } from '@prisma/client';
 import { GameHistoryModel } from '../../src/game-history/game-history.model';
 import { PrismaService } from '../../src/infrastructure/prisma/prisma.service';
 import { generateGameEndedEvent } from './generators';
+import { createUser } from '../user/utils';
 
 describe('GameHistoryModel (integration)', () => {
   let model: GameHistoryModel;
@@ -76,5 +77,48 @@ describe('GameHistoryModel (integration)', () => {
       where: { id: looser.id },
     });
     expect(looserAfter.balance).toEqual(looser.balance - event.config.bet);
+  });
+
+  it('should rate a played game once and remember the change', async () => {
+    const [strong, weak] = [
+      await createUser(prisma, 0),
+      await createUser(prisma, 0),
+    ];
+    const event = generateGameEndedEvent(
+      { moves: [{}, {}] },
+      strong.id,
+      weak.id,
+    );
+    event.config.bet = 0;
+    await model.save(event);
+    await expect(model.save(event)).resolves.toBe('duplicate');
+
+    const users = await prisma.user.findMany({
+      where: { id: { in: [strong.id, weak.id] } },
+      orderBy: { id: 'asc' },
+      select: { rating: true, ratedGames: true },
+    });
+    expect(users).toStrictEqual([
+      { rating: 1216, ratedGames: 1 },
+      { rating: 1184, ratedGames: 1 },
+    ]);
+    const changes = await prisma.userInGame.findMany({
+      where: { userId: { in: [strong.id, weak.id] } },
+      orderBy: { userId: 'asc' },
+      select: { ratingChange: true },
+    });
+    expect(changes).toStrictEqual([
+      { ratingChange: 16 },
+      { ratingChange: -16 },
+    ]);
+  });
+
+  it('should not rate a game without moves', async () => {
+    const event = generateGameEndedEvent({}, winner.id, looser.id);
+    await model.save(event);
+
+    const after = await prisma.user.findUnique({ where: { id: winner.id } });
+    expect(after.ratedGames).toBe(winner.ratedGames);
+    expect(after.rating).toBe(winner.rating);
   });
 });

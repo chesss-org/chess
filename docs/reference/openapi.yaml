@@ -156,6 +156,18 @@ paths:
                 $ref: "#/components/schemas/GoogleOauthResponse"
         "400":
           description: The body is not valid
+  /leaderboard:
+    get:
+      operationId: top
+      tags:
+        - leaderboard
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaderboardResponse"
   /payments/checkout-session:
     get:
       operationId: checkoutSession
@@ -253,6 +265,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UserGamesResponse"
+        "401":
+          description: The access token is missing or not valid
+  /user/games/{id}:
+    get:
+      operationId: findGame
+      tags:
+        - user
+      security:
+        - accessToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserGameReview"
         "401":
           description: The access token is missing or not valid
   /user/payment/history:
@@ -422,6 +456,31 @@ components:
         - access
         - action
         - refresh
+    LeaderboardResponse:
+      type: object
+      properties:
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+      required:
+        - players
+    LeaderboardEntry:
+      type: object
+      properties:
+        userId:
+          type: number
+        name:
+          type: string
+        rating:
+          type: number
+        games:
+          type: number
+      required:
+        - userId
+        - name
+        - rating
+        - games
     CheckoutSessionResponse:
       type: object
       properties:
@@ -462,6 +521,10 @@ components:
           type: number
         createdAt:
           type: string
+        rating:
+          type: number
+        ratedGames:
+          type: number
       required:
         - id
         - name
@@ -519,6 +582,10 @@ components:
           type: string
         bet:
           type: number
+        ratingChange:
+          type:
+            - number
+            - "null"
       required:
         - id
         - key
@@ -565,6 +632,158 @@ components:
         - side
         - winner
         - name
+    UserGameReview:
+      type: object
+      properties:
+        moves:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayedMove"
+        id:
+          type: number
+        key:
+          type: number
+        cnf:
+          type: object
+          properties:
+            inc:
+              type: number
+            time:
+              type: number
+          required:
+            - inc
+            - time
+        date:
+          type: string
+        result:
+          $ref: "#/components/schemas/UserGameResult"
+        sidepick:
+          type: string
+        bet:
+          type: number
+        ratingChange:
+          type:
+            - number
+            - "null"
+      required:
+        - bet
+        - cnf
+        - date
+        - id
+        - key
+        - moves
+        - result
+        - sidepick
+    PlayedMove:
+      type: object
+      properties:
+        effect:
+          $ref: "#/components/schemas/CompletedMove"
+        update:
+          $ref: "#/components/schemas/MoveUpdate"
+      required:
+        - effect
+        - update
+    CompletedMove:
+      type: object
+      properties:
+        mate:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/MateData"
+        shah:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ShahData"
+        strike:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/StrikedData"
+        stalemate:
+          type: boolean
+        castling:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/CastlingData"
+        promotedTo:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Figure"
+      required:
+        - mate
+        - shah
+        - strike
+    MateData:
+      type: object
+      properties:
+        matedSide:
+          $ref: "#/components/schemas/Side"
+        byFigure:
+          type: string
+      required:
+        - matedSide
+        - byFigure
+    Side:
+      type: string
+      enum:
+        - w
+        - b
+    ShahData:
+      type: object
+      properties:
+        shachedSide:
+          $ref: "#/components/schemas/Side"
+        byFigure:
+          type: string
+      required:
+        - shachedSide
+        - byFigure
+    StrikedData:
+      type: object
+      properties:
+        strikedSide:
+          $ref: "#/components/schemas/Side"
+        figure:
+          type: string
+        cell:
+          type: string
+      required:
+        - strikedSide
+        - figure
+        - cell
+    CastlingData:
+      type: object
+      properties:
+        figure:
+          $ref: "#/components/schemas/Figure"
+        from:
+          $ref: "#/components/schemas/Cell"
+        to:
+          $ref: "#/components/schemas/Cell"
+      required:
+        - figure
+        - from
+        - to
+    Figure:
+      type: string
+    Cell:
+      type: string
+    MoveUpdate:
+      type: object
+      properties:
+        figure:
+          $ref: "#/components/schemas/Figure"
+        cell:
+          $ref: "#/components/schemas/Cell"
+        prevCell:
+          $ref: "#/components/schemas/Cell"
+        side:
+          $ref: "#/components/schemas/Side"
+      required:
+        - figure
+        - cell
+        - prevCell
+        - side
     PaymentHistoryResponse:
       type: object
       properties:

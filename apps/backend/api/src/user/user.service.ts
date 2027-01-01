@@ -1,10 +1,16 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto';
 import { UserModel } from './user.model';
 import { AuthService, Tokens } from '../auth';
 import { UserGames } from './entities';
 import { UserCache } from './user.cache';
+import { playedMoves } from '@chess/game-protocol';
+import type { StoredMove } from '@chess/game-protocol';
 
 @Injectable()
 export class UserService {
@@ -40,7 +46,7 @@ export class UserService {
     return this.model.findProfile(id);
   }
 
-  private restructUserGames(games: UserGames[]) {
+  private restructUserGames(userId: number, games: UserGames[]) {
     return games.map((g) => {
       const time = Math.floor(g.maxTime / (1000 * 60));
       const inc = Math.floor(g.timeIncrement / 1000);
@@ -68,12 +74,13 @@ export class UserService {
         result,
         sidepick: g.sideSelecting,
         bet: g.bet,
+        ratingChange: g.players.find((pl) => pl.userId === userId).ratingChange,
       };
     });
   }
   public async games(id: number) {
     const gms = await this.model.findUserGames(id);
-    const parsed = this.restructUserGames(gms);
+    const parsed = this.restructUserGames(id, gms);
     let wins = 0;
     let looses = 0;
     let draws = 0;
@@ -85,6 +92,15 @@ export class UserService {
       } else draws++;
     }
     return { games: parsed, wins, looses, draws };
+  }
+
+  // Only for the players of the game.
+  public async game(userId: number, id: number) {
+    const game = await this.model.findUserGame(userId, id);
+    if (!game) throw new NotFoundException('Game not found');
+    const [item] = this.restructUserGames(userId, [game]);
+    const moves = Array.isArray(game.moves) ? game.moves : [];
+    return { ...item, moves: playedMoves(moves as StoredMove[]) };
   }
 
   public async updateUserName(id: number, name: string) {

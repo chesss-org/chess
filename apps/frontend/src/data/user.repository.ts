@@ -1,8 +1,10 @@
 import type {
+  LeaderboardResponse,
   PaymentHistoryResponse,
   SignUpRequest,
   Tokens,
   UpdateUserRequest,
+  UserGameReview,
   UserGamesResponse,
   UserProfileResponse,
 } from '@chess/contract';
@@ -22,6 +24,14 @@ export class UserRepository {
 
   games(token: string) {
     return this.#http.request<UserGamesResponse>('/user/games', { token });
+  }
+
+  game(token: string | null, id: number) {
+    return this.#http.request<UserGameReview>(`/user/games/${id}`, { token });
+  }
+
+  leaderboard() {
+    return this.#http.request<LeaderboardResponse>('/leaderboard');
   }
 
   invoices(token: string) {

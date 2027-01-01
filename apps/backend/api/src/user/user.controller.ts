@@ -1,6 +1,8 @@
 import {
   Controller,
   Get,
+  Param,
+  ParseIntPipe,
   Post,
   Body,
   Patch,
@@ -15,6 +17,7 @@ import { AuthGuard } from '../auth';
 import type {
   PaymentHistoryResponse,
   Tokens,
+  UserGameReview,
   UserGamesResponse,
   UserProfileResponse,
 } from '@chess/contract';
@@ -41,6 +44,15 @@ export class UserController {
   @UseGuards(AuthGuard)
   findGames(@Request() req): Promise<BeforeJson<UserGamesResponse>> {
     return this.userService.games(req.user.id);
+  }
+
+  @Get('/games/:id')
+  @UseGuards(AuthGuard)
+  findGame(
+    @Request() req,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<BeforeJson<UserGameReview>> {
+    return this.userService.game(req.user.id, id);
   }
 
   @Patch('')

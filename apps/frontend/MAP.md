@@ -40,6 +40,7 @@ src/data/
 - game-socket.transport.ts (ServerEvents, ClientEvents, SocketStatus, GameChannel, GameSocket)
 - http.transport.ts (Failable, RequestOptions, Http)
 - payments.repository.ts
+- puzzle.store.ts (PuzzleProgress)
 - token.store.ts
 - user.repository.ts
 src/view/
@@ -51,6 +52,7 @@ src/view/
 - mini-board.view.ts (AppMiniBoard)
 - navbar.view.ts (AppNavbar)
 - pending-game.view.ts (AppPendingGame)
+- player.util.ts (playerSeed)
 - side.util.ts (SIDE_NAMES, sideMark)
 src/view/auth/
 - auth-layout.view.ts (authLayout)
@@ -67,12 +69,16 @@ src/view/game/
 - chat.view.ts (AppChat)
 - clock.view.ts (AppClock)
 - game.page.ts (AppGamePage)
-- result.view.ts (result)
+- move-list.view.ts (AppMoveList)
+- result.view.ts (REASONS, result)
 - side-panel.view.ts (AppSidePanel)
 - table.view.ts
+src/view/leaderboard/
+- leaderboard.page.ts (AppLeaderboardPage)
 src/view/lobby/
 - create-game.view.ts (AppCreateGame)
 - game-list.view.ts (AppGameList)
+- live.view.ts (liveNumbers, liveGames)
 - lobby.page.ts (AppLobbyPage)
 - openings.view.ts (openings)
 - replay.view.ts (AppReplay)
@@ -85,22 +91,39 @@ src/view/profile/
 - invoices.view.ts (AppInvoices)
 - profile.page.ts (AppProfilePage)
 - stats.view.ts (stats)
+src/view/puzzle/
+- puzzle.page.ts (AppPuzzlePage)
+src/view/spectate/
+- playback.view.ts (Seat, AppPlayback)
+- review.page.ts (AppReviewPage)
+- spectate.pages.view.ts
+- watch.page.ts (AppWatchPage)
 src/vm/
 - app.vm.ts (AppDeps)
 - auth.vm.ts (AuthDeps)
 - format.util.ts (clock, money, dollars, dateTime, longDateTime, hoursMinutes, +1)
+- leaderboard.vm.ts
 - lobby.vm.ts (LobbyGame)
 - notifications.vm.ts (NoticeType, Notice)
 - profile.model.ts (Player, GameRow, InvoiceRow, Profile, avatarSeed, toProfile, +1)
 - profile.vm.ts (ProfileDeps)
+- puzzle.model.ts (Puzzle, dayOf, puzzleOf, PUZZLES)
+- puzzle.vm.ts (PuzzleStatus)
 - replay.model.ts (ReplayPiece, Replay, position, moveLabel, OPERA_GAME, Opening, +1)
+- review.vm.ts (ReviewDeps)
 - session.vm.ts (SessionDeps)
+- watch.vm.ts
 src/vm/game/
-- board.vm.ts (Selection, Striked, Promotion)
+- board.vm.ts (Selection, Promotion, PlayableBoard)
 - chat.vm.ts
 - clock.vm.ts (TICK_MS, project)
+- game-id.util.ts (isOtherGame)
 - game.vm.ts (DrawState, GameResult, GameDeps)
+- history.model.ts (START, Ply, addPly, pliesOf, toPieces)
+- history.vm.ts
 - moves.model.ts (HighlightedCels)
+- notation.model.ts (notation)
+- position.model.ts (Striked, Position, positionOf, applyMove)
 <!-- /map -->
 
 Outside this list: `index.html`, `vite.config.ts`, `lighthouserc.yml` (first load limit), `src/styles.css`, `src/view/game/pieces.css` (piece sprites), layer rules in `eslint.config.mjs`, env variables in `.env.example`. Socket event types: `packages/contract/src/socket`.

@@ -1,5 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import type { InitedGameData, PlainBoardState } from '@chess/contract';
+import type {
+  InitedGameData,
+  PlainBoardState,
+  PlayerInfo,
+  WatchResult,
+  WatchState,
+} from '@chess/contract';
+import { playedMoves } from '@chess/game-protocol';
+import type { StoredMove } from '@chess/game-protocol';
 import {
   DrawGame,
   FiguresCellState,
@@ -8,6 +16,14 @@ import {
 import { Game } from '../domain/game/entities/game/game.entity';
 import { GameAdapterI } from './game.adapter.interface';
 import { Player } from '../domain/game/entities/player.entity';
+
+const playerInfo = ({ userId, name, side }: Player): PlayerInfo => ({
+  userId,
+  name,
+  side,
+});
+
+const moves = (game: Game) => playedMoves(game.moves as StoredMove[]);
 
 @Injectable()
 export class GameAdapter implements GameAdapterI {
@@ -38,8 +54,26 @@ export class GameAdapter implements GameAdapterI {
       maxTime: game.config.time,
       timeIncrement: game.config.timeIncrement,
       clock: game.clockState(),
+      opponent: playerInfo(game.opponentOf(userId)),
+      moves: moves(game),
     };
   }
+
+  public watchStateDto(game: Game): WatchState {
+    return {
+      gameId: game.id,
+      board: this.plainBoardState(game),
+      players: game.players.map(playerInfo),
+      moves: moves(game),
+      clock: game.clockState(),
+      ...(game.isFinished && { result: this.watchResultDto(game) }),
+    };
+  }
+
+  public watchResultDto(game: Game): WatchResult {
+    return { winner: game.winner?.side ?? null, reason: game.endReason };
+  }
+
   public gameWithWinnerDto(game: Game): GameWithWinner {
     const base = {
       id: game.id,
@@ -47,27 +81,14 @@ export class GameAdapter implements GameAdapterI {
       config: game.config,
     };
 
-    const plainWinner = {
-      userId: game.winner.userId,
-      name: game.winner.name,
-      side: game.winner.side,
+    return {
+      ...base,
+      winner: playerInfo(game.winner),
+      looser: playerInfo(game.looser),
     };
-    const plainLooser = {
-      userId: game.looser.userId,
-      name: game.looser.name,
-      side: game.looser.side,
-    };
-
-    return { ...base, winner: plainWinner, looser: plainLooser };
   }
   public gameWithDrawDto(game: Game): DrawGame {
-    const [pl1, pl2] = game.players.map((pl: Player) => {
-      return {
-        userId: pl.userId,
-        name: pl.name,
-        side: pl.side,
-      };
-    });
+    const [pl1, pl2] = game.players.map(playerInfo);
 
     return { id: game.id, moves: game.moves, config: game.config, pl1, pl2 };
   }

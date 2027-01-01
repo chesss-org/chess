@@ -7,6 +7,7 @@ import { ConnectionPatchProvider } from '../../src/gateway/connection.provider';
 import { ClientStore } from '../../src/gateway/client.store';
 import { GatewayMetrics } from '../../src/gateway/gateway.metrics';
 import { SocketNotifier, userRoom } from '../../src/gateway/socket.notifier';
+import { LiveStatsService } from '../../src/gateway/live-stats.service';
 import { IsBalanceEnough } from '../../src/gateway/guards';
 import { GameReadModel } from '../../src/game-read';
 import { Game, Lobby, User } from '@chess/contract';
@@ -56,6 +57,7 @@ describe('GameGateway (unit)', () => {
         { provide: JoinService, useValue: { join: games.joinGame } },
         { provide: GameReadModel, useValue: views },
         { provide: SocketNotifier, useValue: notifier },
+        { provide: LiveStatsService, useValue: { bind: jest.fn() } },
         { provide: GatewayMetrics, useValue: metrics },
         { provide: ConnectionPatchProvider, useValue: connService },
       ],

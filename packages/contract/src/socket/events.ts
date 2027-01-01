@@ -3,6 +3,7 @@ export enum Lobby {
   update = 'lobby:update',
   added = 'lobby:added',
   removed = 'lobby:removed',
+  live = 'lobby:live',
 }
 
 export enum Game {
@@ -16,6 +17,12 @@ export enum Game {
   drawPropose = 'game:draw_propose',
   playerDiconnected = 'game:opponent-disconnected',
   playerReconected = 'game:player-reconnected',
+}
+
+export enum Watch {
+  state = 'watch:state',
+  end = 'watch:end',
+  missing = 'watch:missing',
 }
 
 export enum User {
@@ -36,6 +43,8 @@ export enum Emit {
   leave = 'leave',
   lobbySubscribe = 'lobby:subscribe',
   lobbyUnsubscribe = 'lobby:unsubscribe',
+  watch = 'watch',
+  unwatch = 'unwatch',
 }
 
 export const LOBBY_SUBSCRIBE_QUERY = { lobby: 'subscribe' } as const;

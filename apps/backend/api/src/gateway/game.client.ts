@@ -8,7 +8,11 @@ import type { Observable } from 'rxjs';
 import {
   GAME_COMMANDS_SERVICE_NAME,
   GameCommandsClient,
+  ClockState as ProtoClock,
   InitData,
+  PlayedMove as ProtoMove,
+  PlayerInfo as ProtoPlayer,
+  WatchReply,
 } from '@chess/game-protocol/generated/chess/game/v1/game';
 import { COMMAND_DEADLINE_MS, fromGrpcError } from '@chess/game-protocol/grpc';
 import type {
@@ -17,7 +21,15 @@ import type {
   GameCommandResponse,
   TurnBody,
 } from '@chess/game-protocol';
-import type { InitedGameData } from '@chess/contract';
+import type {
+  ClockState,
+  GameEnd,
+  InitedGameData,
+  PlayedMove,
+  PlayerInfo,
+  Side,
+  WatchState,
+} from '@chess/contract';
 import type { Client } from './entities/client.entity';
 
 export const GAME_SVC = Symbol('GAME_SVC');
@@ -28,18 +40,41 @@ const identity = ({ userId, name, authorized }: Client): ClientIdentity => ({
   authorized,
 });
 
+const clockState = (clock?: ProtoClock): ClockState => ({
+  w: clock?.w ?? 0,
+  b: clock?.b ?? 0,
+  running: (clock?.running as Side | undefined) ?? null,
+  serverNow: clock?.serverNow ?? 0,
+});
+
+// The sides are strings in proto.
+const playerInfo = (player: ProtoPlayer) => player as PlayerInfo;
+// An old game-svc sends no moves.
+const moveList = (moves?: ProtoMove[]) => (moves ?? []) as PlayedMove[];
+
 const initedGameData = (data: InitData): InitedGameData => ({
   board: { w: data.board?.w ?? {}, b: data.board?.b ?? {} },
   gameId: data.gameId,
   side: data.side as InitedGameData['side'],
   maxTime: data.maxTime,
   timeIncrement: data.timeIncrement,
-  clock: {
-    w: data.clock?.w ?? 0,
-    b: data.clock?.b ?? 0,
-    running: (data.clock?.running as 'w' | 'b' | undefined) ?? null,
-    serverNow: data.clock?.serverNow ?? 0,
-  },
+  clock: clockState(data.clock),
+  ...(data.opponent && { opponent: playerInfo(data.opponent) }),
+  moves: moveList(data.moves),
+});
+
+const watchState = (data: WatchReply): WatchState => ({
+  gameId: data.gameId,
+  board: { w: data.board?.w ?? {}, b: data.board?.b ?? {} },
+  players: (data.players ?? []).map(playerInfo),
+  moves: moveList(data.moves),
+  clock: clockState(data.clock),
+  ...(data.result && {
+    result: {
+      winner: (data.result.winner as Side | undefined) ?? null,
+      reason: data.result.reason as GameEnd,
+    },
+  }),
 });
 
 type Method = keyof GameCommandsClient;
@@ -132,6 +167,10 @@ export class GameClient implements OnModuleInit {
     const { game } = await this.call('pending', { client: identity(client) });
     if (!game?.initData) return null;
     return { id: game.id, initData: initedGameData(game.initData) };
+  }
+
+  async watchGame(gameId: number): Promise<WatchState> {
+    return watchState(await this.call('watch', { gameId }));
   }
 
   cancelLobbyGame(client: Client) {

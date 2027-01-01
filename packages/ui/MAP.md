@@ -24,7 +24,7 @@ src/components/Critter/
 src/components/Dropdown/
 - Dropdown.ts (DropdownContent, ChessDropdown)
 src/components/icons/
-- icons.ts (invader, boltIcon, clockIcon, userIcon, logoutIcon, loginIcon, +12)
+- icons.ts (invader, boltIcon, clockIcon, userIcon, logoutIcon, loginIcon, +13)
 src/components/Input/
 - Input.ts (InputSize, ChessInput)
 src/components/Loader/

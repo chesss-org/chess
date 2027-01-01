@@ -7,8 +7,8 @@ import type { Emitter } from '@socket.io/redis-emitter';
 import { RedisIoAdapter } from 'api/src/infrastructure/socket/redis-io.adapter';
 import { SocketEventPublisher } from 'game-svc/src/transport/socket.publisher';
 import { socketEmitterProvider } from 'game-svc/src/transport/socket-emitter.provider';
-import { Game as GameEvent, GameEnd, Lobby } from '@chess/contract';
-import { lobbyRoom, userRoom } from '@chess/game-protocol';
+import { Game as GameEvent, GameEnd, Lobby, Watch } from '@chess/contract';
+import { lobbyRoom, userRoom, watchRoom } from '@chess/game-protocol';
 import { Game } from 'game-svc/src/domain/game/entities/game';
 import { GameAdapter } from 'game-svc/src/game/game.adapter';
 import { LoggerService } from '@chess/backend-kit/logger';
@@ -25,7 +25,9 @@ const startNode = async (): Promise<Node & { url: string }> => {
   } as ServerOptions);
   server.of('/game').on('connection', (socket) => {
     void socket.join(userRoom(Number(socket.handshake.query.userId)));
-    if (socket.handshake.query.lobby) void socket.join(lobbyRoom);
+    const { lobby, watch } = socket.handshake.query;
+    if (lobby) void socket.join(lobbyRoom);
+    if (watch) void socket.join(watchRoom(Number(watch)));
   });
   await new Promise<void>((resolve) => http.listen(0, resolve));
   const { port } = http.address() as AddressInfo;
@@ -147,5 +149,37 @@ describe('SocketEventPublisher from game-svc (integration, Redis emitter)', () =
     await settle();
     outside.disconnect();
     expect(received).toStrictEqual([]);
+  });
+
+  it('should show spectators moves, time and the end, but no chat', async () => {
+    const spectator = await connect(b.url, 4, { watch: '45' });
+    const received: [string, unknown][] = [];
+    spectator.onAny((event: string, payload) =>
+      received.push([event, payload]),
+    );
+
+    const game = new Game(whiteClient, generateConfig('w', 0), 45);
+    game.addPlayer(blackClient);
+    game.start();
+    game.pullEvents();
+    game.makeTurn(1, 'pawn4', 'd4');
+    game.postMessage('hi', whiteClient);
+    game.setDrawProposeFrom('w');
+    game.addTimeTo(game.players[1], 1000);
+    game.endGame(game.players[0], game.players[1], GameEnd.mate);
+    const end = next(spectator, Watch.end);
+    publisher.publish(game, game.pullEvents());
+
+    expect(await end).toStrictEqual({
+      gameId: 45,
+      winner: 'w',
+      reason: GameEnd.mate,
+    });
+    spectator.disconnect();
+    expect(received).toMatchObject([
+      [GameEvent.boardUpdate, { gameId: 45 }],
+      [GameEvent.addTime, { gameId: 45 }],
+      [Watch.end, {}],
+    ]);
   });
 });

@@ -1,3 +1,5 @@
+import type { PlayedMove } from '../socket/types';
+
 export type SignUpRequest = {
   email: string;
   password: string;
@@ -16,6 +18,8 @@ export type UserProfileResponse = {
   balance: number;
   winningBalance: number;
   createdAt: string;
+  rating?: number;
+  ratedGames?: number;
 };
 
 export type UserGamePlayer = {
@@ -40,7 +44,11 @@ export type UserGameItem = {
   result: UserGameResult;
   sidepick: string;
   bet: number;
+  // Of the player who asks. Null for an unrated game.
+  ratingChange?: number | null;
 };
+
+export type UserGameReview = UserGameItem & { moves: PlayedMove[] };
 
 export type UserGamesResponse = {
   games: UserGameItem[];

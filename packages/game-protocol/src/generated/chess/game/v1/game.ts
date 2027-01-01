@@ -98,6 +98,75 @@ export interface InitData {
   maxTime: number;
   timeIncrement: number;
   clock: ClockState | undefined;
+  opponent?: PlayerInfo | undefined;
+  moves: PlayedMove[];
+}
+
+export interface PlayerInfo {
+  userId: number;
+  name: string;
+  side: string;
+}
+
+export interface MoveUpdate {
+  figure: string;
+  cell: string;
+  prevCell: string;
+  side: string;
+}
+
+export interface MateData {
+  matedSide: string;
+  byFigure: string;
+}
+
+export interface ShahData {
+  shachedSide: string;
+  byFigure: string;
+}
+
+export interface StrikedData {
+  strikedSide: string;
+  figure: string;
+  cell: string;
+}
+
+export interface CastlingData {
+  figure: string;
+  from: string;
+  to: string;
+}
+
+export interface MoveEffect {
+  mate?: MateData | undefined;
+  shah?: ShahData | undefined;
+  strike?: StrikedData | undefined;
+  stalemate?: boolean | undefined;
+  castling?: CastlingData | undefined;
+  promotedTo?: string | undefined;
+}
+
+export interface PlayedMove {
+  update: MoveUpdate | undefined;
+  effect: MoveEffect | undefined;
+}
+
+export interface GameRequest {
+  gameId: number;
+}
+
+export interface WatchResult {
+  winner?: string | undefined;
+  reason: string;
+}
+
+export interface WatchReply {
+  gameId: number;
+  board: Board | undefined;
+  players: PlayerInfo[];
+  moves: PlayedMove[];
+  clock: ClockState | undefined;
+  result?: WatchResult | undefined;
 }
 
 export interface PendingGame {
@@ -135,6 +204,8 @@ export interface GameCommandsClient {
   rejectDraw(request: InGameRequest): Observable<Empty>;
 
   addTime(request: InGameRequest): Observable<Empty>;
+
+  watch(request: GameRequest): Observable<WatchReply>;
 }
 
 export interface GameCommandsController {
@@ -161,6 +232,8 @@ export interface GameCommandsController {
   rejectDraw(request: InGameRequest): Promise<Empty> | Observable<Empty> | Empty;
 
   addTime(request: InGameRequest): Promise<Empty> | Observable<Empty> | Empty;
+
+  watch(request: GameRequest): Promise<WatchReply> | Observable<WatchReply> | WatchReply;
 }
 
 export function GameCommandsControllerMethods() {
@@ -178,6 +251,7 @@ export function GameCommandsControllerMethods() {
       "acceptDraw",
       "rejectDraw",
       "addTime",
+      "watch",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
