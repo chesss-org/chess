@@ -1,9 +1,11 @@
 import { html } from 'lit';
 import type { AppVm } from '../../vm/app.vm.ts';
 import { fromNow } from '../../vm/format.util.ts';
+import { achievements } from '../../vm/achievements.model.ts';
 import { avatarSeed, type Profile } from '../../vm/profile.model.ts';
 import { View } from '../base.view.ts';
 import { navigate } from '../app.router.ts';
+import { achievementsCard } from './achievements.view.ts';
 import { stats } from './stats.view.ts';
 import './games-table.view.ts';
 import './invoices.view.ts';
@@ -61,6 +63,7 @@ export class AppProfilePage extends View {
         </div>
       </chess-card>
       <div class="flex flex-col gap-6">
+        ${achievementsCard(achievements(profile, this.vm.deps.puzzles.get()))}
         <app-games-table .profile=${profile}></app-games-table>
         ${
           authorized

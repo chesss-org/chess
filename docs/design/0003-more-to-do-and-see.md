@@ -44,7 +44,7 @@ The running games in `lobby:live` come from a new Redis hash `view:live`, which 
 | Each core process sends the live numbers | One elected leader that publishes | No lease and no failover. Costs a few Redis reads per process every 5 s |
 | One publish to the rooms of players and watchers | A second publish per move | Redis does no more work, but every core process now decodes every move, because the adapter can skip a message early only if it is for one room |
 | Spectators see moves at once | A delay of a few moves | Simple. Someone can watch with an engine and tell a player, which matters once bets are high |
-| The puzzle is checked in the browser | A server check | Free at any scale. The streak is easy to fake, so it must never earn anything |
+| The puzzle is checked in the browser | A server check | Free at any scale. The streak is easy to fake, so it may only earn badges that nobody else sees |
 
 ### At scale
 
