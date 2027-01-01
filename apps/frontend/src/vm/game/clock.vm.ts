@@ -1,6 +1,7 @@
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import { Emit, Game, type ClockState, type Side } from '@chess/contract';
 import type { GameChannel } from '../../data/game-socket.transport.ts';
+import { isOtherGame } from './game-id.util.ts';
 import { clock as formatClock } from '../format.util.ts';
 
 export const TICK_MS = 100;
@@ -43,10 +44,12 @@ export class ClockVm {
       receivedAt: now(),
     };
     this.#off = [
-      channel.on(Game.init, ({ clock }) => this.apply(clock)),
-      channel.on(Game.boardUpdate, ({ clock }) => this.apply(clock)),
-      channel.on(Game.addTime, (clock) => this.apply(clock)),
-      channel.on(Game.end, () => this.stop()),
+      channel.on(Game.boardUpdate, ({ clock, gameId: from }) => {
+        if (!isOtherGame(from, gameId())) this.apply(clock);
+      }),
+      channel.on(Game.addTime, (clock) => {
+        if (!isOtherGame(clock.gameId, gameId())) this.apply(clock);
+      }),
     ];
     this.#timer = setInterval(() => this.tick(), TICK_MS);
   }

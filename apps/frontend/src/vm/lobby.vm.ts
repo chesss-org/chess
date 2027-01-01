@@ -6,6 +6,7 @@ import {
   type CreateGame,
   type GameConfig,
   type GameData,
+  type LiveStats,
 } from '@chess/contract';
 import type { GameChannel } from '../data/game-socket.transport.ts';
 
@@ -32,8 +33,10 @@ const toLobbyGame = (g: GameData): LobbyGame => ({
 export class LobbyVm {
   #channel: GameChannel;
   #games = signal<LobbyGame[]>([]);
+  #live = signal<LiveStats | null>(null);
   #pendingGame = signal<number | null>(null);
   readonly games: ReadonlySignal<LobbyGame[]> = this.#games;
+  readonly live: ReadonlySignal<LiveStats | null> = this.#live;
   readonly pendingGame: ReadonlySignal<number | null> = this.#pendingGame;
 
   constructor(channel: GameChannel) {
@@ -52,6 +55,7 @@ export class LobbyVm {
     channel.on(Lobby.removed, ({ gameId }) => {
       this.#games.value = this.#games.value.filter((g) => g.id !== gameId);
     });
+    channel.on(Lobby.live, (stats) => (this.#live.value = stats));
     channel.on(Game.pendingGame, ({ gameId }) => {
       this.#pendingGame.value = gameId;
     });

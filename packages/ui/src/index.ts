@@ -47,6 +47,7 @@ export {
   plusIcon,
   closeIcon,
   gamepadIcon,
+  bulbIcon,
   hourglassIcon,
   arrowRightIcon,
   checkIcon,

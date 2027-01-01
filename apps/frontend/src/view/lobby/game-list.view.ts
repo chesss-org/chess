@@ -3,7 +3,9 @@ import { repeat } from 'lit/directives/repeat.js';
 import { arrowRightIcon, coinsIcon, invader } from '@chess/ui';
 import type { LobbyGame, LobbyVm } from '../../vm/lobby.vm.ts';
 import { dollars } from '../../vm/format.util.ts';
+import { playerSeed } from '../player.util.ts';
 import { View } from '../base.view.ts';
+import { liveGames } from './live.view.ts';
 import { SIDE_NAMES, sideMark } from '../side.util.ts';
 
 const empty = html`<div
@@ -23,7 +25,7 @@ const row = (game: LobbyGame) =>
       class="game-row flex items-center gap-3 rounded-medium p-2 hover:bg-default-100 focus-visible:outline-2 focus-visible:outline-focus"
     >
       <chess-critter
-        seed=${game.opponentId > 0 ? game.opponent : game.opponentId}
+        seed=${playerSeed({ userId: game.opponentId, name: game.opponent })}
       ></chess-critter>
       <span class="min-w-0 flex-1">
         <span class="block truncate">${game.opponent}</span>
@@ -49,6 +51,7 @@ export class AppGameList extends View {
 
   render() {
     const games = this.vm.games.value;
+    const live = this.vm.live.value;
     return html`<chess-card>
       <h2 slot="header" class="text-2xl">Open games</h2>
       ${
@@ -58,6 +61,7 @@ export class AppGameList extends View {
               ${repeat(games, (g) => g.id, row)}
             </ul>`
       }
+      ${live?.featured.length ? liveGames(live) : null}
     </chess-card>`;
   }
 }

@@ -54,6 +54,13 @@ export class SessionVm {
     this.#connect();
   }
 
+  // The games and the rating change after every game.
+  async refresh() {
+    const access = this.#deps.tokens.access;
+    const profile = access ? await this.#load(access).catch(() => null) : null;
+    if (profile) this.#profile.value = profile;
+  }
+
   async signIn(tokens: Tokens) {
     this.#deps.tokens.save(tokens);
     const profile = await this.#load(tokens.access);

@@ -3,9 +3,11 @@ import { flagIcon, plusIcon } from '@chess/ui';
 import type { Side } from '@chess/contract';
 import type { GameVm } from '../../vm/game/game.vm.ts';
 import { avatarSeed, type Profile } from '../../vm/profile.model.ts';
+import { playerSeed } from '../player.util.ts';
 import { View } from '../base.view.ts';
 import './chat.view.ts';
 import './clock.view.ts';
+import './move-list.view.ts';
 
 export class AppSidePanel extends View {
   static properties = {
@@ -53,7 +55,12 @@ export class AppSidePanel extends View {
     }
   }
 
-  private player(side: Side, name: string, seed: string, status: unknown) {
+  private player(
+    side: Side,
+    name: string,
+    seed: string | number,
+    status: unknown,
+  ) {
     return html`<div
       class="flex items-center gap-3 rounded-large bg-content1 p-3"
     >
@@ -71,6 +78,7 @@ export class AppSidePanel extends View {
   render() {
     const { vm, profile } = this;
     const side = vm.side.value;
+    const opponent = vm.config.value?.opponent;
     const online = vm.opponentOnline.value;
     const status = html`<span
       class="text-xs ${online ? 'text-success' : 'text-danger'}"
@@ -79,10 +87,13 @@ export class AppSidePanel extends View {
     return html`<div class="flex h-full flex-col gap-3">
       ${this.player(
         side === 'w' ? 'b' : 'w',
-        'Opponent',
-        `opponent ${vm.config.value?.gameId}`,
+        opponent?.name ?? 'Opponent',
+        opponent ? playerSeed(opponent) : `opponent ${vm.config.value?.gameId}`,
         status,
       )}
+      <div class="h-36 shrink-0 rounded-large bg-content1">
+        <app-move-list class="block h-full" .vm=${vm.history}></app-move-list>
+      </div>
       <app-chat
         class="flex min-h-60 flex-1 lg:min-h-0"
         .vm=${vm.chat}

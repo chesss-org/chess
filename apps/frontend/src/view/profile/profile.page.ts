@@ -14,6 +14,11 @@ export class AppProfilePage extends View {
   static properties = { vm: { attribute: false } };
   declare vm: AppVm;
 
+  connectedCallback() {
+    super.connectedCallback();
+    void this.vm.session.refresh();
+  }
+
   render() {
     const profile = this.vm.session.profile.value;
     if (!profile) return html`<chess-loader></chess-loader>`;
@@ -39,6 +44,16 @@ export class AppProfilePage extends View {
               </p>
             </div>
           </div>
+          ${
+            profile.rating === null
+              ? null
+              : html`<div>
+                  <span class="font-display text-4xl text-warning"
+                    >${profile.rating}</span
+                  >
+                  rating
+                </div>`
+          }
           <div>${stats(profile)}</div>
           ${authorized ? this.account(profile) : this.logIn()}
         </div>

@@ -1,24 +1,29 @@
-import { signal, type ReadonlySignal } from '@preact/signals-core';
+import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import {
   Emit,
   Game,
   type BoardUpdate,
   type Cell,
   type Figure,
-  type MateData,
   type PlainBoardState,
+  type PlayedMove,
   type PromotionPiece,
-  type ShahData,
   type Side,
   type Turn,
 } from '@chess/contract';
 import type { GameChannel } from '../../data/game-socket.transport.ts';
+import { isOtherGame } from './game-id.util.ts';
 import { HighlightedCels } from './moves.model.ts';
+import { applyMove, positionOf } from './position.model.ts';
 
 export type Selection = { cell: Cell | null; moves: Cell[] };
-export type Striked = { w: Figure[]; b: Figure[] };
-
 export type Promotion = { figure: Figure; cell: Cell };
+
+// What the board view needs. A puzzle plays on it too.
+export type PlayableBoard = Pick<
+  BoardVm,
+  'board' | 'selection' | 'shah' | 'promotion' | 'click' | 'promote'
+>;
 
 const NO_SELECTION: Selection = { cell: null, moves: [] };
 
@@ -27,18 +32,15 @@ export class BoardVm {
   #gameId: () => number | undefined;
   #side: Side = 'w';
   #moves = new HighlightedCels();
-  #board = signal<PlainBoardState>({ w: {}, b: {} });
+  #position = signal(positionOf({ w: {}, b: {} }));
   #selection = signal<Selection>(NO_SELECTION);
-  #shah = signal<ShahData | null>(null);
-  #mate = signal<MateData | null>(null);
-  #striked = signal<Striked>({ w: [], b: [] });
   #promotion = signal<Promotion | null>(null);
   #off: () => void;
-  readonly board: ReadonlySignal<PlainBoardState> = this.#board;
+  readonly board = computed(() => this.#position.value.board);
   readonly selection: ReadonlySignal<Selection> = this.#selection;
-  readonly shah: ReadonlySignal<ShahData | null> = this.#shah;
-  readonly mate: ReadonlySignal<MateData | null> = this.#mate;
-  readonly striked: ReadonlySignal<Striked> = this.#striked;
+  readonly shah = computed(() => this.#position.value.shah);
+  readonly mate = computed(() => this.#position.value.mate);
+  readonly striked = computed(() => this.#position.value.striked);
   readonly promotion: ReadonlySignal<Promotion | null> = this.#promotion;
 
   constructor(channel: GameChannel, gameId: () => number | undefined) {
@@ -47,20 +49,18 @@ export class BoardVm {
     this.#off = channel.on(Game.boardUpdate, (update) => this.#apply(update));
   }
 
-  reset(board: PlainBoardState, side: Side) {
+  reset(board: PlainBoardState, side: Side, moves: PlayedMove[] = []) {
     this.#side = side;
-    this.#board.value = { w: { ...board.w }, b: { ...board.b } };
-    this.#moves.setData(this.#board.value, side);
+    const { striked } = moves.reduce(applyMove, positionOf(board));
+    this.#position.value = { ...positionOf(board), striked };
+    this.#moves.setData(board, side);
     this.#selection.value = NO_SELECTION;
     this.#promotion.value = null;
-    this.#shah.value = null;
-    this.#mate.value = null;
-    this.#striked.value = { w: [], b: [] };
   }
 
   click(cell: Cell) {
     this.#promotion.value = null;
-    const board = this.#board.value;
+    const board = this.board.value;
     const selected = this.#selection.value;
     if (selected.cell && selected.moves.includes(cell)) {
       const figure = board.w[selected.cell] || board.b[selected.cell];
@@ -98,28 +98,9 @@ export class BoardVm {
     }
   }
 
-  #apply({ effect, update }: BoardUpdate) {
-    const current = this.#board.value;
-    const next = { w: { ...current.w }, b: { ...current.b } };
-    if (effect.strike) {
-      const { cell, figure, strikedSide } = effect.strike;
-      delete next[strikedSide][cell];
-      const striked = this.#striked.value;
-      this.#striked.value = {
-        ...striked,
-        [strikedSide]: [...striked[strikedSide], figure],
-      };
-    }
-    delete next[update.side][update.prevCell];
-    next[update.side][update.cell] = effect.promotedTo ?? update.figure;
-    if (effect.castling) {
-      const { figure, from, to } = effect.castling;
-      delete next[update.side][from];
-      next[update.side][to] = figure;
-    }
-    this.#shah.value = effect.shah ?? null;
-    if (effect.mate) this.#mate.value = effect.mate;
-    this.#board.value = next;
-    this.#moves.setUpdatedBoard(next, update);
+  #apply(move: BoardUpdate) {
+    if (isOtherGame(move.gameId, this.#gameId())) return;
+    this.#position.value = applyMove(this.#position.value, move);
+    this.#moves.setUpdatedBoard(this.#position.value.board, move.update);
   }
 }

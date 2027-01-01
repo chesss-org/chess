@@ -1,6 +1,6 @@
 import { html } from 'lit';
 import type { PromotionPiece, Side } from '@chess/contract';
-import type { BoardVm } from '../../vm/game/board.vm.ts';
+import type { PlayableBoard } from '../../vm/game/board.vm.ts';
 import { View } from '../base.view.ts';
 
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -23,7 +23,7 @@ export class AppBoard extends View {
     vm: { attribute: false },
     side: { attribute: false },
   };
-  declare vm: BoardVm;
+  declare vm: PlayableBoard;
   declare side: Side;
 
   private promotionPicker() {

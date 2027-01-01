@@ -11,6 +11,8 @@ import type { AnonGamesStore } from '../../data/anon-games.store.ts';
 import { BoardVm } from './board.vm.ts';
 import { ChatVm } from './chat.vm.ts';
 import { ClockVm } from './clock.vm.ts';
+import { isOtherGame } from './game-id.util.ts';
+import { HistoryVm } from './history.vm.ts';
 
 export type DrawState = null | 'waiting' | 'accepted' | 'incoming';
 
@@ -52,6 +54,7 @@ export class GameVm {
   readonly board: BoardVm;
   readonly clock: ClockVm;
   readonly chat: ChatVm;
+  readonly history = new HistoryVm();
 
   constructor({ channel, anonGames, isAuthorized, now }: GameDeps) {
     this.#channel = channel;
@@ -61,13 +64,19 @@ export class GameVm {
     this.chat = new ChatVm(channel, gameId);
     this.#off = [
       channel.on(Game.init, (data) => {
-        this.board.reset(data.board, data.side);
+        this.board.reset(data.board, data.side, data.moves);
+        this.history.load(data.moves ?? []);
+        this.clock.apply(data.clock);
         this.#draw.value = null;
         this.#end.value = null;
         this.#opponentOnline.value = true;
         this.#config.value = data;
       }),
+      channel.on(Game.boardUpdate, (move) => {
+        if (!isOtherGame(move.gameId, gameId())) this.history.add(move);
+      }),
       channel.on(Game.end, (end) => {
+        this.clock.stop();
         this.#end.value = toResult(end);
         if (!isAuthorized()) anonGames.add(end.game);
       }),

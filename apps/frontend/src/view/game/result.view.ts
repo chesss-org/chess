@@ -9,7 +9,7 @@ const TITLES: Record<GameResult['outcome'], string> = {
   loss: 'You lose',
   draw: 'Draw',
 };
-const REASONS: Record<GameEnd, string> = {
+export const REASONS: Record<GameEnd, string> = {
   [GameEnd.mate]: 'by checkmate',
   [GameEnd.timeout]: 'on time',
   [GameEnd.surrender]: 'by surrender',

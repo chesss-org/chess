@@ -1,0 +1,108 @@
+import { html } from 'lit';
+import type { Side } from '@chess/contract';
+import { toPieces } from '../../vm/game/position.model.ts';
+import type { HistoryVm } from '../../vm/game/history.vm.ts';
+import { sideMark } from '../side.util.ts';
+import { View } from '../base.view.ts';
+import '../game/move-list.view.ts';
+import '../mini-board.view.ts';
+
+const STEPS: Record<string, (vm: HistoryVm) => number> = {
+  ArrowLeft: (vm) => vm.count.value - 1,
+  ArrowRight: (vm) => vm.count.value + 1,
+  Home: () => 0,
+  End: (vm) => vm.plies.value.length,
+};
+
+export type Seat = { name: string; seed: string | number; note?: unknown };
+
+// A board that is looked at, move by move, with the players and the list of moves.
+export class AppPlayback extends View {
+  static properties = {
+    vm: { attribute: false },
+    white: { attribute: false },
+    black: { attribute: false },
+    title: { attribute: false },
+  };
+  declare vm: HistoryVm;
+  declare white: Seat;
+  declare black: Seat;
+  declare title: string;
+
+  #onKey = (e: KeyboardEvent) => {
+    const step = STEPS[e.key];
+    if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    this.vm.show(step(this.vm));
+  };
+
+  connectedCallback() {
+    super.connectedCallback();
+    window.addEventListener('keydown', this.#onKey);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener('keydown', this.#onKey);
+  }
+
+  private seat(side: Side, { name, seed, note }: Seat) {
+    return html`<div
+      class="flex items-center gap-3 rounded-large bg-content1 p-3"
+    >
+      <chess-critter seed=${seed}></chess-critter>
+      <span class="flex min-w-0 flex-1 items-center gap-2"
+        >${sideMark(side)}<span class="truncate">${name}</span></span
+      >
+      ${note}
+    </div>`;
+  }
+
+  private step(key: string, label: string, text: string, disabled: boolean) {
+    return html`<chess-button
+      size="sm"
+      full-width
+      aria-label=${label}
+      ?disabled=${disabled}
+      @click=${() => this.vm.show(STEPS[key](this.vm))}
+      >${text}</chess-button
+    >`;
+  }
+
+  render() {
+    const { vm } = this;
+    const atStart = vm.count.value === 0;
+    const atEnd = vm.count.value === vm.plies.value.length;
+    return html`<main
+      class="mx-auto flex w-full max-w-6xl flex-col items-center justify-center gap-4 px-4 py-6 lg:flex-row lg:items-stretch"
+    >
+      <app-mini-board
+        class="block w-full max-w-[min(40rem,calc(100vh-7rem))]"
+        role="img"
+        aria-label=${`Position after ${vm.count.value} moves`}
+        .pieces=${toPieces(vm.position.value.board)}
+        .highlight=${vm.lastCell.value}
+      ></app-mini-board>
+      <div class="flex w-full max-w-160 flex-col gap-3 lg:max-w-96">
+        <h1 class="text-3xl">${this.title}</h1>
+        ${this.seat('b', this.black)}
+        <div class="h-60 rounded-large bg-content1 lg:h-0 lg:flex-1">
+          <app-move-list
+            class="block h-full"
+            selectable
+            .vm=${vm}
+          ></app-move-list>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          ${this.step('Home', 'First position', '|<', atStart)}
+          ${this.step('ArrowLeft', 'Previous move', '<', atStart)}
+          ${this.step('ArrowRight', 'Next move', '>', atEnd)}
+          ${this.step('End', 'Last move', '>|', atEnd)}
+        </div>
+        ${this.seat('w', this.white)}
+      </div>
+    </main>`;
+  }
+}
+
+customElements.define('app-playback', AppPlayback);

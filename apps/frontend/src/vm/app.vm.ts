@@ -3,6 +3,7 @@ import type { UserRepository } from '../data/user.repository.ts';
 import type { PaymentsRepository } from '../data/payments.repository.ts';
 import type { TokenStore } from '../data/token.store.ts';
 import type { AnonGamesStore } from '../data/anon-games.store.ts';
+import type { PuzzleStore } from '../data/puzzle.store.ts';
 import type { GameSocket } from '../data/game-socket.transport.ts';
 import { AuthVm } from './auth.vm.ts';
 import { GameVm } from './game/game.vm.ts';
@@ -17,11 +18,13 @@ export type AppDeps = {
   payments: PaymentsRepository;
   tokens: TokenStore;
   anonGames: AnonGamesStore;
+  puzzles: PuzzleStore;
   socket: GameSocket;
 };
 
 export class AppVm {
-  #deps: AppDeps;
+  // For the view models of lazy pages: creating them here would put them in the first load.
+  readonly deps: AppDeps;
   readonly notifications = new NotificationsVm();
   readonly session: SessionVm;
   readonly lobby: LobbyVm;
@@ -29,7 +32,7 @@ export class AppVm {
   readonly profile: ProfileVm;
 
   constructor(deps: AppDeps) {
-    this.#deps = deps;
+    this.deps = deps;
     const { auth, users, payments, tokens, anonGames, socket } = deps;
     const notifications = this.notifications;
     this.session = new SessionVm({ auth, users, tokens, anonGames, socket });
@@ -54,8 +57,8 @@ export class AppVm {
 
   game() {
     return new GameVm({
-      channel: this.#deps.socket,
-      anonGames: this.#deps.anonGames,
+      channel: this.deps.socket,
+      anonGames: this.deps.anonGames,
       isAuthorized: () => this.session.isAuthorized.value,
     });
   }
