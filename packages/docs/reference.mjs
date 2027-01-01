@@ -49,10 +49,14 @@ const responses = ({ method, returns, body, guarded }) => {
 export const httpPaths = (source, names) => {
   const base = source.match(/^@Controller\('([^']*)'\)/m)?.[1]
   if (base === undefined) return []
-  const unreadable = source.match(new RegExp(`@(${HTTP_METHODS.join('|')})\\((?!('[^':]*')?\\)$).*`, 'm'))
+  const unreadable = source.match(new RegExp(`@(${HTTP_METHODS.join('|')})\\((?!('[^']*')?\\)$).*`, 'm'))
   if (unreadable) throw new Error(`controller '${base}': write ${unreadable[0]} with a plain path on one line`)
   return handlers(source, HTTP_METHODS).map((route) => {
-    const path = `/${base}/${route.value.replace(/'/g, '')}`.replace(/\/+/g, '/').replace(/\/$/, '')
+    const path = `/${base}/${route.value.replace(/'/g, '')}`
+      .replace(/\/+/g, '/')
+      .replace(/\/$/, '')
+      .replace(/:(\w+)/g, '{$1}')
+    const ids = [...path.matchAll(/\{(\w+)\}/g)].map((m) => m[1])
     const method = route.name.toLowerCase()
     const operationId = route.method.split('.')[1]
     const { body: dto, returns } = signature(source, operationId)
@@ -65,6 +69,10 @@ export const httpPaths = (source, names) => {
       operationId,
       tags: [base],
       ...(guarded && { security: [{ accessToken: [] }] }),
+      // Every path parameter here is an id.
+      ...(ids.length && {
+        parameters: ids.map((name) => ({ name, in: 'path', required: true, schema: { type: 'integer' } })),
+      }),
       ...(body && { requestBody: { required: true, ...jsonBody(body) } }),
       responses: responses({ method, returns, body, guarded }),
     }

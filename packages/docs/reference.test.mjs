@@ -25,11 +25,16 @@ test('describes a route with its guard and contract types', () => {
   assert.deepEqual(Object.keys(operation.responses), ['200', '400', '401'])
 })
 
+test('describes an id in the path', () => {
+  const [{ path, operation }] = httpPaths(controller("  @Get('/games/:id')", '  find(): void {', '  }'), new Map())
+  assert.equal(path, '/user/games/{id}')
+  assert.deepEqual(operation.parameters, [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }])
+})
+
 test('fails instead of leaving a route out', () => {
   const paths = (...lines) => () => httpPaths(controller(...lines), new Map())
   assert.throws(paths("  @Get('')", '  find() {', '  }'), /find: add a return type/)
   assert.throws(paths('  @Get(', "    '/x',", '  )', '  find(): void {', '  }'), /write @Get\( with a plain path on one line/)
-  assert.throws(paths("  @Get('/:id')", '  find(): void {', '  }'), /with a plain path/)
   assert.throws(paths("  @Get('')", '  @UseGuards(AdminGuard)', '  find(): void {', '  }'), /describe AdminGuard/)
   assert.throws(() => signature('', 'gone'), /cannot read the signature of gone/)
 })

@@ -61,6 +61,28 @@ lobby-and-sockets:
     - apps/backend/api/test/gateway/lobby.int-test.ts
     - apps/backend/contract-tests/test/socket.publisher.int-test.ts
 
+content:
+  reviewed: 2027-01-01
+  docs:
+    - docs/design/0003-more-to-do-and-see.md
+    - docs/domain-rules.md
+  flows:
+    - watchGame
+    - liveNumbers
+    - gameEnd
+  code:
+    - apps/backend/api/src/gateway/live-stats.service.ts
+    - apps/backend/api/src/game-history/rating.model.ts
+    - apps/backend/api/src/leaderboard/
+    - apps/frontend/src/vm/game/history.vm.ts
+    - apps/frontend/src/vm/watch.vm.ts
+    - apps/frontend/src/vm/puzzle.vm.ts
+  tests:
+    - apps/backend/api/test/gateway/live-stats.int-test.ts
+    - apps/backend/api/test/gateway/watch.int-test.ts
+    - apps/backend/api/test/game-history/game-history.model.int-test.ts
+    - apps/frontend/src/vm/game/history.vm.test.ts
+
 bets-and-payments:
   reviewed: 2026-12-24
   docs:

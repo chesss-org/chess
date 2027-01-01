@@ -54,6 +54,12 @@ channels:
         name: lobby:subscribe
       Emit.lobbyUnsubscribe:
         name: lobby:unsubscribe
+      Emit.watch:
+        name: watch
+        payload:
+          $ref: "#/components/schemas/GameRef"
+      Emit.unwatch:
+        name: unwatch
       User.anonymousToken:
         name: user:anon-token
         payload:
@@ -70,6 +76,22 @@ channels:
           $ref: "#/components/schemas/GameData"
       Lobby.removed:
         name: lobby:removed
+        payload:
+          $ref: "#/components/schemas/GameRef"
+      Lobby.live:
+        name: lobby:live
+        payload:
+          $ref: "#/components/schemas/LiveStats"
+      Watch.state:
+        name: watch:state
+        payload:
+          $ref: "#/components/schemas/WatchState"
+      Watch.end:
+        name: watch:end
+        payload:
+          $ref: "#/components/schemas/WatchEnd"
+      Watch.missing:
+        name: watch:missing
         payload:
           $ref: "#/components/schemas/GameRef"
       Game.pendingGame:
@@ -99,7 +121,7 @@ channels:
       Game.addTime:
         name: game:add-time
         payload:
-          $ref: "#/components/schemas/ClockState"
+          $ref: "#/components/schemas/ClockUpdate"
       Game.end:
         name: game:end
         payload:
@@ -131,6 +153,8 @@ operations:
       - $ref: "#/channels/game/messages/Emit.leave"
       - $ref: "#/channels/game/messages/Emit.lobbySubscribe"
       - $ref: "#/channels/game/messages/Emit.lobbyUnsubscribe"
+      - $ref: "#/channels/game/messages/Emit.watch"
+      - $ref: "#/channels/game/messages/Emit.unwatch"
   toBrowser:
     action: send
     channel:
@@ -140,6 +164,10 @@ operations:
       - $ref: "#/channels/game/messages/Lobby.update"
       - $ref: "#/channels/game/messages/Lobby.added"
       - $ref: "#/channels/game/messages/Lobby.removed"
+      - $ref: "#/channels/game/messages/Lobby.live"
+      - $ref: "#/channels/game/messages/Watch.state"
+      - $ref: "#/channels/game/messages/Watch.end"
+      - $ref: "#/channels/game/messages/Watch.missing"
       - $ref: "#/channels/game/messages/Game.pendingGame"
       - $ref: "#/channels/game/messages/Game.init"
       - $ref: "#/channels/game/messages/Game.boardUpdate"
@@ -279,27 +307,45 @@ components:
         - time
         - timeIncrement
         - bet
-    InitedGameData:
+    LiveStats:
       type: object
       properties:
-        board:
-          $ref: "#/components/schemas/PlainBoardState"
+        online:
+          type: number
+        games:
+          type: number
+        featured:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameData"
+      required:
+        - online
+        - games
+        - featured
+    WatchState:
+      type: object
+      properties:
         gameId:
           type: number
-        side:
-          $ref: "#/components/schemas/Side"
-        maxTime:
-          type: number
-        timeIncrement:
-          type: number
+        board:
+          $ref: "#/components/schemas/PlainBoardState"
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayerInfo"
+        moves:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayedMove"
         clock:
           $ref: "#/components/schemas/ClockState"
+        result:
+          $ref: "#/components/schemas/WatchResult"
       required:
-        - board
         - gameId
-        - side
-        - maxTime
-        - timeIncrement
+        - board
+        - players
+        - moves
         - clock
     PlainBoardState:
       type: object
@@ -315,37 +361,16 @@ components:
       required:
         - b
         - w
-    ClockState:
-      type: object
-      properties:
-        w:
-          type: number
-        b:
-          type: number
-        running:
-          anyOf:
-            - $ref: "#/components/schemas/Side"
-            - type: "null"
-        serverNow:
-          type: number
-      required:
-        - w
-        - b
-        - running
-        - serverNow
-    BoardUpdate:
+    PlayedMove:
       type: object
       properties:
         effect:
           $ref: "#/components/schemas/CompletedMove"
         update:
           $ref: "#/components/schemas/MoveUpdate"
-        clock:
-          $ref: "#/components/schemas/ClockState"
       required:
         - effect
         - update
-        - clock
     CompletedMove:
       type: object
       properties:
@@ -441,6 +466,103 @@ components:
         - cell
         - prevCell
         - side
+    ClockState:
+      type: object
+      properties:
+        w:
+          type: number
+        b:
+          type: number
+        running:
+          anyOf:
+            - $ref: "#/components/schemas/Side"
+            - type: "null"
+        serverNow:
+          type: number
+      required:
+        - w
+        - b
+        - running
+        - serverNow
+    WatchResult:
+      type: object
+      properties:
+        winner:
+          anyOf:
+            - $ref: "#/components/schemas/Side"
+            - type: "null"
+        reason:
+          $ref: "#/components/schemas/GameEnd"
+      required:
+        - winner
+        - reason
+    GameEnd:
+      type: string
+      enum:
+        - surrender
+        - timeout
+        - draw
+        - mate
+        - stalemate
+        - playerLeave
+    WatchEnd:
+      type: object
+      properties:
+        gameId:
+          type: number
+        winner:
+          anyOf:
+            - $ref: "#/components/schemas/Side"
+            - type: "null"
+        reason:
+          $ref: "#/components/schemas/GameEnd"
+      required:
+        - gameId
+        - reason
+        - winner
+    InitedGameData:
+      type: object
+      properties:
+        board:
+          $ref: "#/components/schemas/PlainBoardState"
+        gameId:
+          type: number
+        side:
+          $ref: "#/components/schemas/Side"
+        maxTime:
+          type: number
+        timeIncrement:
+          type: number
+        clock:
+          $ref: "#/components/schemas/ClockState"
+        opponent:
+          $ref: "#/components/schemas/PlayerInfo"
+        moves:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayedMove"
+      required:
+        - board
+        - gameId
+        - side
+        - maxTime
+        - timeIncrement
+        - clock
+    BoardUpdate:
+      type: object
+      properties:
+        effect:
+          $ref: "#/components/schemas/CompletedMove"
+        update:
+          $ref: "#/components/schemas/MoveUpdate"
+        clock:
+          $ref: "#/components/schemas/ClockState"
+        gameId:
+          type: number
+      required:
+        - effect
+        - update
+        - clock
     ChatMessage:
       type: object
       properties:
@@ -477,6 +599,26 @@ components:
       required:
         - w
         - b
+    ClockUpdate:
+      type: object
+      properties:
+        gameId:
+          type: number
+        w:
+          type: number
+        b:
+          type: number
+        running:
+          anyOf:
+            - $ref: "#/components/schemas/Side"
+            - type: "null"
+        serverNow:
+          type: number
+      required:
+        - b
+        - running
+        - serverNow
+        - w
     GameEndPayload:
       anyOf:
         - $ref: "#/components/schemas/GameEndDraw"

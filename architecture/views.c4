@@ -162,7 +162,7 @@ views {
     chess.gameSvc.repository -> chess.redis.gameState 'snapshot, version + 1'
     chess.gameSvc.repository -> chess.redis.indexes 'move deadline'
     chess.gameSvc.service -> chess.gameSvc.publisher 'moved'
-    chess.gameSvc.publisher -> chess.redis.socketBus 'game:board-update to game:<id>'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'game:board-update to game:<id> and watch:<id>, one publish'
     chess.redis.socketBus -> chess.core.gateway 'deliver on every core pod'
     chess.core.gateway -> chess.frontend.gameSocket 'game:board-update {effect, update, clock}'
   }
@@ -191,14 +191,43 @@ views {
     chess.gameSvc.repository -> chess.redis.gameState 'EXPIRE 600 s'
     chess.gameSvc.repository -> chess.redis.events 'XADD game.v1.ended (same Lua script)'
     chess.gameSvc.service -> chess.gameSvc.publisher 'ended'
-    chess.gameSvc.publisher -> chess.redis.socketBus 'game:end (not on mate)'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'game:end (not on mate), watch:end to watch:<id>'
     chess.redis.events -> chess.core.history 'XREADGROUP group history'
     chess.core.history -> chess.postgres.games 'Serializable tx: Game, UserInGame' {
       notes 'Skipped when a player is anonymous. P2002 on matchId means duplicate'
     }
-    chess.core.history -> chess.postgres.users 'return held bets, settle bet'
+    chess.core.history -> chess.postgres.users 'return held bets, settle bet, change ratings'
     chess.core.history -> chess.core.user 'UserCache.invalidate(both players)'
     chess.core.history -> chess.redis.events 'XACK'
+  }
+
+  dynamic view watchGame {
+    variant sequence
+    title 'Backend / 4 Flows / Game / Watch a running game'
+    chess.frontend.gameSocket -> chess.core.gateway 'watch {gameId}'
+    chess.core.gateway -> chess.core.gameClient 'join watch:<id>, then watchGame' {
+      notes 'The room first, so no move is lost. A move that is in both the state and an update is dropped by the browser'
+    }
+    chess.core.gameClient -> chess.gameSvc.grpc 'Watch(gameId)'
+    chess.gameSvc.repository -> chess.redis.gameState 'load snapshot'
+    chess.core.gameClient <- chess.gameSvc.grpc 'WatchReply, 404 for a game that is unknown or in the lobby'
+    chess.core.gateway -> chess.frontend.gameSocket 'watch:state or watch:missing'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'board updates, added time, watch:end'
+    chess.redis.socketBus -> chess.core.gateway 'deliver'
+    chess.core.gateway -> chess.frontend.gameSocket 'game:board-update, game:add-time, watch:end'
+  }
+
+  dynamic view liveNumbers {
+    variant sequence
+    title 'Backend / 4 Flows / Connection / Live numbers in the lobby'
+    chess.core.liveStats -> chess.redis.online 'HSET own player count, HGETALL' {
+      notes 'Every 5 s in each core process. Load grows with processes, not with players'
+    }
+    chess.core.liveStats -> chess.core.gameRead 'liveGames'
+    chess.core.gameRead -> chess.redis.readViews 'HMGET shown games, HRANDFIELD view:live'
+    chess.core.gameRead -> chess.redis.indexes 'SCARD active, SMISMEMBER active'
+    chess.core.liveStats -> chess.core.gateway 'lobby:live to local sockets in room lobby, if changed'
+    chess.core.gateway -> chess.frontend.gameSocket 'lobby:live'
   }
 
   dynamic view login {

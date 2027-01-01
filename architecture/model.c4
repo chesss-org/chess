@@ -50,7 +50,7 @@ model {
       }
       vms = component 'View models' {
         technology '@preact/signals-core'
-        description 'AppVm: Session, Lobby, Auth, Profile, Notifications. GameVm per game visit: Board, Clock (10 Hz projection of the server clock), Chat'
+        description 'AppVm: Session, Lobby, Auth, Profile, Notifications. GameVm per game visit: Board, Clock (10 Hz projection of the server clock), Chat, History (moves and notation). Lazy pages have their own: Watch, Review, Leaderboard, Puzzle (checked in the browser)'
         link ../apps/frontend/src/vm
       }
       http = component 'REST repositories' {
@@ -83,7 +83,7 @@ model {
         link ../apps/backend/api/src/auth
       }
       user = component 'User' {
-        description 'UserController, UserService, UserModel, UserCache (Keyv, GET /user, /user/games, /user/payment/history)'
+        description 'UserController, UserService, UserModel, UserCache (Keyv, GET /user, /user/games, /user/payment/history). GET /user/games/:id returns the moves of one game to its players'
         link ../apps/backend/api/src/user
       }
       payments = component 'Payments' {
@@ -96,13 +96,21 @@ model {
         description 'ConnectionPatchProvider, ClientStore, IsBalanceEnough guard, JoinService (holds bets, then starts the game), SocketNotifier, RedisIoAdapter'
         link ../apps/backend/api/src/gateway
       }
+      liveStats = component 'LiveStats' {
+        description 'Every 5 s: reports the players of this process, adds up all processes, picks up to 5 running games and sends lobby:live to its own lobby sockets if something changed'
+        link ../apps/backend/api/src/gateway/live-stats.service.ts
+      }
+      leaderboard = component 'Leaderboard' {
+        description 'GET /leaderboard: the 20 best rated players, cached for 60 s'
+        link ../apps/backend/api/src/leaderboard
+      }
       gameClient = component 'GameClient' {
         technology 'gRPC client, round_robin'
         description 'Token GAME_SVC. 5 s deadline, retry only UNAVAILABLE, rebuilds HttpException from x-http-error-bin'
         link ../apps/backend/api/src/gateway/game.client.ts
       }
       gameRead = component 'GameReadModel' {
-        description 'Reads lobby and per-user views written by game-svc'
+        description 'Reads lobby, running-game and per-user views written by game-svc'
         link ../apps/backend/api/src/game-read
       }
       bets = component 'Bets' {
@@ -110,7 +118,7 @@ model {
         link ../apps/backend/api/src/bets
       }
       history = component 'Game history' {
-        description 'GameHistoryConsumer (group history), GameHistoryModel: idempotent save, bet settlement. Saves only games where both players are signed in'
+        description 'GameHistoryConsumer (group history), GameHistoryModel: idempotent save, bet settlement, Elo rating. Saves only games where both players are signed in'
         link ../apps/backend/api/src/game-history
       }
       health = component 'Health' {
@@ -120,6 +128,9 @@ model {
 
       gateway -[sync]-> gameClient 'game commands'
       gateway -[sync]-> gameRead 'lobby on connect, user game on connect and disconnect'
+      gateway -[sync]-> liveStats 'the last numbers on lobby:subscribe'
+      liveStats -[sync]-> gameRead 'running games'
+      liveStats -[sync]-> gateway 'sockets of this process'
       gateway -[sync]-> bets 'hold on join, release if the game did not start'
       gateway -[sync]-> user 'UserCache.invalidate'
       history -[sync]-> bets 'returnBets'
@@ -143,7 +154,7 @@ model {
         link ../apps/backend/game-svc/src/transport
       }
       commands = component 'GameCommandHandler' {
-        description 'Maps the 12 commands to GameService, requirePlayer() for in-game commands'
+        description 'Maps the 13 commands to GameService, requirePlayer() for in-game commands, watch is open to everyone'
         link ../apps/backend/game-svc/src/game/game.command.ts
       }
       service = component 'GameService' {
@@ -169,15 +180,15 @@ model {
       }
       publisher = component 'SocketEventPublisher' {
         technology '@socket.io/redis-emitter'
-        description 'Maps domain events to socket events for rooms game:<id> and user:<id>. Mate sends only game:board-update, no game:end'
+        description 'Maps domain events to socket events for rooms game:<id>, watch:<id> and user:<id>. Mate sends only game:board-update to the players, no game:end. Spectators get watch:end for every end'
         link ../apps/backend/game-svc/src/transport/socket.publisher.ts
       }
       adapter = component 'GameAdapter' {
-        description 'Maps the Game aggregate to contract DTOs: InitedGameData (gRPC Pending and game:init-data), winner and draw results (game:end)'
+        description 'Maps the Game aggregate to contract DTOs: InitedGameData (gRPC Pending and game:init-data), WatchState (gRPC Watch), winner and draw results (game:end)'
         link ../apps/backend/game-svc/src/game/game.adapter.ts
       }
       projections = component 'Read-model projections' {
-        description 'lobbyView(game), written by SAVE_GAME. views-rebuild.script.ts drops lobby and user views and reprojects every live game'
+        description 'lobbyView(game), written by SAVE_GAME for games in the lobby and for running ones. views-rebuild.script.ts drops lobby, running-game and user views and reprojects every live game'
         link ../apps/backend/game-svc/src/game/game-view.mapper.ts
       }
 
@@ -200,7 +211,7 @@ model {
       link ../apps/backend/api/prisma/schema.prisma
 
       users = dataset 'users' {
-        description 'User: balance, winningBalance (cents)'
+        description 'User: balance, winningBalance (cents), rating, ratedGames'
       }
       sessions = dataset 'sessions' {
         description 'Auth: refresh token per user and device (delete then create, no unique constraint), about 17 days. Confirmation'
@@ -212,7 +223,7 @@ model {
         description 'HeldBet: one row per player of a running game with a bet'
       }
       games = dataset 'game history' {
-        description 'Game (matchId unique), UserInGame (side, isWinner, balanceChange)'
+        description 'Game (matchId unique), UserInGame (side, isWinner, balanceChange, ratingChange)'
       }
     }
 
@@ -227,7 +238,10 @@ model {
         description 'lobby (zset), active (set), deadlines (zset)'
       }
       readViews = dataset 'read views' {
-        description 'view:lobby, view:user:<id>'
+        description 'view:lobby, view:live, view:user:<id>'
+      }
+      online = dataset 'online players' {
+        description 'online: a hash with one field per core process, ignored after 15 s without a report'
       }
       events = dataset 'event stream' {
         technology 'Redis Streams'
@@ -242,7 +256,7 @@ model {
       }
       cache = dataset 'HTTP cache' {
         technology 'Keyv'
-        description 'user:<id>:<path> responses and session:<id>:<deviceId> sign-in checks, 60 s'
+        description 'user:<id>:<path> and leaderboard responses, session:<id>:<deviceId> sign-in checks, 60 s'
       }
     }
   }
@@ -289,10 +303,13 @@ model {
   http -[sync]-> core.user 'signup, profile, games, invoices, rename' {
     technology 'REST /api/user'
   }
+  http -[sync]-> core.leaderboard 'best players' {
+    technology 'REST /api/leaderboard'
+  }
   http -[sync]-> core.payments 'checkout session' {
     technology 'REST /api/payments'
   }
-  gameSocket -[sync]-> core.gateway 'create, join, move, chat, draw, rejoin' {
+  gameSocket -[sync]-> core.gateway 'create, join, move, chat, draw, rejoin, watch' {
     technology 'Socket.IO /game'
   }
   frontend -[sync]-> thirdParty.stripe 'redirect to Checkout'
@@ -336,6 +353,7 @@ model {
   core.gateway -[sync]-> redis.socketBus 'fetchSockets, cross-pod rooms'
   core.gameRead -[sync]-> redis.readViews 'read'
   core.gameRead -[sync]-> redis.indexes 'which games are active'
+  core.liveStats -[sync]-> redis.online 'HSET own count, HGETALL'
   redis.events -[async]-> core.history 'XREADGROUP group history' {
     technology 'EventStream, BLOCK 2 s, XAUTOCLAIM 30 s'
     metadata {
@@ -344,6 +362,8 @@ model {
       deadLetter 'after 5 deliveries, a malformed entry at once'
     }
   }
+  core.leaderboard -[sync]-> redis.cache 'cache the response, 60 s'
+  core.leaderboard -[sync]-> postgres.users 'top 20 by rating'
   core.user -[sync]-> redis.cache 'cache GET responses'
   core.auth -[sync]-> redis.cache 'cache sessions, 60 s, dropped on logout'
 
@@ -358,7 +378,7 @@ model {
   core.bets -[sync]-> postgres.users 'hold: balance -= bet if balance >= bet; release: balance += bet'
   core.bets -[sync]-> postgres.heldBets 'insert on hold, delete on release'
   core.history -[sync]-> postgres.heldBets 'delete at game end'
-  core.history -[sync]-> postgres.users 'settle bet: return held bets, then winner winningBalance += bet, loser balance -= bet'
+  core.history -[sync]-> postgres.users 'settle bet: return held bets, then winner winningBalance += bet, loser balance -= bet. Rating +- the Elo change'
 
   core.auth -[sync]-> thirdParty.google 'exchange code, read email'
   core.payments -[sync]-> thirdParty.stripe 'create Checkout session'
