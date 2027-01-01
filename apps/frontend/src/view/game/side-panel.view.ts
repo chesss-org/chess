@@ -4,8 +4,12 @@ import type { Side } from '@chess/contract';
 import type { GameVm } from '../../vm/game/game.vm.ts';
 import { avatarSeed, type Profile } from '../../vm/profile.model.ts';
 import { pliesOf } from '../../vm/game/history.model.ts';
+import type { SettingsVm } from '../../vm/settings.vm.ts';
+import { gameSounds } from '../../vm/sounds.model.ts';
 import { playerSeed } from '../player.util.ts';
 import { View } from '../base.view.ts';
+import { player } from '../sound.util.ts';
+import '../settings.view.ts';
 import './chat.view.ts';
 import './clock.view.ts';
 import './move-list.view.ts';
@@ -14,9 +18,22 @@ export class AppSidePanel extends View {
   static properties = {
     vm: { attribute: false },
     profile: { attribute: false },
+    settings: { attribute: false },
   };
   declare vm: GameVm;
+  declare settings: SettingsVm;
   declare profile: Profile | null;
+
+  #stopSounds?: () => void;
+
+  firstUpdated() {
+    this.#stopSounds = gameSounds(this.vm, player(this.settings));
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.#stopSounds?.();
+  }
 
   // The pieces that this player has taken belong to the other side.
   private taken(by: Side) {
@@ -123,6 +140,7 @@ export class AppSidePanel extends View {
         profile ? avatarSeed(profile) : '',
         html`<span class="text-xs text-default-500">you</span>`,
       )}
+      <app-settings .vm=${this.settings}></app-settings>
     </div>`;
   }
 }

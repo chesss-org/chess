@@ -49,7 +49,7 @@ const element = (type) => ({ element: { type } });
 const external = (source) => ({ module: { origin: 'external', source } });
 
 export default defineConfig([
-  globalIgnores(['dist/**', 'node_modules/**']),
+  globalIgnores(['dist/**', 'node_modules/**', 'public/engine/**']),
   js.configs.recommended,
   ...tseslint.configs.recommended,
   prettierRecommended,

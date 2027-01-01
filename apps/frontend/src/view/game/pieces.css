@@ -6,8 +6,13 @@
 }
 
 .squares {
-  background: var(--color-board-light)
-    url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"%3E%3Cpath stroke="%238a67ab" stroke-dasharray="1" d="M1 0.5h7M0 1.5h7M1 2.5h7M0 3.5h7M1 4.5h7M0 5.5h7M1 6.5h7M0 7.5h7"/%3E%3C/svg%3E');
+  background: conic-gradient(
+      var(--color-board-dark) 25%,
+      var(--color-board-light) 0 50%,
+      var(--color-board-dark) 0 75%,
+      var(--color-board-light) 0
+    )
+    0 0/25% 25%;
 }
 
 .K.w {

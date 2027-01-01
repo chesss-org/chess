@@ -1,4 +1,9 @@
-import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
+import {
+  batch,
+  computed,
+  signal,
+  type ReadonlySignal,
+} from '@preact/signals-core';
 import {
   Emit,
   Game,
@@ -76,18 +81,20 @@ export class GameVm {
     this.clock = new ClockVm(channel, gameId, now);
     this.chat = new ChatVm(channel, gameId);
     this.#off = [
-      channel.on(Game.init, (data) => {
-        this.board.reset(data.board, data.side, data.moves);
-        this.#moves.value = data.moves ?? [];
-        this.clock.apply(data.clock);
-        this.#draw.value = null;
-        this.#end.value = null;
-        this.#opponentOnline.value = true;
-        this.#invite.value = null;
-        this.#refusal.value = null;
-        this.#rematch.value = null;
-        this.#config.value = data;
-      }),
+      channel.on(Game.init, (data) =>
+        batch(() => {
+          this.board.reset(data.board, data.side, data.moves);
+          this.#moves.value = data.moves ?? [];
+          this.clock.apply(data.clock);
+          this.#draw.value = null;
+          this.#end.value = null;
+          this.#opponentOnline.value = true;
+          this.#invite.value = null;
+          this.#refusal.value = null;
+          this.#rematch.value = null;
+          this.#config.value = data;
+        }),
+      ),
       channel.on(Game.invite, (invite) => (this.#invite.value = invite)),
       channel.on(Game.joinRefused, ({ message }) => {
         this.#refusal.value = message;

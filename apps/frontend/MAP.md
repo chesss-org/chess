@@ -8,12 +8,14 @@ Vite SPA, Lit + signals, served by Fastify. `src/main.ts` wires the layers: `con
 
 ## Views and routes
 
-The route switch is in `app.view.ts`, navigation in `app.router.ts`.
+The route switch is in `app.view.ts`, for sign-in in `auth/auth.pages.view.ts`, navigation in `app.router.ts`.
 
 | Route | Element | What it does |
 | --- | --- | --- |
 | `/` | `app-lobby-page` -> `app-replay`, `app-create-game`, `app-game-list` | replay of a famous game, clock presets and sliders, bet, side; open games (click to join); openings |
 | `/game` (creator, waits) or `/game?action=join\|rejoin&id=&key=` (`key` from an invite link) | `app-game-page` -> `app-waiting`, `app-board`, `app-result`, `app-side-panel` (`app-chat`, `app-clock`) | emits `join`/`rejoin`, waits for `game:init-data`, shows the invite link, the result and the rematch button |
+| `/computer` | `app-computer-page` -> `app-board`, `app-move-list`, `app-game-review` | game against the engine in the browser, then its review; the running game survives a reload |
+| `/review?id=` | `app-review-page` -> `app-game-review` -> `app-playback` | replay of a finished game, finds its mistakes on request |
 | `/authorization` | `app-login-page` | login by email or name, Google OAuth button |
 | `/authorization/google?code=` | `app-google-callback-page` | OAuth callback -> login or complete signup |
 | `/authorization/signup` | `app-signup-page` | request verification code |
@@ -36,11 +38,14 @@ src/config/
 src/data/
 - anon-games.store.ts (AnonGame)
 - auth.repository.ts
+- computer-game.store.ts (ComputerGame)
 - device.util.ts (deviceId)
+- engine.transport.ts (SearchLimit, SearchResult, Engine)
 - game-socket.transport.ts (ServerEvents, ClientEvents, SocketStatus, GameChannel, GameSocket)
 - http.transport.ts (Failable, RequestOptions, Http)
 - payments.repository.ts
 - puzzle.store.ts (PuzzleProgress)
+- settings.store.ts (Settings)
 - token.store.ts
 - user.repository.ts
 src/view/
@@ -53,10 +58,12 @@ src/view/
 - navbar.view.ts (AppNavbar)
 - pending-game.view.ts (AppPendingGame)
 - player.util.ts (playerSeed)
+- settings.view.ts (AppSettings)
 - side.util.ts (SIDE_NAMES, sideMark)
+- sound.util.ts (player)
 src/view/auth/
 - auth-layout.view.ts (authLayout)
-- auth.pages.view.ts
+- auth.pages.view.ts (AppAuthPages)
 - complete-signup.page.ts (AppCompleteSignupPage)
 - confirm-code.page.ts (AppConfirmCodePage)
 - fields.util.ts (inputValue)
@@ -64,13 +71,15 @@ src/view/auth/
 - google-sign-in.util.ts (signInWithGoogle)
 - login.page.ts (AppLoginPage)
 - signup.page.ts (AppSignupPage)
+src/view/computer/
+- computer.page.ts (AppComputerPage)
 src/view/game/
 - board.view.ts (AppBoard)
 - chat.view.ts (AppChat)
 - clock.view.ts (AppClock)
 - game.page.ts (AppGamePage)
 - move-list.view.ts (AppMoveList)
-- result.view.ts (REASONS, AppResult)
+- result.view.ts (TITLES, REASONS, AppResult)
 - side-panel.view.ts (AppSidePanel)
 - table.view.ts
 - waiting.view.ts (AppWaiting)
@@ -86,6 +95,7 @@ src/view/lobby/
 src/view/payment/
 - payment.page.ts (AppPaymentPage)
 src/view/profile/
+- achievements.view.ts (achievementsCard)
 - balance.view.ts (AppBalance)
 - change-name.view.ts (AppChangeName)
 - games-table.view.ts (AppGamesTable)
@@ -95,11 +105,12 @@ src/view/profile/
 src/view/puzzle/
 - puzzle.page.ts (AppPuzzlePage)
 src/view/spectate/
+- game-review.view.ts (AppGameReview)
 - playback.view.ts (Seat, AppPlayback)
 - review.page.ts (AppReviewPage)
-- spectate.pages.view.ts
 - watch.page.ts (AppWatchPage)
 src/vm/
+- achievements.model.ts (Achievement, isEarned, bestStreak, peakRating, achievements)
 - app.vm.ts (AppDeps)
 - auth.vm.ts (AuthDeps)
 - format.util.ts (clock, money, dollars, dateTime, longDateTime, hoursMinutes, +1)
@@ -113,7 +124,14 @@ src/vm/
 - replay.model.ts (ReplayPiece, Replay, position, moveLabel, OPERA_GAME, Opening, +1)
 - review.vm.ts (ReviewDeps)
 - session.vm.ts (SessionDeps)
+- settings.vm.ts
+- sounds.model.ts (Sound, Play, boardSounds, gameSounds, puzzleSounds, computerSounds)
 - watch.vm.ts
+src/vm/engine/
+- analysis.vm.ts (Mark, AnalysisStatus, AnalysisDeps)
+- computer.vm.ts (Level, LEVELS, ComputerResult, ComputerDeps)
+- judge.model.ts (Verdict, judge)
+- played-move.model.ts (toPlayedMove, toEngineMove)
 src/vm/game/
 - board.vm.ts (Selection, Promotion, PlayableBoard)
 - chat.vm.ts
@@ -123,11 +141,11 @@ src/vm/game/
 - history.model.ts (START, Ply, addPly, pliesOf, toPieces)
 - history.vm.ts
 - moves.model.ts (HighlightedCels)
-- notation.model.ts (notation)
+- notation.model.ts (letterOf, notation)
 - position.model.ts (Striked, Position, positionOf, applyMove)
 <!-- /map -->
 
-Outside this list: `index.html`, `vite.config.ts`, `lighthouserc.yml` (first load limit), `src/styles.css`, `src/view/game/pieces.css` (piece sprites), layer rules in `eslint.config.mjs`, env variables in `.env.example`. Socket event types: `packages/contract/src/socket`.
+Outside this list: `index.html`, `public/engine/` (Stockfish, see [design 0004](../../docs/design/0004-computer-opponent.md) for where it comes from), `vite.config.ts`, `lighthouserc.yml` (first load limit), `src/styles.css`, `src/view/game/pieces.css` (piece sprites), layer rules in `eslint.config.mjs`, env variables in `.env.example`. Socket event types: `packages/contract/src/socket`.
 
 ## REST calls
 
