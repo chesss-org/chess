@@ -50,7 +50,7 @@ model {
       }
       vms = component 'View models' {
         technology '@preact/signals-core'
-        description 'AppVm: Session, Lobby, Auth, Profile, Notifications. GameVm per game visit: Board, Clock (10 Hz projection of the server clock), Chat, History (moves and notation). Lazy pages have their own: Watch, Review, Leaderboard, Puzzle (checked in the browser)'
+        description 'AppVm: Session, Lobby, Auth, Profile, Notifications, Settings. GameVm per game visit: Board, Clock (10 Hz projection of the server clock), Chat, History (moves and notation). Lazy pages have their own: Watch, Review, Leaderboard, Puzzle (checked in the browser)'
         link ../apps/frontend/src/vm
       }
       http = component 'REST repositories' {
@@ -58,7 +58,7 @@ model {
         description 'AuthRepository, UserRepository, PaymentsRepository, TokenStore. SessionVm refreshes the tokens once if GET /user fails'
         link ../apps/frontend/src/data
         metadata {
-          storage 'localStorage: accessToken, refreshToken, anon-token (anonymous socket identity), puzzle (last solved day, current and best streak), anon-games (finished games of an anonymous player; mates are missing, because mate sends no game:end)'
+          storage 'localStorage: accessToken, refreshToken, anon-token (anonymous socket identity), puzzle (last solved day, current and best streak), anon-games (finished games of an anonymous player; mates are missing, because mate sends no game:end), settings (board theme and sound)'
         }
       }
       gameSocket = component 'GameSocket' {
