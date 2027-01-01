@@ -40,6 +40,8 @@ model UserInGame {
   side          String
   isWinner      Boolean
   balanceChange Int     @default(0)
+  // Null for an unrated game and for games saved before ratings existed.
+  ratingChange  Int?
   userId        Int
   user          User    @relation(fields: [userId], references: [id])
   gameId        Int
@@ -55,6 +57,8 @@ model User {
   password       String         @db.VarChar
   balance        Int            @default(0)
   winningBalance Int            @default(0)
+  rating         Int            @default(1200)
+  ratedGames     Int            @default(0)
   createdAt      DateTime       @default(now()) @db.Timestamptz()
   auth           Auth[]
   players        UserInGame[]
@@ -63,6 +67,8 @@ model User {
   confirmation   Confirmation   @relation(fields: [confirmationId], references: [id])
   payment        Payment[]
   heldBets       HeldBet[]
+
+  @@index([rating(sort: Desc)])
 }
 
 model Payment {

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Game as GameEvent, GameEnd, Lobby } from '@chess/contract';
-import { lobbyRoom, room, userRoom } from '@chess/game-protocol';
+import { Game as GameEvent, GameEnd, Lobby, Watch } from '@chess/contract';
+import { lobbyRoom, room, userRoom, watchRoom } from '@chess/game-protocol';
 import type { GameEmitter } from '@chess/game-protocol';
 import type { Game, GameDomainEvent } from '../domain/game/entities/game';
 import type { GameAdapterI } from '../game/game.adapter.interface';
@@ -23,6 +23,8 @@ export class SocketEventPublisher extends GamePublisher {
 
   private emit(game: Game, event: GameDomainEvent): void {
     const gameRoom = room(game.id);
+    // One publish for players and spectators.
+    const everyone = this.io.to(gameRoom).to(watchRoom(game.id));
     switch (event.type) {
       case 'created': {
         this.io.in(userRoom(game.players[0].userId)).socketsJoin(gameRoom);
@@ -45,7 +47,8 @@ export class SocketEventPublisher extends GamePublisher {
         this.io.to(lobbyRoom).emit(Lobby.removed, { gameId: game.id });
         break;
       case 'moved':
-        this.io.to(gameRoom).emit(GameEvent.boardUpdate, {
+        everyone.emit(GameEvent.boardUpdate, {
+          gameId: game.id,
           effect: event.result,
           update: {
             figure: event.figure,
@@ -69,7 +72,10 @@ export class SocketEventPublisher extends GamePublisher {
         this.io.to(gameRoom).emit(GameEvent.rejectDraw, game.draw);
         break;
       case 'timeAdded':
-        this.io.to(gameRoom).emit(GameEvent.addTime, game.clockState());
+        everyone.emit(GameEvent.addTime, {
+          ...game.clockState(),
+          gameId: game.id,
+        });
         break;
       case 'ended':
         this.ended(game, event.reason);
@@ -78,6 +84,10 @@ export class SocketEventPublisher extends GamePublisher {
   }
 
   private ended(game: Game, reason: GameEnd): void {
+    this.io.to(watchRoom(game.id)).emit(Watch.end, {
+      gameId: game.id,
+      ...this.adapter.watchResultDto(game),
+    });
     if (reason === GameEnd.mate) return;
     if (reason === GameEnd.draw || reason === GameEnd.stalemate) {
       this.io.to(room(game.id)).emit(GameEvent.end, {

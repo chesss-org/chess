@@ -11,6 +11,7 @@ What api and game-svc agree on. `proto/` holds the `.proto` files; `src/generate
 <!-- map:files src -->
 src/
 - game.contract.ts (ClientIdentity, GameCommands, GameCommandName, GameCommandRequest, GameCommandResponse): command request and response types
+- played-move.ts (StoredMove, playedMoves)
 - views.ts (LobbyView, UserView): read-model shapes
 src/dto/: class-validator classes that implement `@chess/contract` payloads
 - ChatMessage.ts
@@ -21,6 +22,6 @@ src/grpc/: `/grpc`
 - grpc.errors.ts (HTTP_ERROR_KEY, GrpcError, toGrpcError, GameServiceUnavailableError, fromGrpcError): HttpException <-> gRPC status
 - grpc.options.ts (GAME_PROTO, HEALTH_PROTO, GAME_PACKAGE, HEALTH_PACKAGE, DEFAULT_GRPC_PORT, COMMAND_DEADLINE_MS, +3): proto paths, loader and channel options, deadlines
 src/socket/
-- rooms.ts (room, lobbyRoom, userRoom): `game:<id>`, `lobby`, `user:<id>`
+- rooms.ts (room, watchRoom, isWatchRoom, lobbyRoom, userRoom): `game:<id>`, `lobby`, `user:<id>`
 - socket.types.ts (GameNamespace, GameSocket, GameEmitter)
 <!-- /map -->

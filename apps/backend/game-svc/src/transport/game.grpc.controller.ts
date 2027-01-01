@@ -7,12 +7,14 @@ import {
   Empty,
   GameCommandsController,
   GameCommandsControllerMethods,
+  GameRequest,
   InGameRequest,
   JoinReply,
   MoveRequest,
   PendingReply,
+  WatchReply,
 } from '@chess/game-protocol/generated/chess/game/v1/game';
-import type { InitedGameData } from '@chess/contract';
+import type { ClockState, InitedGameData, PlayedMove } from '@chess/contract';
 import type {
   ClientIdentity,
   CreateGameDto,
@@ -27,9 +29,28 @@ const identity = (client: ClientIdentity | undefined): ClientIdentity => {
   return client;
 };
 
+// In proto "not set" is undefined, in the contract it is null.
+const clockState = (clock: ClockState) => ({
+  ...clock,
+  running: clock.running ?? undefined,
+});
+
+const playedMove = ({ update, effect }: PlayedMove) => ({
+  update,
+  effect: {
+    mate: effect.mate ?? undefined,
+    shah: effect.shah ?? undefined,
+    strike: effect.strike ?? undefined,
+    stalemate: effect.stalemate,
+    castling: effect.castling ?? undefined,
+    promotedTo: effect.promotedTo ?? undefined,
+  },
+});
+
 const initData = (data: InitedGameData) => ({
   ...data,
-  clock: { ...data.clock, running: data.clock.running ?? undefined },
+  clock: clockState(data.clock),
+  moves: data.moves.map(playedMove),
 });
 
 @Controller()
@@ -104,5 +125,18 @@ export class GameGrpcController implements GameCommandsController {
 
   addTime({ client, gameId }: InGameRequest): Promise<Empty> {
     return this.empty('addTime', { client: identity(client), gameId });
+  }
+
+  async watch({ gameId }: GameRequest): Promise<WatchReply> {
+    const state = await this.commands.handle('watch', { gameId });
+    return {
+      ...state,
+      clock: clockState(state.clock),
+      moves: state.moves.map(playedMove),
+      result: state.result && {
+        ...state.result,
+        winner: state.result.winner ?? undefined,
+      },
+    };
   }
 }

@@ -5,6 +5,8 @@ export const prismaSelectUserProfile = {
   balance: true,
   winningBalance: true,
   createdAt: true,
+  rating: true,
+  ratedGames: true,
 };
 
 export class UserProfile {
@@ -14,4 +16,6 @@ export class UserProfile {
   balance: number;
   winningBalance: number;
   createdAt: Date;
+  rating: number;
+  ratedGames: number;
 }

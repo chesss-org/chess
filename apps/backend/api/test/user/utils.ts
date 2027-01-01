@@ -32,6 +32,7 @@ export const generateUserGames = () => {
           userId: 1,
           side: 'w',
           isWinner: true,
+          ratingChange: 16,
           user: {
             id: 1,
             name: 'Test1',
@@ -41,6 +42,7 @@ export const generateUserGames = () => {
           userId: 2,
           side: 'b',
           isWinner: false,
+          ratingChange: -16,
           user: {
             id: 2,
             name: 'Test2',
@@ -56,6 +58,7 @@ export const generateUserGames = () => {
       key: i,
       sidepick: 'w',
       bet: 100,
+      ratingChange: 16,
       date: undefined,
       cnf: {
         inc: 3,

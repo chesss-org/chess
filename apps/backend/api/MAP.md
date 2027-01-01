@@ -38,6 +38,7 @@ src/game-history/: consumer group `history` on `game.v1.ended`; saves games, set
 - game-history.consumer.ts (HISTORY_GROUP)
 - game-history.model.ts (SaveResult)
 - game-history.module.ts
+- rating.model.ts (isRated, ratingChange)
 src/game-read/
 - game-read.model.ts: lobby(), userGame(userId), runningGames(ids) over the keys game-svc writes
 - game-read.module.ts
@@ -51,6 +52,8 @@ src/gateway/: Socket.IO side of the game, namespace /game
 - gateway.metrics.ts: open Socket.IO connections
 - gateway.module.ts
 - join.service.ts
+- live-stats.service.ts
+- online.model.ts
 - socket.notifier.ts: core's room-addressed emits (player reconnected/disconnected), addressed to `user:<id>` / `game:<id>` rooms
 src/gateway/entities/
 - client.entity.ts (Client): core's socket identity (+ anonymous temp token); sent to game-svc as `ClientIdentity`
@@ -70,6 +73,11 @@ src/infrastructure/socket/
 src/infrastructure/stripe/
 - stripe.module.ts
 - stripe.service.ts: lazy client, fixed price id
+src/leaderboard/
+- leaderboard.controller.ts
+- leaderboard.model.ts
+- leaderboard.module.ts
+- leaderboard.service.ts
 src/payments/
 - payments.controller.ts
 - payments.module.ts
@@ -106,11 +114,13 @@ What each route takes and returns: [openapi.yaml](../../../docs/reference/openap
 - PATCH /auth/verify-email -> AuthController.sendVerificationCode: marks the email confirmed
 - GET /auth/google/oauth/link -> AuthController.getGoogleOauthLink: Google consent URL
 - POST /auth/google/oauth -> AuthController.googleOAuth: signs in, or only confirms the email when no user exists yet
+- GET /leaderboard -> LeaderboardController.top
 - GET /payments/checkout-session -> PaymentsController.checkoutSession [AuthGuard]: Stripe checkout URL
 - POST /payments/webhook -> PaymentsController.stripeWebhook: Stripe signature; `checkout.session.completed` -> `UserService.topUpBalance`, other events are ignored
 - POST /user/signup -> UserController.signUp: needs a confirmed Confirmation for the email
 - GET /user -> UserController.findOne [AuthGuard]: profile (cached 60 s)
 - GET /user/games -> UserController.findGames [AuthGuard]: cached 60 s
+- GET /user/games/:id -> UserController.findGame [AuthGuard]
 - PATCH /user -> UserController.update [AuthGuard]: rename
 - GET /user/payment/history -> UserController.getInvoices [AuthGuard]: cached 60 s
 - GET /health/live -> HealthController.live
@@ -124,6 +134,8 @@ Client to server, namespace `/game`. Payloads: [asyncapi.yaml](../../../docs/ref
 <!-- map:events src -->
 - lobby:subscribe -> GameGateway.subscribeToLobby: joins the room `lobby`, sends `lobby:update`; done on connect without `lobby=subscribe` in the handshake
 - lobby:unsubscribe -> GameGateway.unsubscribeFromLobby: leaves the room
+- watch -> GameGateway.watchGame
+- unwatch -> GameGateway.unwatchGame
 - create -> GameGateway.createGame [IsBalanceEnough]: times in ms, bet in cents; `lobby:added` to room `lobby`
 - rejoin -> GameGateway.rejoinGame: re-sends `game:init-data`; `game:player-reconnected` to the room, sender included
 - leave -> GameGateway.leaveGame: leaver loses; `game:end` (`playerLeave`)

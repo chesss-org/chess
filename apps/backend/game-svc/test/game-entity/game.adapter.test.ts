@@ -58,6 +58,8 @@ describe('GameAdapter', () => {
           { userId: 1, side: 'w' },
           { userId: 2, side: 'b' },
         ],
+        opponentOf: () => ({ userId: 2, name: 'Bob', side: 'b', time: 10 }),
+        moves: [],
         config: {
           time: 10,
           timeIncrement: 2,
@@ -92,6 +94,8 @@ describe('GameAdapter', () => {
         maxTime: 10,
         timeIncrement: 2,
         clock: { w: 10, b: 10, running: 'w', serverNow: 5 },
+        opponent: { userId: 2, name: 'Bob', side: 'b' },
+        moves: [],
       };
 
       const result = gameAdapter.initedGameDataDto(1, mockGame);

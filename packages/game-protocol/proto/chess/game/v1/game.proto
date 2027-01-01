@@ -17,6 +17,7 @@ service GameCommands {
   rpc AcceptDraw(InGameRequest) returns (Empty);
   rpc RejectDraw(InGameRequest) returns (Empty);
   rpc AddTime(InGameRequest) returns (Empty);
+  rpc Watch(GameRequest) returns (WatchReply);
 }
 
 message Empty {}
@@ -94,6 +95,75 @@ message InitData {
   double max_time = 4;
   double time_increment = 5;
   ClockState clock = 6;
+  optional PlayerInfo opponent = 7;
+  repeated PlayedMove moves = 8;
+}
+
+message PlayerInfo {
+  int64 user_id = 1;
+  string name = 2;
+  string side = 3;
+}
+
+message MoveUpdate {
+  string figure = 1;
+  string cell = 2;
+  string prev_cell = 3;
+  string side = 4;
+}
+
+message MateData {
+  string mated_side = 1;
+  string by_figure = 2;
+}
+
+message ShahData {
+  string shached_side = 1;
+  string by_figure = 2;
+}
+
+message StrikedData {
+  string striked_side = 1;
+  string figure = 2;
+  string cell = 3;
+}
+
+message CastlingData {
+  string figure = 1;
+  string from = 2;
+  string to = 3;
+}
+
+message MoveEffect {
+  optional MateData mate = 1;
+  optional ShahData shah = 2;
+  optional StrikedData strike = 3;
+  optional bool stalemate = 4;
+  optional CastlingData castling = 5;
+  optional string promoted_to = 6;
+}
+
+message PlayedMove {
+  MoveUpdate update = 1;
+  MoveEffect effect = 2;
+}
+
+message GameRequest {
+  int64 game_id = 1;
+}
+
+message WatchResult {
+  optional string winner = 1;
+  string reason = 2;
+}
+
+message WatchReply {
+  int64 game_id = 1;
+  Board board = 2;
+  repeated PlayerInfo players = 3;
+  repeated PlayedMove moves = 4;
+  ClockState clock = 5;
+  optional WatchResult result = 6;
 }
 
 message PendingGame {

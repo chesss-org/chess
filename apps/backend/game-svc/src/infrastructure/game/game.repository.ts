@@ -33,15 +33,17 @@ end
 if status == 'active' then
   redis.call('SADD', KEYS[4], id)
   redis.call('ZADD', KEYS[5], ARGV[5], id)
+  redis.call('HSET', KEYS[7], id, ARGV[9])
 else
   redis.call('SREM', KEYS[4], id)
   redis.call('ZREM', KEYS[5], id)
+  redis.call('HDEL', KEYS[7], id)
 end
-for i = 7, #KEYS do
+for i = 8, #KEYS do
   if finished then
     if redis.call('HGET', KEYS[i], 'gameId') == id then redis.call('DEL', KEYS[i]) end
   else
-    redis.call('HSET', KEYS[i], 'gameId', id, 'status', status, 'opponentId', ARGV[i + 4])
+    redis.call('HSET', KEYS[i], 'gameId', id, 'status', status, 'opponentId', ARGV[i + 3])
   end
 end
 if finished then redis.call('EXPIRE', KEYS[1], ARGV[8]) end
@@ -188,6 +190,7 @@ export class GameRepository {
       RedisKeys.active,
       RedisKeys.deadlines,
       RedisKeys.lobbyView,
+      RedisKeys.liveView,
       ...game.players.map((pl) => RedisKeys.userView(pl.userId)),
     ];
     const args = [
@@ -199,7 +202,7 @@ export class GameRepository {
       game.createdAt,
       event ? JSON.stringify(event) : '',
       FINISHED_GAME_TTL_SECONDS,
-      game.status === 'lobby' ? JSON.stringify(lobbyView(game)) : '',
+      game.isFinished ? '' : JSON.stringify(lobbyView(game)),
       EVENTS_MAXLEN,
       ...game.players.map((pl) => game.opponentOf(pl.userId)?.userId ?? ''),
     ];

@@ -9,6 +9,8 @@ import { SocketNotifier } from './socket.notifier';
 import { GameClient } from './game.client';
 import { GameReadModule } from '../game-read';
 import { GameSvcClientModule } from './game-svc.client.module';
+import { LiveStatsService } from './live-stats.service';
+import { OnlineModel } from './online.model';
 import { JoinService } from './join.service';
 import { BetsModule } from '../bets';
 import { UserModule } from '../user';
@@ -25,6 +27,8 @@ import { UserModule } from '../user';
     SocketNotifier,
     GameClient,
     JoinService,
+    LiveStatsService,
+    OnlineModel,
   ],
 })
 export class GatewayModule {}

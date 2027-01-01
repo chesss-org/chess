@@ -9,7 +9,7 @@ export async function rebuildViews(redis: Redis): Promise<number> {
     ...(await repo.activeIds()),
   ]);
 
-  await redis.del(RedisKeys.lobbyView);
+  await redis.del(RedisKeys.lobbyView, RedisKeys.liveView);
   const stream = redis.scanStream({
     match: RedisKeys.userViewPattern,
     count: 500,

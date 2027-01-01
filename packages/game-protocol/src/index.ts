@@ -6,8 +6,16 @@ export type {
   GameCommandResponse,
 } from './game.contract';
 export * from './dto';
+export { playedMoves } from './played-move';
+export type { StoredMove } from './played-move';
 export type { LobbyView, UserView } from './views';
-export { lobbyRoom, room, userRoom } from './socket/rooms';
+export {
+  isWatchRoom,
+  lobbyRoom,
+  room,
+  userRoom,
+  watchRoom,
+} from './socket/rooms';
 export type {
   GameEmitter,
   GameNamespace,

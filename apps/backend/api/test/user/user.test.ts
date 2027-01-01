@@ -4,7 +4,7 @@ import { PrismaService } from '../../src/infrastructure/prisma/prisma.service';
 import { UserModel } from '../../src/user/user.model';
 import { UserService } from '../../src/user/user.service';
 import { generateUserGames } from './utils';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { UserCache } from '../../src/user';
 
 describe('UserService (unit)', () => {
@@ -33,7 +33,43 @@ describe('UserService (unit)', () => {
   describe('restruct user games', () => {
     it('with winner&looser', () => {
       const exp = games.exp;
-      expect(service['restructUserGames'](games.stub)).toStrictEqual(exp);
+      expect(service['restructUserGames'](1, games.stub)).toStrictEqual(exp);
+    });
+  });
+  describe('one game', () => {
+    it('should return its moves in the shape of a board update', async () => {
+      const move = { side: 'w', figure: 'pawn5', from: 'e2', to: 'e4' };
+      const effect = {
+        mate: null,
+        shah: null,
+        strike: null,
+        stalemate: false,
+        castling: null,
+        promotedTo: null,
+      };
+      model.findUserGame = jest.fn().mockResolvedValue({
+        ...games.stub[0],
+        moves: [{ ...move, ...effect }],
+      });
+
+      await expect(service.game(1, 7)).resolves.toMatchObject({
+        sidepick: 'w',
+        moves: [
+          {
+            update: {
+              side: 'w',
+              figure: 'pawn5',
+              prevCell: 'e2',
+              cell: 'e4',
+            },
+            effect,
+          },
+        ],
+      });
+    });
+    it('should answer 404 to someone who did not play it', async () => {
+      model.findUserGame = jest.fn().mockResolvedValue(null);
+      await expect(service.game(1, 7)).rejects.toThrow(NotFoundException);
     });
   });
   describe('games method', () => {

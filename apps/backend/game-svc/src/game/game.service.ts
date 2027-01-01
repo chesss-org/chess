@@ -11,6 +11,7 @@ import {
   type DrawAgreement,
   type CompletedMove,
   type InitedGameData,
+  type WatchState,
 } from '@chess/contract';
 import { CreateGameDto, TurnBody } from '@chess/game-protocol';
 import { Client, Player } from '../domain/game/entities';
@@ -242,6 +243,12 @@ export class GameService {
       g.isTimeOver(now) ? g.endByTimeout(now) : null,
     );
     if (result) this.ended(game);
+  }
+
+  public async watchGame(id: number): Promise<WatchState> {
+    const game = await this.findGameById(id);
+    if (game.status === 'lobby') throw new NotFoundException('Game not found');
+    return this.adapter.watchStateDto(game);
   }
 
   public getInitedGameData(userId: number, game: Game): InitedGameData {

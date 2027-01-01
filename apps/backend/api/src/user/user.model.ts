@@ -4,6 +4,25 @@ import { PrismaService } from '../infrastructure/prisma/prisma.service';
 import { CreateUserDto } from './dto';
 import { prismaSelectUserProfile, UserGames, UserProfile } from './entities';
 
+const prismaSelectUserGame = {
+  id: true,
+  maxTime: true,
+  timeIncrement: true,
+  sideSelecting: true,
+  isDraw: true,
+  bet: true,
+  createdAt: true,
+  players: {
+    select: {
+      userId: true,
+      side: true,
+      isWinner: true,
+      ratingChange: true,
+      user: { select: { id: true, name: true } },
+    },
+  },
+};
+
 @Injectable()
 export class UserModel {
   constructor(private readonly prisma: PrismaService) {}
@@ -90,26 +109,16 @@ export class UserModel {
 
   public findUserGames(id: number): Promise<UserGames[]> {
     return this.prisma.game.findMany({
-      select: {
-        id: true,
-        maxTime: true,
-        timeIncrement: true,
-        sideSelecting: true,
-        moves: true,
-        isDraw: true,
-        bet: true,
-        createdAt: true,
-        players: {
-          select: {
-            userId: true,
-            side: true,
-            isWinner: true,
-            user: { select: { id: true, name: true } },
-          },
-        },
-      },
+      select: prismaSelectUserGame,
       where: { players: { some: { userId: id } } },
       orderBy: { id: 'asc' },
+    });
+  }
+
+  public findUserGame(userId: number, id: number): Promise<UserGames | null> {
+    return this.prisma.game.findFirst({
+      select: { ...prismaSelectUserGame, moves: true },
+      where: { id, players: { some: { userId } } },
     });
   }
 
