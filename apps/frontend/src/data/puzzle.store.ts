@@ -1,6 +1,7 @@
 const KEY = 'puzzle';
 
-export type PuzzleProgress = { day: number; streak: number };
+// `best` is missing in progress saved by an older version.
+export type PuzzleProgress = { day: number; streak: number; best?: number };
 
 export class PuzzleStore {
   get(): PuzzleProgress | null {

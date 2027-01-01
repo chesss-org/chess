@@ -85,6 +85,7 @@ src/view/lobby/
 src/view/payment/
 - payment.page.ts (AppPaymentPage)
 src/view/profile/
+- achievements.view.ts (achievementsCard)
 - balance.view.ts (AppBalance)
 - change-name.view.ts (AppChangeName)
 - games-table.view.ts (AppGamesTable)
@@ -99,6 +100,7 @@ src/view/spectate/
 - spectate.pages.view.ts
 - watch.page.ts (AppWatchPage)
 src/vm/
+- achievements.model.ts (Achievement, isEarned, bestStreak, peakRating, achievements)
 - app.vm.ts (AppDeps)
 - auth.vm.ts (AuthDeps)
 - format.util.ts (clock, money, dollars, dateTime, longDateTime, hoursMinutes, +1)
