@@ -47,6 +47,7 @@ src/data/
 - puzzle.store.ts (PuzzleProgress)
 - settings.store.ts (Settings)
 - token.store.ts
+- tournaments.repository.ts
 - user.repository.ts
 src/view/
 - app.router.ts (route, navigate)
@@ -56,8 +57,8 @@ src/view/
 - message.view.ts (message)
 - mini-board.view.ts (AppMiniBoard)
 - navbar.view.ts (AppNavbar)
-- pending-game.view.ts (AppPendingGame)
 - player.util.ts (playerSeed)
+- running-games.view.ts (AppRunningGames)
 - settings.view.ts (AppSettings)
 - side.util.ts (SIDE_NAMES, sideMark)
 - sound.util.ts (player)
@@ -79,7 +80,7 @@ src/view/game/
 - clock.view.ts (AppClock)
 - game.page.ts (AppGamePage)
 - move-list.view.ts (AppMoveList)
-- result.view.ts (TITLES, REASONS, result)
+- result.view.ts (TITLES, REASONS, AppGameResult)
 - side-panel.view.ts (AppSidePanel)
 - table.view.ts
 src/view/leaderboard/
@@ -108,6 +109,12 @@ src/view/spectate/
 - playback.view.ts (Seat, AppPlayback)
 - review.page.ts (AppReviewPage)
 - watch.page.ts (AppWatchPage)
+src/view/tournaments/
+- clock-label.util.ts (clockLabel)
+- create-tournament.view.ts (AppCreateTournament)
+- tournament.page.ts (AppTournamentPage)
+- tournaments.page.ts (AppTournamentsPage)
+- tournaments.pages.view.ts
 src/vm/
 - achievements.model.ts (Achievement, isEarned, bestStreak, peakRating, achievements)
 - app.vm.ts (AppDeps)
@@ -122,9 +129,12 @@ src/vm/
 - puzzle.vm.ts (PuzzleStatus)
 - replay.model.ts (ReplayPiece, Replay, position, moveLabel, OPERA_GAME, Opening, +1)
 - review.vm.ts (ReviewDeps)
+- running-games.vm.ts (RunningGamesDeps)
 - session.vm.ts (SessionDeps)
 - settings.vm.ts
 - sounds.model.ts (Sound, Play, boardSounds, gameSounds, puzzleSounds, computerSounds)
+- tournament.vm.ts (TournamentDeps)
+- tournaments.vm.ts (TournamentsDeps)
 - watch.vm.ts
 src/vm/engine/
 - analysis.vm.ts (Mark, AnalysisStatus, AnalysisDeps)
@@ -136,7 +146,7 @@ src/vm/game/
 - chat.vm.ts
 - clock.vm.ts (TICK_MS, project)
 - game-id.util.ts (isOtherGame)
-- game.vm.ts (DrawState, GameResult, GameDeps)
+- game.vm.ts (DrawState, GameResult)
 - history.model.ts (START, Ply, addPly, pliesOf, toPieces)
 - history.vm.ts
 - moves.model.ts (HighlightedCels)

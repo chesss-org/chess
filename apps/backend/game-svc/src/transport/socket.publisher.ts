@@ -44,7 +44,10 @@ export class SocketEventPublisher extends GamePublisher {
               this.adapter.initedGameDataDto(pl.userId, game),
             );
         }
-        this.io.to(lobbyRoom).emit(Lobby.removed, { gameId: game.id });
+        // A tournament game was never in the lobby.
+        if (!game.tournamentId) {
+          this.io.to(lobbyRoom).emit(Lobby.removed, { gameId: game.id });
+        }
         break;
       case 'moved':
         everyone.emit(GameEvent.boardUpdate, {
@@ -63,13 +66,20 @@ export class SocketEventPublisher extends GamePublisher {
         this.io.to(gameRoom).emit(GameEvent.message, {
           ...event.message,
           date: event.message.date.toISOString(),
+          gameId: game.id,
         });
         break;
       case 'drawProposed':
-        this.io.to(gameRoom).emit(GameEvent.drawPropose, game.draw);
+        this.io.to(gameRoom).emit(GameEvent.drawPropose, {
+          ...game.draw,
+          gameId: game.id,
+        });
         break;
       case 'drawRejected':
-        this.io.to(gameRoom).emit(GameEvent.rejectDraw, game.draw);
+        this.io.to(gameRoom).emit(GameEvent.rejectDraw, {
+          ...game.draw,
+          gameId: game.id,
+        });
         break;
       case 'timeAdded':
         everyone.emit(GameEvent.addTime, {

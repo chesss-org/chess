@@ -20,6 +20,8 @@ channels:
           $ref: "#/components/schemas/ConnectToGame"
       Emit.gameRejoin:
         name: rejoin
+        payload:
+          $ref: "#/components/schemas/GameRef"
       Emit.figureMove:
         name: move
         payload:
@@ -60,6 +62,10 @@ channels:
           $ref: "#/components/schemas/GameRef"
       Emit.unwatch:
         name: unwatch
+      Emit.tournamentWait:
+        name: tournament:wait
+        payload:
+          $ref: "#/components/schemas/TournamentRef"
       User.anonymousToken:
         name: user:anon-token
         payload:
@@ -98,6 +104,12 @@ channels:
         name: game:pending-one
         payload:
           $ref: "#/components/schemas/GameRef"
+      Game.running:
+        name: game:running
+        payload:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunningGame"
       Game.init:
         name: game:init-data
         payload:
@@ -155,6 +167,7 @@ operations:
       - $ref: "#/channels/game/messages/Emit.lobbyUnsubscribe"
       - $ref: "#/channels/game/messages/Emit.watch"
       - $ref: "#/channels/game/messages/Emit.unwatch"
+      - $ref: "#/channels/game/messages/Emit.tournamentWait"
   toBrowser:
     action: send
     channel:
@@ -169,6 +182,7 @@ operations:
       - $ref: "#/channels/game/messages/Watch.end"
       - $ref: "#/channels/game/messages/Watch.missing"
       - $ref: "#/channels/game/messages/Game.pendingGame"
+      - $ref: "#/channels/game/messages/Game.running"
       - $ref: "#/channels/game/messages/Game.init"
       - $ref: "#/channels/game/messages/Game.boardUpdate"
       - $ref: "#/channels/game/messages/Game.message"
@@ -211,6 +225,13 @@ components:
           type: number
       required:
         - gameId
+    GameRef:
+      type: object
+      properties:
+        gameId:
+          type: number
+      required:
+        - gameId
     Turn:
       type: object
       properties:
@@ -243,13 +264,13 @@ components:
       required:
         - gameId
         - text
-    GameRef:
+    TournamentRef:
       type: object
       properties:
-        gameId:
+        tournamentId:
           type: number
       required:
-        - gameId
+        - tournamentId
     AnonymousTokenPayload:
       type: object
       properties:
@@ -520,6 +541,19 @@ components:
         - gameId
         - reason
         - winner
+    RunningGame:
+      type: object
+      properties:
+        gameId:
+          type: number
+        side:
+          $ref: "#/components/schemas/Side"
+        turn:
+          $ref: "#/components/schemas/Side"
+        tournamentId:
+          type: number
+      required:
+        - gameId
     InitedGameData:
       type: object
       properties:
@@ -541,6 +575,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PlayedMove"
+        tournamentId:
+          type: number
       required:
         - board
         - gameId
@@ -574,6 +610,8 @@ components:
           $ref: "#/components/schemas/ChatAuthor"
         date:
           type: string
+        gameId:
+          type: number
       required:
         - id
         - text
@@ -596,6 +634,8 @@ components:
           type: boolean
         b:
           type: boolean
+        gameId:
+          type: number
       required:
         - w
         - b
@@ -722,5 +762,7 @@ components:
       properties:
         opponent:
           $ref: "#/components/schemas/ChatAuthor"
+        gameId:
+          type: number
       required:
         - opponent

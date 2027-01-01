@@ -1,7 +1,6 @@
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import {
   Emit,
-  Game,
   Lobby,
   type CreateGame,
   type GameConfig,
@@ -34,14 +33,11 @@ export class LobbyVm {
   #channel: GameChannel;
   #games = signal<LobbyGame[]>([]);
   #live = signal<LiveStats | null>(null);
-  #pendingGame = signal<number | null>(null);
   readonly games: ReadonlySignal<LobbyGame[]> = this.#games;
   readonly live: ReadonlySignal<LiveStats | null> = this.#live;
-  readonly pendingGame: ReadonlySignal<number | null> = this.#pendingGame;
 
   constructor(channel: GameChannel) {
     this.#channel = channel;
-    const clearPending = () => (this.#pendingGame.value = null);
     channel.on(Lobby.update, (games) => {
       this.#games.value = games.map(toLobbyGame);
     });
@@ -56,12 +52,6 @@ export class LobbyVm {
       this.#games.value = this.#games.value.filter((g) => g.id !== gameId);
     });
     channel.on(Lobby.live, (stats) => (this.#live.value = stats));
-    channel.on(Game.pendingGame, ({ gameId }) => {
-      this.#pendingGame.value = gameId;
-    });
-    channel.on(Game.end, clearPending);
-    channel.on(Game.playerReconected, clearPending);
-    channel.on(Game.init, clearPending);
   }
 
   open() {
@@ -81,9 +71,5 @@ export class LobbyVm {
       timeIncrement: Math.round(inc * 1000),
       bet: Math.round(bet * 100),
     });
-  }
-
-  leave() {
-    this.#channel.emit(Emit.leave);
   }
 }

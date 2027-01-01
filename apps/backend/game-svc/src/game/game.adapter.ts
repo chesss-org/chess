@@ -56,6 +56,7 @@ export class GameAdapter implements GameAdapterI {
       clock: game.clockState(),
       opponent: playerInfo(game.opponentOf(userId)),
       moves: moves(game),
+      ...(game.tournamentId && { tournamentId: game.tournamentId }),
     };
   }
 

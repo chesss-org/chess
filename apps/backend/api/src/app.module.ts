@@ -13,6 +13,7 @@ import { MessagingModule } from '@chess/backend-kit/messaging';
 import { RedisModule } from '@chess/backend-kit/redis';
 import { GameHistoryModule } from './game-history/game-history.module';
 import { LeaderboardModule } from './leaderboard/leaderboard.module';
+import { TournamentsModule } from './tournaments/tournaments.module';
 import { HealthModule } from '@chess/backend-kit/health';
 import { DatabaseProbe } from './health/database.probe';
 import { PrismaService } from './infrastructure/prisma/prisma.service';
@@ -42,6 +43,7 @@ import { PrismaService } from './infrastructure/prisma/prisma.service';
     UserModule,
     GameHistoryModule,
     LeaderboardModule,
+    TournamentsModule,
   ],
   controllers: [],
   providers: [MailService],

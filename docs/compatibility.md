@@ -49,7 +49,7 @@ Gap: nothing shows which version open tabs run, and nothing makes them reload. U
 
 ## Examples
 
-Neither is finished, so these show the rules, not what runs today.
+These show the rules. The second one is not finished.
 
 - [Several games at once](design/0002-several-games.md) adds `gameId` to events and an optional one to `rejoin`. Old tabs ignore the first and leave out the second, so `rejoin` without an id must keep opening a game.
 - [Lobby room](design/0001-lobby-room.md) lets a tab subscribe to lobby updates. Old tabs never subscribe but still need `lobby:added` and `lobby:removed`, so a new tab says when it connects that it subscribes itself. Otherwise the server must keep sending everything to everyone, and nothing is saved.

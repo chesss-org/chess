@@ -1,4 +1,4 @@
-import type { LobbyView } from '@chess/game-protocol';
+import type { LobbyView, UserGameView } from '@chess/game-protocol';
 import { Game } from '../domain/game/entities/game';
 
 export function lobbyView(game: Game): LobbyView {
@@ -10,5 +10,16 @@ export function lobbyView(game: Game): LobbyView {
       side,
     })),
     config: game.config,
+  };
+}
+
+export function userGameView(game: Game, userId: number): UserGameView {
+  return {
+    gameId: game.id,
+    status: game.isActive ? 'active' : 'lobby',
+    opponentId: game.opponentOf(userId)?.userId ?? null,
+    side: game.findPlayer(userId).side,
+    turn: game.process.turnSide,
+    tournamentId: game.tournamentId,
   };
 }

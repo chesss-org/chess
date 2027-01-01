@@ -3,7 +3,6 @@ import { invader } from '@chess/ui';
 import type { AppVm } from '../../vm/app.vm.ts';
 import type { GameVm } from '../../vm/game/game.vm.ts';
 import { View } from '../base.view.ts';
-import { result } from './result.view.ts';
 import { message } from '../message.view.ts';
 
 export class AppGamePage extends View {
@@ -21,13 +20,13 @@ export class AppGamePage extends View {
     super.connectedCallback();
     // Only the views load late. The view model listens from the start, so no event is missed.
     void import('./table.view.ts');
-    this.#game = this.vm.game();
+    this.#game = this.vm.openGame();
     this.#game.enter(this.action, this.gameId);
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    this.#game?.dispose();
+    this.vm.closeGame();
     this.#game = undefined;
   }
 
@@ -41,7 +40,14 @@ export class AppGamePage extends View {
     >
       <div class="relative">
         <app-board .vm=${game.board} .side=${config.side}></app-board>
-        ${end ? result(end) : null}
+        ${
+          end
+            ? html`<app-game-result
+                .result=${end}
+                .tournamentId=${config.tournamentId}
+              ></app-game-result>`
+            : null
+        }
       </div>
       <app-side-panel
         class="w-full max-w-160 lg:max-w-96"

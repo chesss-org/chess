@@ -10,12 +10,11 @@ export async function rebuildViews(redis: Redis): Promise<number> {
   ]);
 
   await redis.del(RedisKeys.lobbyView, RedisKeys.liveView);
-  const stream = redis.scanStream({
-    match: RedisKeys.userViewPattern,
-    count: 500,
-  });
-  for await (const keys of stream as AsyncIterable<string[]>) {
-    if (keys.length) await redis.del(...keys);
+  for (const match of [RedisKeys.userViewPattern, RedisKeys.userGamesPattern]) {
+    const stream = redis.scanStream({ match, count: 500 });
+    for await (const keys of stream as AsyncIterable<string[]>) {
+      if (keys.length) await redis.del(...keys);
+    }
   }
 
   let projected = 0;

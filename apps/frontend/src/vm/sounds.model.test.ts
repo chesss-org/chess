@@ -33,11 +33,7 @@ const rook = (
 
 const start = () => {
   const channel = new FakeChannel();
-  const game = new GameVm({
-    channel,
-    anonGames: { add: () => undefined },
-    isAuthorized: () => true,
-  });
+  const game = new GameVm(channel);
   channel.push(Game.init, INIT);
   const heard: Sound[] = [];
   const stop = gameSounds(game, (sound) => heard.push(sound));

@@ -5,6 +5,7 @@ import { UserRepository } from './data/user.repository.ts';
 import { PaymentsRepository } from './data/payments.repository.ts';
 import { TokenStore } from './data/token.store.ts';
 import { AnonGamesStore } from './data/anon-games.store.ts';
+import { TournamentsRepository } from './data/tournaments.repository.ts';
 import { PuzzleStore } from './data/puzzle.store.ts';
 import { ComputerGameStore } from './data/computer-game.store.ts';
 import { SettingsStore } from './data/settings.store.ts';
@@ -20,6 +21,7 @@ const app = new AppVm({
   tokens: new TokenStore(),
   anonGames: new AnonGamesStore(),
   puzzles: new PuzzleStore(),
+  tournaments: new TournamentsRepository(http),
   computerGames: new ComputerGameStore(),
   // Few visits need it, so it is not in the first load.
   loadEngine: async () => {

@@ -31,6 +31,15 @@ export class SocketNotifier {
       .emit(GameEvent.playerDiconnected, presence);
   }
 
+  public opponentReturned(
+    opponentId: number,
+    presence: OpponentPresence,
+  ): void {
+    this.server
+      .to(userRoom(opponentId))
+      .emit(GameEvent.playerReconected, presence);
+  }
+
   public opponentReconnected(gameId: number, presence: OpponentPresence): void {
     // Old tabs clear their pending game on this; once none are left, add .except(socket.id).
     this.toGame(gameId, GameEvent.playerReconected, presence);

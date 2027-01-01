@@ -1,5 +1,6 @@
 import { html } from 'lit';
 import {
+  boltIcon,
   bulbIcon,
   gamepadIcon,
   invader,
@@ -11,10 +12,10 @@ import {
 import type { AppVm } from '../vm/app.vm.ts';
 import { avatarSeed } from '../vm/profile.model.ts';
 import { View } from './base.view.ts';
-import './pending-game.view.ts';
 
 const LINKS = [
   { href: '/', name: 'Play', icon: gamepadIcon },
+  { href: '/tournaments', name: 'Tournaments', icon: boltIcon },
   { href: '/puzzle', name: 'Puzzle', icon: bulbIcon },
   { href: '/leaderboard', name: 'Leaderboard', icon: trophyIcon },
 ];
@@ -24,7 +25,9 @@ export class AppNavbar extends View {
   declare vm: AppVm;
 
   render() {
-    const { session } = this.vm;
+    const { session, running } = this.vm;
+    const isPlaying = running.games.value.length > 0;
+    if (isPlaying) void import('./running-games.view.ts');
     const profile = session.profile.value;
     const name = profile?.isAuthorized ? profile.name : 'Anonymous';
     const contents = [
@@ -40,7 +43,7 @@ export class AppNavbar extends View {
     ];
     return html`<header class="border-b border-divider">
       <nav
-        class="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:gap-6 sm:px-6"
+        class="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:gap-6 sm:px-6"
       >
         <a href="/" class="flex items-center gap-3">
           <span class="w-9 text-primary">${invader}</span>
@@ -55,10 +58,18 @@ export class AppNavbar extends View {
               >${icon}<span class="hidden md:inline">${label}</span></a
             >`,
         )}
-        <div class="ml-auto">
-          <app-pending-game .vm=${this.vm.lobby}></app-pending-game>
+        <div class="order-last ml-auto sm:order-none">
+          ${
+            isPlaying
+              ? html`<app-running-games .vm=${this.vm}></app-running-games>`
+              : null
+          }
         </div>
-        <chess-dropdown label=${name} .contents=${contents}>
+        <chess-dropdown
+          class="ml-auto sm:ml-0"
+          label=${name}
+          .contents=${contents}
+        >
           <chess-critter
             slot="start"
             class="size-7"

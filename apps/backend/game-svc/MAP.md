@@ -24,12 +24,12 @@ src/domain/game/entities/game/process/
 - game-process.entity.ts (GameProcess): move validation, check ("shah"), mate and stalemate detection
 - game-state.entity.ts (GameState): board maps per side, turn side, castling and en passant rights
 src/game/: application layer: use cases over the domain, no transport code
-- game-view.mapper.ts (lobbyView): Game -> LobbyView
+- game-view.mapper.ts (lobbyView, userGameView): Game -> LobbyView
 - game.adapter.interface.ts (GameAdapterI)
 - game.adapter.ts: Game -> DTOs (plain board, init data, result)
 - game.command.ts (GameCommandHandler): maps each `GameCommands` command to GameService, checks the caller is a player
 - game.publisher.ts: abstract GamePublisher (game + domain events)
-- game.service.ts: create/join/move/draw/surrender/leave/timeout
+- game.service.ts (MAX_RUNNING_GAMES): create/join/move/draw/surrender/leave/timeout
 src/infrastructure/game/: game persistence and runtime adapters
 - game-clock.service.ts (GameClock): ends timed-out games
 - game-event.mapper.ts (gameEndedEvent, gameEndedMessage): Game -> GameEndedEvent / integration event
