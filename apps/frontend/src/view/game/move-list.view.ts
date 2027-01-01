@@ -1,15 +1,17 @@
 import { html, nothing } from 'lit';
-import type { HistoryVm, Ply } from '../../vm/game/history.vm.ts';
+import type { Ply } from '../../vm/game/history.model.ts';
 import { View } from '../base.view.ts';
 
-// Without `selectable` it only shows the moves.
+// Without `select` it only shows the moves.
 export class AppMoveList extends View {
   static properties = {
-    vm: { attribute: false },
-    selectable: { type: Boolean },
+    plies: { attribute: false },
+    count: { attribute: false },
+    select: { attribute: false },
   };
-  declare vm: HistoryVm;
-  declare selectable: boolean;
+  declare plies: Ply[];
+  declare count: number;
+  declare select?: (count: number) => void;
 
   updated() {
     // Not scrollIntoView: that would also scroll the page.
@@ -20,13 +22,13 @@ export class AppMoveList extends View {
   }
 
   private ply({ notation }: Ply, count: number) {
-    const current = this.vm.count.value === count;
+    const current = this.count === count;
     const look = `rounded-small px-2 py-0.5 text-left ${current ? 'bg-warning text-warning-foreground' : ''}`;
-    return this.selectable
+    return this.select
       ? html`<button
           class="cursor-pointer hover:bg-default-200 hover:text-foreground ${look}"
           aria-current=${current ? 'true' : nothing}
-          @click=${() => this.vm.show(count)}
+          @click=${() => this.select?.(count)}
         >
           ${notation}
         </button>`
@@ -36,7 +38,7 @@ export class AppMoveList extends View {
   }
 
   render() {
-    const plies = this.vm.plies.value;
+    const { plies } = this;
     if (plies.length === 0) {
       return html`<p class="p-3 text-sm text-default-500">No moves yet.</p>`;
     }

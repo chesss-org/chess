@@ -119,10 +119,11 @@ src/vm/game/
 - clock.vm.ts (TICK_MS, project)
 - game-id.util.ts (isOtherGame)
 - game.vm.ts (DrawState, GameResult, GameDeps)
-- history.vm.ts (Ply)
+- history.model.ts (START, Ply, addPly, pliesOf, toPieces)
+- history.vm.ts
 - moves.model.ts (HighlightedCels)
 - notation.model.ts (notation)
-- position.model.ts (Striked, Position, positionOf, START, applyMove, toPieces)
+- position.model.ts (Striked, Position, positionOf, applyMove)
 <!-- /map -->
 
 Outside this list: `index.html`, `vite.config.ts`, `lighthouserc.yml` (first load limit), `src/styles.css`, `src/view/game/pieces.css` (piece sprites), layer rules in `eslint.config.mjs`, env variables in `.env.example`. Socket event types: `packages/contract/src/socket`.

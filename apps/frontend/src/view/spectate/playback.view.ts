@@ -1,6 +1,6 @@
 import { html } from 'lit';
 import type { Side } from '@chess/contract';
-import { toPieces } from '../../vm/game/position.model.ts';
+import { toPieces } from '../../vm/game/history.model.ts';
 import type { HistoryVm } from '../../vm/game/history.vm.ts';
 import { sideMark } from '../side.util.ts';
 import { View } from '../base.view.ts';
@@ -89,8 +89,9 @@ export class AppPlayback extends View {
         <div class="h-60 rounded-large bg-content1 lg:h-0 lg:flex-1">
           <app-move-list
             class="block h-full"
-            selectable
-            .vm=${vm}
+            .plies=${vm.plies.value}
+            .count=${vm.count.value}
+            .select=${(count: number) => vm.show(count)}
           ></app-move-list>
         </div>
         <div class="grid grid-cols-4 gap-2">

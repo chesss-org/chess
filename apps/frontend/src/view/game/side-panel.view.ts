@@ -3,6 +3,7 @@ import { flagIcon, plusIcon } from '@chess/ui';
 import type { Side } from '@chess/contract';
 import type { GameVm } from '../../vm/game/game.vm.ts';
 import { avatarSeed, type Profile } from '../../vm/profile.model.ts';
+import { pliesOf } from '../../vm/game/history.model.ts';
 import { playerSeed } from '../player.util.ts';
 import { View } from '../base.view.ts';
 import './chat.view.ts';
@@ -78,6 +79,7 @@ export class AppSidePanel extends View {
   render() {
     const { vm, profile } = this;
     const side = vm.side.value;
+    const plies = pliesOf(vm.moves.value);
     const opponent = vm.config.value?.opponent;
     const online = vm.opponentOnline.value;
     const status = html`<span
@@ -92,7 +94,11 @@ export class AppSidePanel extends View {
         status,
       )}
       <div class="h-36 shrink-0 rounded-large bg-content1">
-        <app-move-list class="block h-full" .vm=${vm.history}></app-move-list>
+        <app-move-list
+          class="block h-full"
+          .plies=${plies}
+          .count=${plies.length}
+        ></app-move-list>
       </div>
       <app-chat
         class="flex min-h-60 flex-1 lg:min-h-0"
