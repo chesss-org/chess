@@ -8,7 +8,6 @@ import {
   type PlayedMove,
 } from '@chess/contract';
 import type { GameChannel } from '../../data/game-socket.transport.ts';
-import type { AnonGamesStore } from '../../data/anon-games.store.ts';
 import { BoardVm } from './board.vm.ts';
 import { ChatVm } from './chat.vm.ts';
 import { ClockVm } from './clock.vm.ts';
@@ -21,13 +20,6 @@ export type GameResult = {
   reason: GameEnd;
 };
 
-export type GameDeps = {
-  channel: GameChannel;
-  anonGames: Pick<AnonGamesStore, 'add'>;
-  isAuthorized: () => boolean;
-  now?: () => number;
-};
-
 const toResult = (end: GameEndPayload): GameResult => {
   if (!('winner' in end)) return { outcome: 'draw', reason: end.reason };
   return { outcome: end.winner ? 'win' : 'loss', reason: end.reason };
@@ -35,6 +27,8 @@ const toResult = (end: GameEndPayload): GameResult => {
 
 export class GameVm {
   #channel: GameChannel;
+  // Known before the game loads, except for its creator.
+  #askedId = signal<number | undefined>(undefined);
   #config = signal<InitedGameData | null>(null);
   #draw = signal<DrawState>(null);
   #opponentOnline = signal(true);
@@ -46,6 +40,9 @@ export class GameVm {
   readonly opponentOnline: ReadonlySignal<boolean> = this.#opponentOnline;
   // Raw: the lazy move list writes the notation, to keep the first load small.
   readonly moves: ReadonlySignal<PlayedMove[]> = this.#moves;
+  readonly id = computed(
+    () => this.#config.value?.gameId ?? this.#askedId.value,
+  );
   readonly side = computed(() => this.#config.value?.side ?? 'w');
   // The server sends no end event on mate, so it comes from the board.
   readonly result = computed<GameResult | null>(() => {
@@ -58,14 +55,16 @@ export class GameVm {
   readonly clock: ClockVm;
   readonly chat: ChatVm;
 
-  constructor({ channel, anonGames, isAuthorized, now }: GameDeps) {
+  constructor(channel: GameChannel, now?: () => number) {
     this.#channel = channel;
-    const gameId = () => this.#config.value?.gameId;
+    const gameId = () => this.id.value;
+    const isOther = (from?: number) => isOtherGame(from, gameId());
     this.board = new BoardVm(channel, gameId);
     this.clock = new ClockVm(channel, gameId, now);
     this.chat = new ChatVm(channel, gameId);
     this.#off = [
       channel.on(Game.init, (data) => {
+        if (!this.#isMine(data)) return;
         this.board.reset(data.board, data.side, data.moves);
         this.#moves.value = data.moves ?? [];
         this.clock.apply(data.clock);
@@ -75,36 +74,35 @@ export class GameVm {
         this.#config.value = data;
       }),
       channel.on(Game.boardUpdate, (move) => {
-        if (isOtherGame(move.gameId, gameId())) return;
+        if (isOther(move.gameId)) return;
         this.#moves.value = [...this.#moves.value, move];
       }),
       channel.on(Game.end, (end) => {
+        if (isOther(end.game.id)) return;
         this.clock.stop();
         this.#end.value = toResult(end);
-        if (!isAuthorized()) anonGames.add(end.game);
       }),
-      channel.on(Game.drawPropose, () => (this.#draw.value = 'incoming')),
-      channel.on(Game.rejectDraw, () => (this.#draw.value = null)),
-      channel.on(
-        Game.playerDiconnected,
-        () => (this.#opponentOnline.value = false),
-      ),
-      channel.on(
-        Game.playerReconected,
-        () => (this.#opponentOnline.value = true),
-      ),
+      channel.on(Game.drawPropose, ({ gameId: from }) => {
+        if (!isOther(from)) this.#draw.value = 'incoming';
+      }),
+      channel.on(Game.rejectDraw, ({ gameId: from }) => {
+        if (!isOther(from)) this.#draw.value = null;
+      }),
+      channel.on(Game.playerDiconnected, ({ gameId: from }) => {
+        if (!isOther(from)) this.#opponentOnline.value = false;
+      }),
+      channel.on(Game.playerReconected, ({ gameId: from }) => {
+        if (!isOther(from)) this.#opponentOnline.value = true;
+      }),
     ];
   }
 
   enter(action: string | null, id: string | null) {
-    if (action === 'join') {
-      const gameId = Number.parseInt(id ?? '', 10);
-      if (Number.isInteger(gameId)) {
-        this.#channel.emit(Emit.gameJoin, { gameId });
-      }
-    } else if (action === 'rejoin') {
-      this.#channel.emit(Emit.gameRejoin);
-    }
+    const gameId = Number.parseInt(id ?? '', 10);
+    if (!Number.isInteger(gameId)) return;
+    this.#askedId.value = gameId;
+    if (action === 'join') this.#channel.emit(Emit.gameJoin, { gameId });
+    if (action === 'rejoin') this.#channel.emit(Emit.gameRejoin, { gameId });
   }
 
   surrender() {
@@ -133,11 +131,17 @@ export class GameVm {
     this.chat.dispose();
   }
 
+  // The creator waits without an id. A tournament game that starts meanwhile is not the awaited one.
+  #isMine({ gameId, tournamentId }: InitedGameData) {
+    const id = this.id.value;
+    return id === undefined ? !tournamentId : id === gameId;
+  }
+
   #emitRef(
     event:
       Emit.surrender | Emit.drawPropose | Emit.drawAccept | Emit.drawReject,
   ) {
-    const gameId = this.#config.value?.gameId;
+    const gameId = this.id.value;
     if (gameId !== undefined) this.#channel.emit(event, { gameId });
   }
 }

@@ -5,6 +5,7 @@ import { UserRepository } from './data/user.repository.ts';
 import { PaymentsRepository } from './data/payments.repository.ts';
 import { TokenStore } from './data/token.store.ts';
 import { AnonGamesStore } from './data/anon-games.store.ts';
+import { TournamentsRepository } from './data/tournaments.repository.ts';
 import { PuzzleStore } from './data/puzzle.store.ts';
 import { GameSocket } from './data/game-socket.transport.ts';
 import { AppVm } from './vm/app.vm.ts';
@@ -18,6 +19,7 @@ const app = new AppVm({
   tokens: new TokenStore(),
   anonGames: new AnonGamesStore(),
   puzzles: new PuzzleStore(),
+  tournaments: new TournamentsRepository(http),
   socket: new GameSocket(config.wsHost),
 });
 

@@ -18,6 +18,8 @@ service GameCommands {
   rpc RejectDraw(InGameRequest) returns (Empty);
   rpc AddTime(InGameRequest) returns (Empty);
   rpc Watch(GameRequest) returns (WatchReply);
+  rpc Resume(InGameRequest) returns (PendingReply);
+  rpc Start(StartRequest) returns (JoinReply);
 }
 
 message Empty {}
@@ -52,6 +54,14 @@ message CreateRequest {
 message CreateReply {
   int64 id = 1;
   string match_id = 2;
+}
+
+message StartRequest {
+  // The first one plays white.
+  repeated ClientIdentity players = 1;
+  GameConfig config = 2;
+  string match_id = 3;
+  int64 tournament_id = 4;
 }
 
 message JoinReply {
@@ -97,6 +107,7 @@ message InitData {
   ClockState clock = 6;
   optional PlayerInfo opponent = 7;
   repeated PlayedMove moves = 8;
+  optional int64 tournament_id = 9;
 }
 
 message PlayerInfo {

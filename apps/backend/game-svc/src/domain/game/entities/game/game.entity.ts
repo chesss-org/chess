@@ -38,6 +38,7 @@ export class Game {
   } = { w: false, b: false };
   turnStartedAt: number | null = null;
   createdAt: number = Date.now();
+  tournamentId?: number;
   private recorded: GameDomainEvent[] = [];
 
   constructor(creator: Client, config: Config, id = 0) {
@@ -49,6 +50,22 @@ export class Game {
 
     this.players = [new Player(creator, side, config.time)];
     this.config = config;
+  }
+
+  // A game that starts at once, without waiting in the lobby.
+  public static startBetween(
+    [white, black]: Client[],
+    config: Config,
+    id: number,
+    { matchId, tournamentId }: { matchId: string; tournamentId: number },
+  ): Game {
+    const game = new Game(white, { ...config, side: 'w' }, id);
+    game.pullEvents();
+    game.matchId = matchId;
+    game.tournamentId = tournamentId;
+    game.addPlayer(black);
+    game.start();
+    return game;
   }
 
   get isActive(): boolean {
@@ -258,6 +275,7 @@ export class Game {
       draw: this.draw,
       winnerId: this.winner?.userId ?? null,
       looserId: this.looser?.userId ?? null,
+      ...(this.tournamentId && { tournamentId: this.tournamentId }),
     };
   }
 
@@ -277,6 +295,7 @@ export class Game {
     game.draw = snapshot.draw;
     game.winner = game.findPlayer(snapshot.winnerId) ?? null;
     game.looser = game.findPlayer(snapshot.looserId) ?? null;
+    game.tournamentId = snapshot.tournamentId;
     game.recorded = [];
     return game;
   }

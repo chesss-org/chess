@@ -28,6 +28,8 @@ stateDiagram-v2
 | `ended` | Has a result. Redis deletes it 10 minutes after its last change | Never |
 | `cancelled` | Never started. Deleted like an ended game | Never |
 
+A tournament game is never listed: `startBetween` creates it and starts it at once.
+
 The methods do not check the current state. Their callers in [game.service.ts](../apps/backend/game-svc/src/game/game.service.ts) do, inside `update`, which runs again when another command changed the game first. So a new caller must check it too.
 
 ### End reasons

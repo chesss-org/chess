@@ -83,9 +83,10 @@ views {
     }
     chess.core.auth -> chess.postgres.sessions 'find session'
     chess.core.gateway -> chess.frontend.gameSocket 'user:anon-token (anonymous only)'
-    chess.core.gateway -> chess.core.gameRead 'userGame(userId)'
-    chess.core.gameRead -> chess.redis.readViews 'HGETALL view:user:<id>'
-    chess.core.gateway -> chess.frontend.gameSocket 'game:pending-one {gameId} (if in a game)'
+    chess.core.gateway -> chess.core.gameRead 'userGames(userId)'
+    chess.core.gameRead -> chess.redis.readViews 'HVALS view:user-games:<id>'
+    chess.core.gateway -> chess.frontend.gameSocket 'game:running [{gameId, side, turn}], and game:pending-one {gameId} for old tabs'
+    chess.core.gateway -> chess.redis.socketBus 'game:player-reconnected to the opponent in each running game'
     chess.frontend.gameSocket -> chess.core.gateway 'lobby:subscribe (if the lobby page is open)'
     chess.core.gateway -> chess.core.gameRead 'lobby()' {
       notes 'After joining the room lobby. A tab opened before the lobby room has no lobby=subscribe in its query and gets this on connect, without asking'
@@ -97,12 +98,13 @@ views {
   dynamic view rejoin {
     variant sequence
     title 'Backend / 4 Flows / Connection / Reconnect with rejoin'
-    chess.frontend.gameSocket -> chess.core.gateway 'rejoin'
-    chess.core.gateway -> chess.core.gameClient 'pendingGame'
-    chess.core.gameClient -> chess.gameSvc.grpc 'Pending(client)'
-    chess.gameSvc.repository -> chess.redis.readViews 'HGET view:user:<id> gameId'
+    chess.frontend.gameSocket -> chess.core.gateway 'rejoin {gameId}'
+    chess.core.gateway -> chess.core.gameClient 'resumeGame' {
+      notes 'Without an id, from an old tab: Pending(client) finds the newest running game'
+    }
+    chess.core.gameClient -> chess.gameSvc.grpc 'Resume(client, gameId)'
     chess.gameSvc.repository -> chess.redis.gameState 'load snapshot'
-    chess.core.gameClient <- chess.gameSvc.grpc 'PendingReply, empty if no active game (gateway then answers 404)'
+    chess.core.gameClient <- chess.gameSvc.grpc 'PendingReply, 404 if the game does not run, 403 for a stranger'
     chess.core.gateway -> chess.frontend.gameSocket 'game:init-data (board, side, clock)'
     chess.core.gateway -> chess.redis.socketBus 'game:player-reconnected to game:<id>'
   }
@@ -215,6 +217,24 @@ views {
     chess.gameSvc.publisher -> chess.redis.socketBus 'board updates, added time, watch:end'
     chess.redis.socketBus -> chess.core.gateway 'deliver'
     chess.core.gateway -> chess.frontend.gameSocket 'game:board-update, game:add-time, watch:end'
+  }
+
+  dynamic view tournamentGame {
+    variant sequence
+    title 'Backend / 4 Flows / Game / A tournament game'
+    chess.frontend.gameSocket -> chess.core.tournaments 'tournament:wait {tournamentId}, every 5 s'
+    chess.core.tournaments -> chess.redis.tournamentQueue 'ZADD waiting'
+    chess.core.tournaments -> chess.redis.tournamentQueue 'every 3 s: lock, players heard from in the last 10 s'
+    chess.core.tournaments -> chess.postgres.tournaments 'set matchId for both players, or for neither'
+    chess.core.tournaments -> chess.core.gameClient 'startGame' {
+      notes 'If this fails, the players stay taken until two sweeps find no running game'
+    }
+    chess.core.gameClient -> chess.gameSvc.grpc 'Start(players, config, matchId, tournamentId)'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'game:init-data with tournamentId'
+    chess.redis.socketBus -> chess.core.gateway 'deliver'
+    chess.core.gateway -> chess.frontend.gameSocket 'game:init-data'
+    chess.redis.events -> chess.core.tournaments 'game.v1.ended, group tournaments'
+    chess.core.tournaments -> chess.postgres.tournaments 'add points, clear matchId'
   }
 
   dynamic view liveNumbers {

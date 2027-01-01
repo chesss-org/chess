@@ -83,6 +83,24 @@ content:
     - apps/backend/api/test/game-history/game-history.model.int-test.ts
     - apps/frontend/src/vm/game/history.vm.test.ts
 
+tournaments:
+  reviewed: 2027-01-01
+  docs:
+    - docs/design/0006-tournaments.md
+    - docs/design/0002-several-games.md
+    - docs/domain-rules.md
+  flows:
+    - tournamentGame
+    - gameEnd
+  code:
+    - apps/backend/api/src/tournaments/
+    - apps/backend/api/prisma/schema.prisma
+    - apps/frontend/src/vm/tournament.vm.ts
+    - apps/frontend/src/view/tournaments/
+  tests:
+    - apps/backend/api/test/tournaments/tournaments.int-test.ts
+    - apps/frontend/src/vm/tournament.vm.test.ts
+
 bets-and-payments:
   reviewed: 2026-12-24
   docs:

@@ -11,6 +11,7 @@ export function gameEndedEvent(game: Game): GameEndedEvent {
     gameId: game.id,
     reason: game.endReason,
     isDraw: !game.winner,
+    tournamentId: game.tournamentId,
     endedAt: new Date().toISOString(),
     config: game.config,
     moves: game.moves,

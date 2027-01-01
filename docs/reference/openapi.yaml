@@ -192,6 +192,81 @@ paths:
       responses:
         "201":
           description: Success
+  /tournaments:
+    get:
+      operationId: list
+      tags:
+        - tournaments
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TournamentsResponse"
+    post:
+      operationId: create
+      tags:
+        - tournaments
+      security:
+        - accessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTournamentRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TournamentResponse"
+        "400":
+          description: The body is not valid
+        "401":
+          description: The access token is missing or not valid
+  /tournaments/{id}:
+    get:
+      operationId: get
+      tags:
+        - tournaments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TournamentResponse"
+  /tournaments/{id}/players:
+    post:
+      operationId: join
+      tags:
+        - tournaments
+      security:
+        - accessToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TournamentResponse"
+        "401":
+          description: The access token is missing or not valid
   /user/signup:
     post:
       operationId: signUp
@@ -490,6 +565,120 @@ components:
             - "null"
       required:
         - url
+    TournamentsResponse:
+      type: object
+      properties:
+        tournaments:
+          type: array
+          items:
+            $ref: "#/components/schemas/TournamentSummary"
+      required:
+        - tournaments
+    TournamentSummary:
+      type: object
+      properties:
+        id:
+          type: number
+        host:
+          type: string
+        time:
+          type: number
+        timeIncrement:
+          type: number
+        startsAt:
+          type: string
+        endsAt:
+          type: string
+        status:
+          $ref: "#/components/schemas/TournamentStatus"
+        players:
+          type: number
+      required:
+        - id
+        - host
+        - time
+        - timeIncrement
+        - startsAt
+        - endsAt
+        - status
+        - players
+    TournamentStatus:
+      type: string
+      enum:
+        - upcoming
+        - running
+        - finished
+    CreateTournamentRequest:
+      type: object
+      properties:
+        time:
+          type: number
+        timeIncrement:
+          type: number
+        startsInMinutes:
+          type: number
+        minutes:
+          type: number
+      required:
+        - time
+        - timeIncrement
+        - startsInMinutes
+        - minutes
+    TournamentResponse:
+      type: object
+      properties:
+        standings:
+          type: array
+          items:
+            $ref: "#/components/schemas/TournamentStanding"
+        id:
+          type: number
+        host:
+          type: string
+        time:
+          type: number
+        timeIncrement:
+          type: number
+        startsAt:
+          type: string
+        endsAt:
+          type: string
+        status:
+          $ref: "#/components/schemas/TournamentStatus"
+        players:
+          type: number
+      required:
+        - endsAt
+        - host
+        - id
+        - players
+        - standings
+        - startsAt
+        - status
+        - time
+        - timeIncrement
+    TournamentStanding:
+      type: object
+      properties:
+        userId:
+          type: number
+        name:
+          type: string
+        score:
+          type: number
+        wins:
+          type: number
+        games:
+          type: number
+        playing:
+          type: boolean
+      required:
+        - userId
+        - name
+        - score
+        - wins
+        - games
+        - playing
     SignUpRequest:
       type: object
       properties:

@@ -47,6 +47,14 @@ export interface CreateReply {
   matchId: string;
 }
 
+export interface StartRequest {
+  /** The first one plays white. */
+  players: ClientIdentity[];
+  config: GameConfig | undefined;
+  matchId: string;
+  tournamentId: number;
+}
+
 export interface JoinReply {
   id: number;
 }
@@ -100,6 +108,7 @@ export interface InitData {
   clock: ClockState | undefined;
   opponent?: PlayerInfo | undefined;
   moves: PlayedMove[];
+  tournamentId?: number | undefined;
 }
 
 export interface PlayerInfo {
@@ -206,6 +215,10 @@ export interface GameCommandsClient {
   addTime(request: InGameRequest): Observable<Empty>;
 
   watch(request: GameRequest): Observable<WatchReply>;
+
+  resume(request: InGameRequest): Observable<PendingReply>;
+
+  start(request: StartRequest): Observable<JoinReply>;
 }
 
 export interface GameCommandsController {
@@ -234,6 +247,10 @@ export interface GameCommandsController {
   addTime(request: InGameRequest): Promise<Empty> | Observable<Empty> | Empty;
 
   watch(request: GameRequest): Promise<WatchReply> | Observable<WatchReply> | WatchReply;
+
+  resume(request: InGameRequest): Promise<PendingReply> | Observable<PendingReply> | PendingReply;
+
+  start(request: StartRequest): Promise<JoinReply> | Observable<JoinReply> | JoinReply;
 }
 
 export function GameCommandsControllerMethods() {
@@ -252,6 +269,8 @@ export function GameCommandsControllerMethods() {
       "rejectDraw",
       "addTime",
       "watch",
+      "resume",
+      "start",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

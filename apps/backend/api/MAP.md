@@ -40,7 +40,7 @@ src/game-history/: consumer group `history` on `game.v1.ended`; saves games, set
 - game-history.module.ts
 - rating.model.ts (isRated, ratingChange)
 src/game-read/
-- game-read.model.ts: lobby(), userGame(userId), runningGames(ids) over the keys game-svc writes
+- game-read.model.ts: lobby(), userGames(userId), runningGames(ids) over the keys game-svc writes
 - game-read.module.ts
 src/gateway/: Socket.IO side of the game, namespace /game
 - balance.model.ts: user balance lookup for IsBalanceEnough
@@ -82,6 +82,20 @@ src/payments/
 - payments.controller.ts
 - payments.module.ts
 - payments.service.ts: checkout session, webhook -> balance top-up
+src/tournaments/
+- pairing.model.ts (Candidate, pairUp)
+- pairing.service.ts
+- tournament-results.consumer.ts (TOURNAMENTS_GROUP)
+- tournaments-cache.interceptor.ts
+- tournaments.controller.ts
+- tournaments.gateway.ts
+- tournaments.model.ts (ListedTournament, Standing)
+- tournaments.module.ts
+- tournaments.service.ts (MAX_PLAYERS)
+- waiting.model.ts (WAITING_MS)
+src/tournaments/dto/
+- create-tournament.dto.ts
+- tournament-ref.dto.ts
 src/user/
 - user.cache.ts
 - user.controller.ts
@@ -117,6 +131,10 @@ What each route takes and returns: [openapi.yaml](../../../docs/reference/openap
 - GET /leaderboard -> LeaderboardController.top
 - GET /payments/checkout-session -> PaymentsController.checkoutSession [AuthGuard]: Stripe checkout URL
 - POST /payments/webhook -> PaymentsController.stripeWebhook: Stripe signature; `checkout.session.completed` -> `UserService.topUpBalance`, other events are ignored
+- GET /tournaments -> TournamentsController.list
+- GET /tournaments/:id -> TournamentsController.get
+- POST /tournaments -> TournamentsController.create [AuthGuard]
+- POST /tournaments/:id/players -> TournamentsController.join [AuthGuard]
 - POST /user/signup -> UserController.signUp: needs a confirmed Confirmation for the email
 - GET /user -> UserController.findOne [AuthGuard]: profile (cached 60 s)
 - GET /user/games -> UserController.findGames [AuthGuard]: cached 60 s
@@ -147,4 +165,5 @@ Client to server, namespace `/game`. Payloads: [asyncapi.yaml](../../../docs/ref
 - draw_accept -> GameGateway.acceptPropose: `game:end` (`draw`)
 - draw_reject -> GameGateway.rejectPropose: `game:draw_rejected`
 - add_time -> GameGateway.addTime: adds `timeIncrement` to the opponent; `game:add-time`
+- tournament:wait -> TournamentsGateway.wait
 <!-- /map -->

@@ -96,7 +96,7 @@ export const socketMessages = (events, types, direction) => {
       .trim()
       .split('\n')
       .map((line) => {
-        const [, key, payload] = line.match(/^\s*\[(\w+\.\w+)\]: \((?:\w+: (\w+(?:\[\])?))?\) => void;$/) ?? []
+        const [, key, payload] = line.match(/^\s*\[(\w+\.\w+)\]: \((?:\w+\??: (\w+(?:\[\])?))?\) => void;$/) ?? []
         if (!key) throw new Error(`${direction}: cannot read "${line.trim()}"`)
         return [key, { name: names.get(key), ...(payload && { payload: schemaRef(payload) }) }]
       }),

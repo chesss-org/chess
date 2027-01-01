@@ -74,4 +74,5 @@ export type GameSnapshot = {
   draw: { w: boolean; b: boolean };
   winnerId: number | null;
   looserId: number | null;
+  tournamentId?: number;
 };

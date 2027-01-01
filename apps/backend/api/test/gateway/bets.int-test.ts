@@ -203,9 +203,12 @@ describe('Bets from join to game end (integration)', () => {
     const creator = await createUser(prisma, BET);
     const joiner = await createUser(prisma, BET);
     const gameId = await listGame(creator);
-    const view = RedisKeys.userView(joiner.id);
+    const view = RedisKeys.userGames(joiner.id);
+    const entry = (id: number) =>
+      JSON.stringify({ gameId: id, status: 'active' });
     games.joinGame.mockImplementation(async () => {
-      await redis.hset(view, { gameId, status: 'active' });
+      // Another game of the player runs too.
+      await redis.hset(view, { 1: entry(1), [gameId]: entry(gameId) });
       throw new ConflictException('Timeout');
     });
 

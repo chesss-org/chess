@@ -18,6 +18,7 @@ import { COMMAND_DEADLINE_MS, fromGrpcError } from '@chess/game-protocol/grpc';
 import type {
   ClientIdentity,
   CreateGameDto,
+  GameCommandRequest,
   GameCommandResponse,
   TurnBody,
 } from '@chess/game-protocol';
@@ -61,6 +62,7 @@ const initedGameData = (data: InitData): InitedGameData => ({
   clock: clockState(data.clock),
   ...(data.opponent && { opponent: playerInfo(data.opponent) }),
   moves: moveList(data.moves),
+  ...(data.tournamentId && { tournamentId: data.tournamentId }),
 });
 
 const watchState = (data: WatchReply): WatchState => ({
@@ -167,6 +169,19 @@ export class GameClient implements OnModuleInit {
     const { game } = await this.call('pending', { client: identity(client) });
     if (!game?.initData) return null;
     return { id: game.id, initData: initedGameData(game.initData) };
+  }
+
+  async resumeGame(
+    client: Client,
+    gameId: number,
+  ): Promise<GameCommandResponse<'resume'>> {
+    const request = { client: identity(client), gameId };
+    const { game } = await this.call('resume', request);
+    return { id: game.id, initData: initedGameData(game.initData) };
+  }
+
+  startGame(request: GameCommandRequest<'start'>) {
+    return this.call('start', request);
   }
 
   async watchGame(gameId: number): Promise<WatchState> {

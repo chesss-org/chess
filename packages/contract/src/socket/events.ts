@@ -8,6 +8,7 @@ export enum Lobby {
 
 export enum Game {
   pendingGame = 'game:pending-one',
+  running = 'game:running',
   init = 'game:init-data',
   end = 'game:end',
   rejectDraw = 'game:draw_rejected',
@@ -45,6 +46,7 @@ export enum Emit {
   lobbyUnsubscribe = 'lobby:unsubscribe',
   watch = 'watch',
   unwatch = 'unwatch',
+  tournamentWait = 'tournament:wait',
 }
 
 export const LOBBY_SUBSCRIBE_QUERY = { lobby: 'subscribe' } as const;

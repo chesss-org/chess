@@ -20,6 +20,17 @@ export type GameCommands = {
     { client: ClientIdentity },
     { id: number; initData: InitedGameData } | null
   >;
+  resume: Command<InGame, { id: number; initData: InitedGameData }>;
+  start: Command<
+    {
+      // The first one plays white.
+      players: ClientIdentity[];
+      config: CreateGameDto;
+      matchId: string;
+      tournamentId: number;
+    },
+    { id: number }
+  >;
   cancelLobby: Command<{ client: ClientIdentity }, null>;
   leave: Command<{ client: ClientIdentity }, null>;
   surrender: Command<InGame, null>;

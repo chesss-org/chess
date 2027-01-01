@@ -51,19 +51,23 @@ describe('views:rebuild (integration, Redis)', () => {
       g.endGame(g.players[0], g.players[1], GameEnd.surrender),
     );
 
-    await redis.del(RedisKeys.lobbyView, RedisKeys.userView(3));
+    await redis.del(
+      RedisKeys.lobbyView,
+      RedisKeys.userView(3),
+      RedisKeys.userGames(3),
+    );
     await redis.hset(RedisKeys.userView(99), 'gameId', '12345');
+    await redis.hset(RedisKeys.userGames(98), '12345', '{}');
 
     expect(await rebuildViews(redis)).toBe(2);
 
     expect((await views.lobby()).map((g) => g.id)).toStrictEqual([lobby.id]);
-    expect(await views.userGame(3)).toStrictEqual({
-      gameId: active.id,
-      status: 'active',
-      opponentId: 2,
-    });
-    expect(await views.userGame(1)).toMatchObject({ status: 'lobby' });
-    expect(await views.userGame(4)).toBeNull();
-    expect(await views.userGame(99)).toBeNull();
+    expect(await views.userGames(3)).toMatchObject([
+      { gameId: active.id, status: 'active', opponentId: 2, side: 'b' },
+    ]);
+    expect(await views.userGames(1)).toMatchObject([{ status: 'lobby' }]);
+    for (const gone of [4, 98, 99]) {
+      expect(await views.userGames(gone)).toHaveLength(0);
+    }
   });
 });
