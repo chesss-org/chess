@@ -3,6 +3,7 @@ import type { AppVm } from '../../vm/app.vm.ts';
 import { fromNow } from '../../vm/format.util.ts';
 import { achievements } from '../../vm/achievements.model.ts';
 import { avatarSeed, type Profile } from '../../vm/profile.model.ts';
+import { ProfileVm } from '../../vm/profile.vm.ts';
 import { View } from '../base.view.ts';
 import { navigate } from '../app.router.ts';
 import { achievementsCard } from './achievements.view.ts';
@@ -16,9 +17,12 @@ import '../settings.view.ts';
 export class AppProfilePage extends View {
   static properties = { vm: { attribute: false } };
   declare vm: AppVm;
+  #profile?: ProfileVm;
 
   connectedCallback() {
     super.connectedCallback();
+    const { deps, session, notifications } = this.vm;
+    this.#profile = new ProfileVm({ ...deps, session, notifications });
     void this.vm.session.refresh();
   }
 
@@ -85,12 +89,12 @@ export class AppProfilePage extends View {
 
   private account(profile: Profile) {
     return html`<app-balance
-        .vm=${this.vm.profile}
+        .vm=${this.#profile}
         .profile=${profile}
       ></app-balance>
       <div>
         <app-change-name
-          .vm=${this.vm.profile}
+          .vm=${this.#profile}
           .name=${profile.name}
         ></app-change-name>
         <chess-button

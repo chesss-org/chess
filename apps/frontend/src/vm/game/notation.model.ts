@@ -5,7 +5,7 @@ const kindOf = (figure: Figure) => figure.replace(/\d+/, '');
 
 // In figure ids K is the knight and Kn the king.
 const LETTERS: Record<string, string> = { K: 'N', Kn: 'K', pawn: '' };
-const letterOf = (figure: Figure) => {
+export const letterOf = (figure: Figure) => {
   const kind = kindOf(figure);
   return LETTERS[kind] ?? kind;
 };

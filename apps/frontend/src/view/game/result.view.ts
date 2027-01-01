@@ -4,7 +4,7 @@ import { GameEnd } from '@chess/contract';
 import type { GameResult } from '../../vm/game/game.vm.ts';
 import { navigate } from '../app.router.ts';
 
-const TITLES: Record<GameResult['outcome'], string> = {
+export const TITLES: Record<GameResult['outcome'], string> = {
   win: 'You win',
   loss: 'You lose',
   draw: 'Draw',

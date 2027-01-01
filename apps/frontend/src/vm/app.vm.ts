@@ -4,13 +4,13 @@ import type { PaymentsRepository } from '../data/payments.repository.ts';
 import type { TokenStore } from '../data/token.store.ts';
 import type { AnonGamesStore } from '../data/anon-games.store.ts';
 import type { PuzzleStore } from '../data/puzzle.store.ts';
+import type { ComputerGameStore } from '../data/computer-game.store.ts';
+import type { Engine } from '../data/engine.transport.ts';
 import type { SettingsStore } from '../data/settings.store.ts';
 import type { GameSocket } from '../data/game-socket.transport.ts';
-import { AuthVm } from './auth.vm.ts';
 import { GameVm } from './game/game.vm.ts';
 import { LobbyVm } from './lobby.vm.ts';
 import { NotificationsVm } from './notifications.vm.ts';
-import { ProfileVm } from './profile.vm.ts';
 import { SessionVm } from './session.vm.ts';
 import { SettingsVm } from './settings.vm.ts';
 
@@ -21,6 +21,8 @@ export type AppDeps = {
   tokens: TokenStore;
   anonGames: AnonGamesStore;
   puzzles: PuzzleStore;
+  computerGames: ComputerGameStore;
+  loadEngine: () => Promise<Engine>;
   settings: SettingsStore;
   socket: GameSocket;
 };
@@ -32,28 +34,13 @@ export class AppVm {
   readonly settings: SettingsVm;
   readonly session: SessionVm;
   readonly lobby: LobbyVm;
-  readonly auth: AuthVm;
-  readonly profile: ProfileVm;
 
   constructor(deps: AppDeps) {
     this.deps = deps;
-    const { auth, users, payments, tokens, anonGames, socket } = deps;
-    const notifications = this.notifications;
+    const { auth, users, tokens, anonGames, socket } = deps;
     this.settings = new SettingsVm(deps.settings);
     this.session = new SessionVm({ auth, users, tokens, anonGames, socket });
     this.lobby = new LobbyVm(socket);
-    this.auth = new AuthVm({
-      auth,
-      users,
-      session: this.session,
-      notifications,
-    });
-    this.profile = new ProfileVm({
-      users,
-      payments,
-      session: this.session,
-      notifications,
-    });
   }
 
   start() {
