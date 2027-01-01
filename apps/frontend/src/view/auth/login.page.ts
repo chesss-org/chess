@@ -3,6 +3,7 @@ import { githubIcon, googleIcon } from '@chess/ui';
 import type { AuthVm } from '../../vm/auth.vm.ts';
 import { View } from '../base.view.ts';
 import { navigate } from '../app.router.ts';
+import { authLayout } from './auth-layout.view.ts';
 import { inputValue } from './fields.util.ts';
 import { signInWithGoogle } from './google-sign-in.util.ts';
 
@@ -27,75 +28,53 @@ export class AppLoginPage extends View {
   }
 
   render() {
-    return html`<div class="flex h-[calc(100vh-69px)]">
-      <div
-        class="hidden flex-1 items-center justify-center bg-gray-950 text-black lg:flex"
-      >
-        <div class="max-w-md text-center">
-          <img src="/login.svg" alt="" class="w-full" />
+    return authLayout(
+      'Log in',
+      'Keep your games, your balance and your name.',
+      html`<div class="flex flex-col gap-4">
+        <chess-input
+          label="Email or name"
+          .value=${this.emailOrName}
+          @input=${(e: Event) => (this.emailOrName = inputValue(e))}
+        ></chess-input>
+        <chess-input
+          label="Password"
+          type="password"
+          .value=${this.password}
+          @input=${(e: Event) => (this.password = inputValue(e))}
+          @keydown=${(e: KeyboardEvent) =>
+            e.key === 'Enter' && void this.login()}
+        ></chess-input>
+        <chess-button
+          full-width
+          color="primary"
+          @click=${() => void this.login()}
+          >Log in</chess-button
+        >
+        <div class="flex items-center gap-3 text-sm text-default-500">
+          <hr class="flex-1 border-divider" />
+          or
+          <hr class="flex-1 border-divider" />
         </div>
-      </div>
-      <div class="flex w-full items-center justify-center lg:w-1/2">
-        <chess-card shadow="lg">
-          <div slot="header" class="flex w-full flex-col items-center">
-            <h1 class="mb-2 text-center text-2xl font-semibold">Login</h1>
-            <h1 class="mb-2 text-center text-sm font-semibold text-gray-500">
-              Join to Our Community with all time access and free
-            </h1>
-          </div>
-          <div
-            class="mt-1 mb-6 flex flex-col items-center justify-between lg:flex-row"
+        <chess-button
+          full-width
+          variant="bordered"
+          @click=${() => void signInWithGoogle(this.vm)}
+          ><span slot="start">${googleIcon}</span>Continue with
+          Google</chess-button
+        >
+        <chess-button full-width variant="bordered" disabled
+          ><span slot="start">${githubIcon}</span>GitHub is not ready
+          yet</chess-button
+        >
+        <p class="text-sm text-default-500">
+          No account?
+          <a class="text-primary underline" href="/authorization/signup"
+            >Create one</a
           >
-            <chess-button-group class="mb-2 lg:mb-0">
-              <chess-button
-                variant="bordered"
-                @click=${() => void signInWithGoogle(this.vm)}
-                ><span slot="start">${googleIcon}</span>Sign Up with
-                Google</chess-button
-              >
-              <chess-button variant="bordered"
-                ><span slot="start">${githubIcon}</span>Sign Up with
-                Github</chess-button
-              >
-            </chess-button-group>
-          </div>
-          <hr class="border-divider" />
-          <div class="mt-3 text-center text-sm text-gray-600">
-            <p>or with email</p>
-          </div>
-          <div class="space-y-4">
-            <div class="flex flex-col gap-2">
-              <chess-input
-                label="Email or name"
-                placeholder="Email or name"
-                .value=${this.emailOrName}
-                @input=${(e: Event) => (this.emailOrName = inputValue(e))}
-              ></chess-input>
-              <chess-input
-                label="Password"
-                type="password"
-                placeholder="Password"
-                .value=${this.password}
-                @input=${(e: Event) => (this.password = inputValue(e))}
-                @keydown=${(e: KeyboardEvent) =>
-                  e.key === 'Enter' && void this.login()}
-              ></chess-input>
-            </div>
-            <chess-button full-width @click=${() => void this.login()}
-              >Sign Up</chess-button
-            >
-          </div>
-          <div slot="footer" class="mt-4 text-center text-sm text-gray-600">
-            <p>
-              Don't have an account?
-              <a class="text-sm text-primary" href="/authorization/signup"
-                >Create it here</a
-              >
-            </p>
-          </div>
-        </chess-card>
-      </div>
-    </div>`;
+        </p>
+      </div>`,
+    );
   }
 }
 

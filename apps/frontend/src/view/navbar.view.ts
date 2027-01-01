@@ -1,5 +1,13 @@
 import { html } from 'lit';
+import {
+  gamepadIcon,
+  invader,
+  loginIcon,
+  logoutIcon,
+  userIcon,
+} from '@chess/ui';
 import type { AppVm } from '../vm/app.vm.ts';
+import { avatarSeed } from '../vm/profile.model.ts';
 import { View } from './base.view.ts';
 import './pending-game.view.ts';
 
@@ -10,37 +18,37 @@ export class AppNavbar extends View {
   render() {
     const { session } = this.vm;
     const profile = session.profile.value;
-    const contents = profile?.isAuthorized
-      ? [
-          { href: '/user', name: 'Profile' },
-          {
+    const name = profile?.isAuthorized ? profile.name : 'Anonymous';
+    const contents = [
+      { href: '/user', name: 'Profile', icon: userIcon },
+      profile?.isAuthorized
+        ? {
             href: '/',
-            name: 'Logout',
+            name: 'Log out',
+            icon: logoutIcon,
             onclick: () => void session.signOut(),
-          },
-        ]
-      : [
-          { href: '/user', name: 'Profile' },
-          { href: '/authorization', name: 'Login' },
-        ];
-    return html`<header class="flex h-16 w-full justify-center">
-      <nav
-        class="flex w-full max-w-[1024px] items-center justify-between gap-4 px-6"
-      >
-        <div class="flex items-center">
-          <h1 class="text-4xl">👾</h1>
-          <p class="font-bold text-inherit">Chesser</p>
-        </div>
-        <div class="flex items-center gap-4">
-          <a href="#">Game List</a>
-          <a href="/" class="text-primary">Home</a>
-          <a href="#">About</a>
+          }
+        : { href: '/authorization', name: 'Log in', icon: loginIcon },
+    ];
+    return html`<header class="border-b border-divider">
+      <nav class="mx-auto flex h-16 max-w-7xl items-center gap-6 px-6">
+        <a href="/" class="flex items-center gap-3">
+          <span class="w-9 text-primary">${invader}</span>
+          <span class="font-display text-2xl">Chesser</span>
+        </a>
+        <a href="/" class="hidden items-center gap-2 hover:text-primary sm:flex"
+          >${gamepadIcon} Play</a
+        >
+        <div class="ml-auto">
           <app-pending-game .vm=${this.vm.lobby}></app-pending-game>
         </div>
-        <chess-dropdown
-          label=${profile?.isAuthorized ? profile.name : 'Anonymous'}
-          .contents=${contents}
-        ></chess-dropdown>
+        <chess-dropdown label=${name} .contents=${contents}>
+          <chess-critter
+            slot="start"
+            class="size-7"
+            seed=${profile ? avatarSeed(profile) : ''}
+          ></chess-critter>
+        </chess-dropdown>
       </nav>
     </header>`;
   }

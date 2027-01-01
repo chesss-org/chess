@@ -1,5 +1,11 @@
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
-import { Emit, Game, type InitedGameData } from '@chess/contract';
+import {
+  Emit,
+  Game,
+  GameEnd,
+  type GameEndPayload,
+  type InitedGameData,
+} from '@chess/contract';
 import type { GameChannel } from '../../data/game-socket.transport.ts';
 import type { AnonGamesStore } from '../../data/anon-games.store.ts';
 import { BoardVm } from './board.vm.ts';
@@ -8,6 +14,11 @@ import { ClockVm } from './clock.vm.ts';
 
 export type DrawState = null | 'waiting' | 'accepted' | 'incoming';
 
+export type GameResult = {
+  outcome: 'win' | 'loss' | 'draw';
+  reason: GameEnd;
+};
+
 export type GameDeps = {
   channel: GameChannel;
   anonGames: Pick<AnonGamesStore, 'add'>;
@@ -15,16 +26,29 @@ export type GameDeps = {
   now?: () => number;
 };
 
+const toResult = (end: GameEndPayload): GameResult => {
+  if (!('winner' in end)) return { outcome: 'draw', reason: end.reason };
+  return { outcome: end.winner ? 'win' : 'loss', reason: end.reason };
+};
+
 export class GameVm {
   #channel: GameChannel;
   #config = signal<InitedGameData | null>(null);
   #draw = signal<DrawState>(null);
   #opponentOnline = signal(true);
+  #end = signal<GameResult | null>(null);
   #off: (() => void)[];
   readonly config: ReadonlySignal<InitedGameData | null> = this.#config;
   readonly draw: ReadonlySignal<DrawState> = this.#draw;
   readonly opponentOnline: ReadonlySignal<boolean> = this.#opponentOnline;
   readonly side = computed(() => this.#config.value?.side ?? 'w');
+  // The server sends no end event on mate, so it comes from the board.
+  readonly result = computed<GameResult | null>(() => {
+    const mate = this.board.mate.value;
+    if (!mate) return this.#end.value;
+    const outcome = mate.matedSide === this.side.value ? 'loss' : 'win';
+    return { outcome, reason: GameEnd.mate };
+  });
   readonly board: BoardVm;
   readonly clock: ClockVm;
   readonly chat: ChatVm;
@@ -39,11 +63,13 @@ export class GameVm {
       channel.on(Game.init, (data) => {
         this.board.reset(data.board, data.side);
         this.#draw.value = null;
+        this.#end.value = null;
         this.#opponentOnline.value = true;
         this.#config.value = data;
       }),
-      channel.on(Game.end, ({ game }) => {
-        if (!isAuthorized()) anonGames.add(game);
+      channel.on(Game.end, (end) => {
+        this.#end.value = toResult(end);
+        if (!isAuthorized()) anonGames.add(end.game);
       }),
       channel.on(Game.drawPropose, () => (this.#draw.value = 'incoming')),
       channel.on(Game.rejectDraw, () => (this.#draw.value = null)),

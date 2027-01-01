@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './theme/fonts.css';
 @import './theme/tokens.css';
 @source './';
 @source not './**/*.stories.ts';
@@ -16,5 +17,11 @@
   html {
     color: var(--color-foreground);
     background-color: var(--color-background);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
   }
 }

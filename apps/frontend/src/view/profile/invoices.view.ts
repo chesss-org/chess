@@ -5,9 +5,8 @@ import { dollars, longDateTime } from '../../vm/format.util.ts';
 import { View } from '../base.view.ts';
 
 const COLUMNS: TableColumn[] = [
-  { key: 'id', label: 'ID', align: 'center' },
-  { key: 'topUpAmount', label: 'Top up amount', align: 'center' },
-  { key: 'date', label: 'date', align: 'center' },
+  { key: 'topUpAmount', label: 'Amount' },
+  { key: 'date', label: 'Date' },
 ];
 
 const cell = (row: TableRow, key: string) => {
@@ -25,12 +24,12 @@ export class AppInvoices extends View {
 
   render() {
     return html`<chess-table
-      empty="No invoices."
+      empty="No top-ups yet."
       .columns=${COLUMNS}
       .rows=${this.invoices}
       .cell=${cell}
     >
-      <h1 slot="top">Invoices</h1>
+      <h2 slot="top" class="text-2xl">Top-ups</h2>
     </chess-table>`;
   }
 }

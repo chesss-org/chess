@@ -26,7 +26,8 @@ export class ChessTable extends LitElement {
       flex-direction: column;
       gap: 1rem;
       box-sizing: border-box;
-      padding: 1rem;
+      /* The page reset (* in Tailwind preflight) overrides :host. */
+      padding: 1rem !important;
       overflow: auto;
       color: var(--color-foreground);
       background: var(--color-content1);

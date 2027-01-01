@@ -12,14 +12,14 @@ The route switch is in `app.view.ts`, navigation in `app.router.ts`.
 
 | Route | Element | What it does |
 | --- | --- | --- |
-| `/` | `app-lobby-page` -> `app-game-list`, `app-create-game` | lobby table (click to join), time/increment/bet sliders, W/B/Rand |
-| `/game` (creator, waits) or `/game?action=join\|rejoin&id=` | `app-game-page` -> `app-chat`, `app-board`, `app-side-panel` (`app-timers`) | emits `join`/`rejoin`, waits for `game:init-data` |
+| `/` | `app-lobby-page` -> `app-replay`, `app-create-game`, `app-game-list` | replay of a famous game, clock presets and sliders, bet, side; open games (click to join); openings |
+| `/game` (creator, waits) or `/game?action=join\|rejoin&id=` | `app-game-page` -> `app-board`, `app-side-panel` (`app-chat`, `app-clock`) | emits `join`/`rejoin`, waits for `game:init-data`, shows the result |
 | `/authorization` | `app-login-page` | login by email or name, Google OAuth button |
 | `/authorization/google?code=` | `app-google-callback-page` | OAuth callback -> login or complete signup |
 | `/authorization/signup` | `app-signup-page` | request verification code |
 | `/authorization/signup/confirm-code?email=&code=` | `app-confirm-code-page` | submit code (typed by the user; `code` in the URL is ignored) |
 | `/authorization/signup/complete-signup?email=` | `app-complete-signup-page` | choose name + password -> tokens |
-| `/authorization/signup/mail-sent` | inline | placeholder |
+| `/authorization/signup/mail-sent`, unknown address | inline `message()` | placeholder, 404 |
 | `/user` | `app-profile-page` -> `app-balance`, `app-change-name`, `app-games-table`, `app-invoices` | profile, W/L/D, balance + Stripe top-up, rename, games, invoices, logout |
 | `/user/payment?success=` | `app-payment-page` | Stripe redirect target |
 
@@ -46,9 +46,15 @@ src/view/
 - app.router.ts (route, navigate)
 - app.view.ts (AppShell)
 - base.view.ts (View)
+- critters.view.ts (critters)
+- message.view.ts (message)
+- mini-board.view.ts (AppMiniBoard)
 - navbar.view.ts (AppNavbar)
 - pending-game.view.ts (AppPendingGame)
+- side.util.ts (SIDE_NAMES, sideMark)
 src/view/auth/
+- auth-layout.view.ts (authLayout)
+- auth.pages.view.ts
 - complete-signup.page.ts (AppCompleteSignupPage)
 - confirm-code.page.ts (AppConfirmCodePage)
 - fields.util.ts (inputValue)
@@ -59,13 +65,17 @@ src/view/auth/
 src/view/game/
 - board.view.ts (AppBoard)
 - chat.view.ts (AppChat)
+- clock.view.ts (AppClock)
 - game.page.ts (AppGamePage)
+- result.view.ts (result)
 - side-panel.view.ts (AppSidePanel)
-- timers.view.ts (AppTimers)
+- table.view.ts
 src/view/lobby/
 - create-game.view.ts (AppCreateGame)
 - game-list.view.ts (AppGameList)
 - lobby.page.ts (AppLobbyPage)
+- openings.view.ts (openings)
+- replay.view.ts (AppReplay)
 src/view/payment/
 - payment.page.ts (AppPaymentPage)
 src/view/profile/
@@ -74,20 +84,22 @@ src/view/profile/
 - games-table.view.ts (AppGamesTable)
 - invoices.view.ts (AppInvoices)
 - profile.page.ts (AppProfilePage)
+- stats.view.ts (stats)
 src/vm/
 - app.vm.ts (AppDeps)
 - auth.vm.ts (AuthDeps)
 - format.util.ts (clock, money, dollars, dateTime, longDateTime, hoursMinutes, +1)
 - lobby.vm.ts (LobbyGame)
 - notifications.vm.ts (NoticeType, Notice)
-- profile.model.ts (Player, GameRow, InvoiceRow, Profile, toProfile, anonProfile)
+- profile.model.ts (Player, GameRow, InvoiceRow, Profile, avatarSeed, toProfile, +1)
 - profile.vm.ts (ProfileDeps)
+- replay.model.ts (ReplayPiece, Replay, position, moveLabel, OPERA_GAME, Opening, +1)
 - session.vm.ts (SessionDeps)
 src/vm/game/
 - board.vm.ts (Selection, Striked, Promotion)
 - chat.vm.ts
 - clock.vm.ts (TICK_MS, project)
-- game.vm.ts (DrawState, GameDeps)
+- game.vm.ts (DrawState, GameResult, GameDeps)
 - moves.model.ts (HighlightedCels)
 <!-- /map -->
 

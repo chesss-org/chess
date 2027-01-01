@@ -12,7 +12,8 @@ export class ChessLoader extends LitElement {
       justify-content: center;
       width: 5rem;
       height: 5rem;
-      margin: auto;
+      /* The page reset (* in Tailwind preflight) overrides :host. */
+      margin: auto !important;
     }
   `;
 

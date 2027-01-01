@@ -19,10 +19,12 @@ src/components/Card/
 - Card.ts (CardShadow, ChessCard)
 src/components/Chip/
 - Chip.ts (ChessChip)
+src/components/Critter/
+- Critter.ts (ChessCritter)
 src/components/Dropdown/
 - Dropdown.ts (DropdownContent, ChessDropdown)
 src/components/icons/
-- icons.ts (githubIcon, googleIcon)
+- icons.ts (invader, boltIcon, clockIcon, userIcon, logoutIcon, loginIcon, +12)
 src/components/Input/
 - Input.ts (InputSize, ChessInput)
 src/components/Loader/

@@ -22,6 +22,10 @@ const precompress = (): Plugin => ({
 
 export default defineConfig({
   plugins: [tailwindcss(), precompress()],
+  build: {
+    // An inlined font would load on every visit, also the Cyrillic one.
+    assetsInlineLimit: (path) => (path.endsWith('.woff2') ? false : undefined),
+  },
   optimizeDeps: {
     // CommonJS, so Vite has to pre-bundle it.
     include: ['@chess/contract'],

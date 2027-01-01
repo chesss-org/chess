@@ -4,6 +4,7 @@ import { define } from '../../define';
 export type DropdownContent = {
   href: string;
   name: string;
+  icon?: unknown;
   onclick?: () => void;
 };
 
@@ -22,8 +23,9 @@ export class ChessDropdown extends LitElement {
       box-sizing: border-box;
       display: inline-flex;
       align-items: center;
+      gap: 0.5rem;
       height: 2.5rem;
-      padding: 0 1rem;
+      padding: 0 0.75rem;
       cursor: pointer;
       font-size: var(--text-small);
       color: var(--color-foreground);
@@ -47,7 +49,9 @@ export class ChessDropdown extends LitElement {
       box-shadow: var(--shadow-medium);
     }
     a {
-      display: block;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
       padding: 0.375rem 0.5rem;
       font-size: var(--text-small);
       color: inherit;
@@ -95,7 +99,7 @@ export class ChessDropdown extends LitElement {
   render() {
     return html`
       <button class="trigger" part="trigger" popovertarget="menu">
-        ${this.label}
+        <slot name="start"></slot>${this.label}
       </button>
       <div id="menu" popover role="menu" @beforetoggle=${this.place}>
         ${this.contents.map(
@@ -104,7 +108,7 @@ export class ChessDropdown extends LitElement {
               role="menuitem"
               href=${item.href}
               @click=${(e: Event) => this.select(e, item)}
-              >${item.name}</a
+              >${item.icon}${item.name}</a
             >`,
         )}
       </div>

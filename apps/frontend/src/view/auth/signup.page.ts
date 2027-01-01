@@ -3,6 +3,7 @@ import { googleIcon } from '@chess/ui';
 import type { AuthVm } from '../../vm/auth.vm.ts';
 import { View } from '../base.view.ts';
 import { navigate } from '../app.router.ts';
+import { authLayout } from './auth-layout.view.ts';
 import { inputValue } from './fields.util.ts';
 import { signInWithGoogle } from './google-sign-in.util.ts';
 
@@ -25,31 +26,30 @@ export class AppSignupPage extends View {
   }
 
   render() {
-    return html`<div class="mt-10 flex justify-center">
-      <chess-card class="p-5">
-        <h2 slot="header" class="mb-5 text-2xl font-bold md:text-4xl">
-          Send confirmation link
-        </h2>
-        <div class="flex flex-col space-y-5">
-          <chess-input
-            placeholder="Email"
-            .value=${this.email}
-            @input=${(e: Event) => (this.email = inputValue(e))}
-          ></chess-input>
-          <chess-button color="primary" @click=${() => void this.verify()}
-            >Confirm email</chess-button
-          >
-          <hr class="border-divider" />
-          <chess-button
-            color="primary"
-            variant="ghost"
-            @click=${() => void signInWithGoogle(this.vm)}
-            ><span slot="start">${googleIcon}</span>Sign in with
-            Google</chess-button
-          >
-        </div>
-      </chess-card>
-    </div>`;
+    return authLayout(
+      'Create an account',
+      'We send a code to your email to check that it is yours.',
+      html`<div class="flex flex-col gap-4">
+        <chess-input
+          label="Email"
+          .value=${this.email}
+          @input=${(e: Event) => (this.email = inputValue(e))}
+        ></chess-input>
+        <chess-button
+          full-width
+          color="primary"
+          @click=${() => void this.verify()}
+          >Send the code</chess-button
+        >
+        <chess-button
+          full-width
+          variant="bordered"
+          @click=${() => void signInWithGoogle(this.vm)}
+          ><span slot="start">${googleIcon}</span>Continue with
+          Google</chess-button
+        >
+      </div>`,
+    );
   }
 }
 

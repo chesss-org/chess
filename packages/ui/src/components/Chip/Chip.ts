@@ -10,7 +10,8 @@ export class ChessChip extends LitElement {
       box-sizing: border-box;
       width: fit-content;
       height: 1.75rem;
-      padding: 0 0.5rem;
+      /* The page reset (* in Tailwind preflight) overrides :host. */
+      padding: 0 0.5rem !important;
       white-space: nowrap;
       font-size: var(--text-small);
       color: var(--color-default-foreground);

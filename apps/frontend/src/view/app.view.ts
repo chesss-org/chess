@@ -1,19 +1,32 @@
 import '@chess/ui';
+import { invader } from '@chess/ui';
 import { html } from 'lit';
+import { signal } from '@preact/signals-core';
 import { keyed } from 'lit/directives/keyed.js';
 import type { AppVm } from '../vm/app.vm.ts';
 import { View } from './base.view.ts';
-import { route } from './app.router.ts';
+import { navigate, route } from './app.router.ts';
+import { message } from './message.view.ts';
 import './navbar.view.ts';
 import './lobby/lobby.page.ts';
 import './game/game.page.ts';
-import './auth/login.page.ts';
-import './auth/google-callback.page.ts';
-import './auth/signup.page.ts';
-import './auth/confirm-code.page.ts';
-import './auth/complete-signup.page.ts';
-import './profile/profile.page.ts';
-import './payment/payment.page.ts';
+
+// Pages that few visits need load when opened, to keep the first load small (NFR-0001).
+// The game page does not: it must already listen when the opponent joins.
+const lazy = (load: () => Promise<unknown>) => {
+  const loaded = signal(false);
+  return (page: unknown) => {
+    if (loaded.value) return page;
+    void load().then(() => (loaded.value = true));
+    return html`<chess-loader></chess-loader>`;
+  };
+};
+const auth = lazy(() => import('./auth/auth.pages.view.ts'));
+const profile = lazy(() => import('./profile/profile.page.ts'));
+const payment = lazy(() => import('./payment/payment.page.ts'));
+
+// After a deploy the old chunks are gone, so an open tab needs the new version.
+window.addEventListener('vite:preloadError', () => window.location.reload());
 
 export class AppShell extends View {
   static properties = { vm: { attribute: false } };
@@ -24,15 +37,16 @@ export class AppShell extends View {
     if (!vm?.session.ready.value) return html`<chess-loader></chess-loader>`;
     const connection = vm.session.connection.value;
     if (connection.state === 'failed') {
-      return html`<div
-        class="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-4 text-center"
-      >
-        <p class="text-lg font-semibold">Connection lost</p>
-        <p class="text-default-500">${connection.error}</p>
-        <chess-button color="primary" @click=${() => vm.session.retry()}
+      return message({
+        icon: html`<div class="text-danger">${invader}</div>`,
+        title: 'Connection lost',
+        text: connection.error,
+        action: html`<chess-button
+          color="primary"
+          @click=${() => vm.session.retry()}
           >Retry</chess-button
-        >
-      </div>`;
+        >`,
+      });
     }
     return html`
       <chess-notification-stack
@@ -59,39 +73,58 @@ export class AppShell extends View {
           ></app-game-page>`,
         );
       case '/authorization':
-        return html`<app-login-page .vm=${vm.auth}></app-login-page>`;
+        return auth(html`<app-login-page .vm=${vm.auth}></app-login-page>`);
       case '/authorization/google':
-        return keyed(
-          url.search,
-          html`<app-google-callback-page
-            .vm=${vm.auth}
-            .code=${q.get('code')}
-          ></app-google-callback-page>`,
+        return auth(
+          keyed(
+            url.search,
+            html`<app-google-callback-page
+              .vm=${vm.auth}
+              .code=${q.get('code')}
+            ></app-google-callback-page>`,
+          ),
         );
       case '/authorization/signup':
-        return html`<app-signup-page .vm=${vm.auth}></app-signup-page>`;
+        return auth(html`<app-signup-page .vm=${vm.auth}></app-signup-page>`);
       case '/authorization/signup/confirm-code':
-        return html`<app-confirm-code-page
-          .vm=${vm.auth}
-          .email=${q.get('email') ?? ''}
-        ></app-confirm-code-page>`;
+        return auth(
+          html`<app-confirm-code-page
+            .vm=${vm.auth}
+            .email=${q.get('email') ?? ''}
+          ></app-confirm-code-page>`,
+        );
       case '/authorization/signup/complete-signup':
-        return html`<app-complete-signup-page
-          .vm=${vm.auth}
-          .email=${q.get('email') ?? ''}
-        ></app-complete-signup-page>`;
+        return auth(
+          html`<app-complete-signup-page
+            .vm=${vm.auth}
+            .email=${q.get('email') ?? ''}
+          ></app-complete-signup-page>`,
+        );
       case '/authorization/signup/mail-sent':
-        return html`<div>Email sent</div>`;
+        return message({
+          icon: html`<div class="text-primary">${invader}</div>`,
+          title: 'Email sent',
+          text: 'Open it to go on.',
+        });
       case '/user':
-        return html`<app-profile-page .vm=${vm}></app-profile-page>`;
+        return profile(html`<app-profile-page .vm=${vm}></app-profile-page>`);
       case '/user/payment':
-        return html`<app-payment-page
-          .success=${q.get('success') === 'true'}
-        ></app-payment-page>`;
+        return payment(
+          html`<app-payment-page
+            .success=${q.get('success') === 'true'}
+          ></app-payment-page>`,
+        );
       default:
-        return html`<p class="p-10 text-center">
-          404 | This page could not be found.
-        </p>`;
+        return message({
+          icon: html`<div class="text-primary">${invader}</div>`,
+          title: 'Off the board',
+          text: 'There is no page at this address.',
+          action: html`<chess-button
+            color="primary"
+            @click=${() => navigate('/')}
+            >Go to the lobby</chess-button
+          >`,
+        });
     }
   }
 }

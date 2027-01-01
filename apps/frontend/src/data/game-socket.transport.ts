@@ -62,7 +62,9 @@ export class GameSocket implements GameChannel {
     event: E,
     ...args: Parameters<ClientEvents[E]>
   ) {
-    (this.#socket.volatile as unknown as Socket).emit(event, ...args);
+    // Not volatile: that also drops the second of two events sent in one tick.
+    if (!this.#socket.connected) return;
+    (this.#socket as unknown as Socket).emit(event, ...args);
   }
 
   onConnect(handler: () => void) {

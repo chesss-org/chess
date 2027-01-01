@@ -1,10 +1,12 @@
 import { LitElement, css, html } from 'lit';
 import { define } from '../../define';
+import '../Critter/Critter';
 
 export class ChessUser extends LitElement {
   static properties = {
     name: {},
     description: {},
+    seed: {},
   };
 
   static styles = css`
@@ -13,18 +15,6 @@ export class ChessUser extends LitElement {
       align-items: center;
       gap: 0.5rem;
       min-width: 9rem;
-    }
-    .avatar {
-      display: flex;
-      flex: none;
-      align-items: center;
-      justify-content: center;
-      width: 2.5rem;
-      height: 2.5rem;
-      font-size: var(--text-small);
-      color: var(--color-default-foreground);
-      background: var(--color-default);
-      border-radius: 9999px;
     }
     .text {
       display: flex;
@@ -42,18 +32,19 @@ export class ChessUser extends LitElement {
 
   declare name: string;
   declare description: string;
+  // Picks the avatar when the name is not unique or not the real one.
+  declare seed: string;
 
   constructor() {
     super();
     this.name = '';
     this.description = '';
+    this.seed = '';
   }
 
   render() {
     return html`
-      <span class="avatar" aria-hidden="true">
-        ${this.name.slice(0, 1).toUpperCase()}
-      </span>
+      <chess-critter seed=${this.seed || this.name}></chess-critter>
       <span class="text">
         <span class="name">${this.name}</span>
         ${

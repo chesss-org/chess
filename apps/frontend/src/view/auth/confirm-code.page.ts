@@ -2,6 +2,7 @@ import { html } from 'lit';
 import type { AuthVm } from '../../vm/auth.vm.ts';
 import { View } from '../base.view.ts';
 import { navigate } from '../app.router.ts';
+import { authLayout } from './auth-layout.view.ts';
 import { inputValue } from './fields.util.ts';
 
 export class AppConfirmCodePage extends View {
@@ -26,32 +27,23 @@ export class AppConfirmCodePage extends View {
   }
 
   render() {
-    return html`<div
-      class="relative mt-40 flex flex-1 flex-col items-center justify-center px-10"
-    >
-      <div class="flex max-w-md flex-1 flex-col justify-center space-y-5">
-        <div class="flex flex-col space-y-2 text-center">
-          <h2 class="text-2xl font-bold md:text-3xl">Confirm code</h2>
-        </div>
-        <div class="flex max-w-md flex-col space-y-5">
-          <chess-input
-            placeholder="Code"
-            size="sm"
-            .value=${this.code}
-            @input=${(e: Event) => (this.code = inputValue(e))}
-          ></chess-input>
-          <chess-button
-            variant="ghost"
-            color="primary"
-            @click=${() => void this.verify()}
-            >Confirm email address</chess-button
-          >
-          <div class="flex items-center justify-center">
-            <span class="w-full border border-black"></span>
-          </div>
-        </div>
-      </div>
-    </div>`;
+    return authLayout(
+      'Check your email',
+      `Enter the code we sent to ${this.email || 'you'}.`,
+      html`<div class="flex flex-col gap-4">
+        <chess-input
+          label="Code"
+          .value=${this.code}
+          @input=${(e: Event) => (this.code = inputValue(e))}
+        ></chess-input>
+        <chess-button
+          full-width
+          color="primary"
+          @click=${() => void this.verify()}
+          >Confirm email</chess-button
+        >
+      </div>`,
+    );
   }
 }
 

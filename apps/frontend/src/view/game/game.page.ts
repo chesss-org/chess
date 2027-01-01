@@ -1,10 +1,10 @@
 import { html } from 'lit';
+import { invader } from '@chess/ui';
 import type { AppVm } from '../../vm/app.vm.ts';
 import type { GameVm } from '../../vm/game/game.vm.ts';
 import { View } from '../base.view.ts';
-import './board.view.ts';
-import './chat.view.ts';
-import './side-panel.view.ts';
+import { result } from './result.view.ts';
+import { message } from '../message.view.ts';
 
 export class AppGamePage extends View {
   static properties = {
@@ -19,6 +19,8 @@ export class AppGamePage extends View {
 
   connectedCallback() {
     super.connectedCallback();
+    // Only the views load late. The view model listens from the start, so no event is missed.
+    void import('./table.view.ts');
     this.#game = this.vm.game();
     this.#game.enter(this.action, this.gameId);
   }
@@ -32,20 +34,36 @@ export class AppGamePage extends View {
   render() {
     const game = this.#game;
     const config = game?.config.value;
-    return html`<div class="flex h-[calc(100vh-64px)] flex-col justify-center">
-      <div class="flex w-full items-center justify-center">
-        ${
-          game && config
-            ? html`<app-chat class="self-stretch" .vm=${game.chat}></app-chat>
-                <app-board .vm=${game.board} .side=${config.side}></app-board>
-                <app-side-panel
-                  class="self-stretch"
-                  .vm=${game}
-                ></app-side-panel>`
-            : html`<chess-loader></chess-loader>`
-        }
+    if (!game || !config) return this.waiting();
+    const end = game.result.value;
+    return html`<main
+      class="mx-auto flex w-full max-w-6xl flex-col items-center justify-center gap-4 px-4 py-6 lg:flex-row lg:items-stretch"
+    >
+      <div class="relative">
+        <app-board .vm=${game.board} .side=${config.side}></app-board>
+        ${end ? result(end) : null}
       </div>
+      <app-side-panel
+        class="w-full max-w-160 lg:max-w-96"
+        .vm=${game}
+        .profile=${this.vm.session.profile.value}
+      ></app-side-panel>
+    </main>`;
+  }
+
+  private waiting() {
+    const icon = html`<div
+      class="animate-bounce text-primary motion-reduce:animate-none"
+    >
+      ${invader}
     </div>`;
+    return this.action
+      ? message({ icon, title: 'Setting up the board', text: 'One moment.' })
+      : message({
+          icon,
+          title: 'Waiting for an opponent',
+          text: 'Your game is in the lobby. Keep this page open: the board appears when someone joins.',
+        });
   }
 }
 

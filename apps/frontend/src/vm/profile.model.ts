@@ -35,6 +35,10 @@ export type Profile = {
   invoices: InvoiceRow[];
 };
 
+// Anonymous players share one name, so their avatar comes from the id.
+export const avatarSeed = ({ isAuthorized, name, userId }: Profile) =>
+  isAuthorized ? name : String(userId);
+
 const fromUserGame = (g: UserGameItem): GameRow => ({
   id: g.id,
   date: g.date,

@@ -1,7 +1,10 @@
 import { html } from 'lit';
 import type { AppVm } from '../../vm/app.vm.ts';
 import { fromNow } from '../../vm/format.util.ts';
+import { avatarSeed, type Profile } from '../../vm/profile.model.ts';
 import { View } from '../base.view.ts';
+import { navigate } from '../app.router.ts';
+import { stats } from './stats.view.ts';
 import './games-table.view.ts';
 import './invoices.view.ts';
 import './balance.view.ts';
@@ -15,76 +18,68 @@ export class AppProfilePage extends View {
     const profile = this.vm.session.profile.value;
     if (!profile) return html`<chess-loader></chess-loader>`;
     const authorized = profile.isAuthorized;
-    return html`<div class="mt-5 flex justify-center p-9">
-      <chess-card class="mr-4 h-fit">
-        <div slot="header" class="flex flex-col items-start">
-          <h1>${profile.name}</h1>
-          ${
-            authorized
-              ? html`<h5 class="text-xs">
-                  Become player ${fromNow(profile.createdAt)}
-                </h5>`
-              : null
-          }
+    return html`<main
+      class="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] items-start gap-6 px-6 py-8 lg:grid-cols-[20rem_minmax(0,1fr)]"
+    >
+      <chess-card>
+        <div class="flex flex-col gap-5">
+          <div class="flex items-center gap-4">
+            <chess-critter
+              class="size-20"
+              seed=${avatarSeed(profile)}
+            ></chess-critter>
+            <div class="min-w-0">
+              <h1 class="truncate text-3xl">${profile.name}</h1>
+              <p class="text-sm text-default-500">
+                ${
+                  authorized
+                    ? `Joined ${fromNow(profile.createdAt)}`
+                    : 'Games are kept only in this browser'
+                }
+              </p>
+            </div>
+          </div>
+          <div>${stats(profile)}</div>
+          ${authorized ? this.account(profile) : this.logIn()}
         </div>
-        ${
-          authorized
-            ? null
-            : html`<h3 class="text-xs font-semibold">
-                Authorize first to see Rating
-              </h3>`
-        }
-        <div
-          class="mt-4 mb-4 flex h-full flex-col space-y-2 xl:flex-row xl:space-y-0"
-        >
-          <chess-chip class="mr-1">Wins: ${profile.wins}</chess-chip>
-          <chess-chip class="mr-1">Looses: ${profile.looses}</chess-chip>
-          <chess-chip>Draws: ${profile.draws}</chess-chip>
-        </div>
-        ${
-          authorized
-            ? html`<app-balance
-                .vm=${this.vm.profile}
-                .profile=${profile}
-              ></app-balance>`
-            : null
-        }
-        ${
-          authorized
-            ? html`<div
-                slot="footer"
-                class="flex w-full flex-col place-items-stretch justify-between"
-              >
-                <app-change-name
-                  .vm=${this.vm.profile}
-                  .name=${profile.name}
-                ></app-change-name>
-                <chess-button
-                  class="mt-1"
-                  size="sm"
-                  full-width
-                  @click=${() => void this.vm.session.signOut()}
-                  >Logout</chess-button
-                >
-              </div>`
-            : null
-        }
       </chess-card>
-      <div class="w-3/4 2xl:flex">
-        <app-games-table
-          class="2xl:flex-1"
-          .profile=${profile}
-        ></app-games-table>
+      <div class="flex flex-col gap-6">
+        <app-games-table .profile=${profile}></app-games-table>
         ${
           authorized
-            ? html`<app-invoices
-                class="mt-5 block 2xl:mt-0 2xl:ml-4 2xl:flex-1"
-                .invoices=${profile.invoices}
-              ></app-invoices>`
+            ? html`<app-invoices .invoices=${profile.invoices}></app-invoices>`
             : null
         }
       </div>
-    </div>`;
+    </main>`;
+  }
+
+  private logIn() {
+    return html`<chess-button
+      full-width
+      color="primary"
+      @click=${() => navigate('/authorization')}
+      >Log in to keep them</chess-button
+    >`;
+  }
+
+  private account(profile: Profile) {
+    return html`<app-balance
+        .vm=${this.vm.profile}
+        .profile=${profile}
+      ></app-balance>
+      <div>
+        <app-change-name
+          .vm=${this.vm.profile}
+          .name=${profile.name}
+        ></app-change-name>
+        <chess-button
+          size="sm"
+          full-width
+          @click=${() => void this.vm.session.signOut()}
+          >Log out</chess-button
+        >
+      </div>`;
   }
 }
 

@@ -1,4 +1,5 @@
 import { html } from 'lit';
+import { coinsIcon } from '@chess/ui';
 import type { Profile } from '../../vm/profile.model.ts';
 import type { ProfileVm } from '../../vm/profile.vm.ts';
 import { money } from '../../vm/format.util.ts';
@@ -18,20 +19,16 @@ export class AppBalance extends View {
   }
 
   render() {
-    return html`<div class="mb-4">
-      <div class="mb-2 flex">
-        <div class="mr-3 flex flex-col justify-between">
-          <h1 class="text-green-500">Income:</h1>
-          <h1 class="mb-1 text-yellow-500">Balance:</h1>
-        </div>
-        <div class="mr-3 flex flex-col justify-between">
-          <chess-chip class="mb-1"
-            >${money(this.profile.winningBalance)}</chess-chip
-          >
-          <chess-chip class="mt-1">${money(this.profile.balance)}</chess-chip>
-        </div>
+    const { balance, winningBalance } = this.profile;
+    return html`<div class="rounded-medium bg-default-100 p-3">
+      <div class="flex items-center gap-2 text-sm text-default-500">
+        ${coinsIcon} Balance
       </div>
-      <chess-button size="sm" full-width @click=${() => void this.topUp()}
+      <div class="font-display text-3xl text-warning">${money(balance)}</div>
+      <div class="mb-3 text-sm text-default-500">
+        Won in bets: ${money(winningBalance)}
+      </div>
+      <chess-button full-width color="primary" @click=${() => void this.topUp()}
         >Top up</chess-button
       >
     </div>`;
