@@ -1,78 +1,111 @@
 import { html } from 'lit';
-import type { Figure, Side } from '@chess/contract';
+import { flagIcon, plusIcon } from '@chess/ui';
+import type { Side } from '@chess/contract';
 import type { GameVm } from '../../vm/game/game.vm.ts';
+import { avatarSeed, type Profile } from '../../vm/profile.model.ts';
 import { View } from '../base.view.ts';
-import './timers.view.ts';
-
-const striked = (figures: Figure[], side: Side) =>
-  html`<div class="flex flex-wrap">
-    ${figures.map(
-      (f) =>
-        html`<div
-          class="h-7 w-7 bg-cover bg-center ${f.replace(/\d+/, '')} ${side}"
-        ></div>`,
-    )}
-  </div>`;
+import './chat.view.ts';
+import './clock.view.ts';
 
 export class AppSidePanel extends View {
-  static properties = { vm: { attribute: false } };
+  static properties = {
+    vm: { attribute: false },
+    profile: { attribute: false },
+  };
   declare vm: GameVm;
+  declare profile: Profile | null;
+
+  // The pieces that this player has taken belong to the other side.
+  private taken(by: Side) {
+    const side = by === 'w' ? 'b' : 'w';
+    return html`<div
+      class="flex h-6 w-fit max-w-full flex-wrap overflow-hidden rounded-small bg-board-dark"
+    >
+      ${this.vm.board.striked.value[side].map(
+        (figure) =>
+          html`<div
+            class="figure -mr-1.5 size-6 last:mr-0 ${figure.replace(/\d+/, '')} ${side}"
+          ></div>`,
+      )}
+    </div>`;
+  }
 
   private draw() {
     const vm = this.vm;
     switch (vm.draw.value) {
       case 'waiting':
-        return html`<chess-button size="sm">Waiting...</chess-button>`;
+        return html`<chess-button size="sm" disabled
+          >Draw offered</chess-button
+        >`;
       case 'incoming':
-        return html`<chess-button size="sm" @click=${() => vm.acceptDraw()}
+        return html`<chess-button
+            size="sm"
+            color="success"
+            @click=${() => vm.acceptDraw()}
             >Accept draw</chess-button
           ><chess-button size="sm" @click=${() => vm.rejectDraw()}
             >Reject</chess-button
           >`;
       default:
         return html`<chess-button size="sm" @click=${() => vm.proposeDraw()}
-          >Draw</chess-button
+          >Offer draw</chess-button
         >`;
     }
   }
 
+  private player(side: Side, name: string, seed: string, status: unknown) {
+    return html`<div
+      class="flex items-center gap-3 rounded-large bg-content1 p-3"
+    >
+      <chess-critter seed=${seed}></chess-critter>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2">
+          <span class="truncate">${name}</span>${status}
+        </div>
+        ${this.taken(side)}
+      </div>
+      <app-clock .vm=${this.vm.clock} .side=${side}></app-clock>
+    </div>`;
+  }
+
   render() {
-    const vm = this.vm;
+    const { vm, profile } = this;
     const side = vm.side.value;
     const online = vm.opponentOnline.value;
-    const { w, b } = vm.board.striked.value;
-    const light = '[&::part(body)]:bg-slate-100';
-    return html`<div class="ml-3 flex h-full flex-col">
-      <chess-card class="mb-3">
-        <div class="flex items-center justify-center">
-          <h5 class="mr-2">Anonymous</h5>
-          <chess-chip>
-            <div
-              slot="start"
-              class="mr-1 h-4 w-4 rounded-full ${
-                online ? 'bg-blue-500' : 'bg-red-500'
-              }"
-            ></div>
-            ${online ? 'Online' : 'User offline'}
-          </chess-chip>
-        </div>
-      </chess-card>
-      <chess-card class="mb-3 ${side === 'b' ? light : ''}">
-        ${side === 'w' ? striked(w, 'w') : striked(b, 'b')}
-      </chess-card>
-      <chess-card class="mb-3 flex flex-col">
-        <app-timers .vm=${vm.clock} .side=${side}></app-timers>
-        <chess-button-group>
-          <chess-button size="sm" @click=${() => vm.surrender()}
-            >Surrender</chess-button
-          >
-          ${this.draw()}
-          <chess-button size="sm">Revert</chess-button>
-        </chess-button-group>
-      </chess-card>
-      <chess-card class=${side === 'w' ? light : ''}>
-        ${side === 'w' ? striked(b, 'b') : striked(w, 'w')}
-      </chess-card>
+    const status = html`<span
+      class="text-xs ${online ? 'text-success' : 'text-danger'}"
+      >${online ? 'online' : 'offline'}</span
+    >`;
+    return html`<div class="flex h-full flex-col gap-3">
+      ${this.player(
+        side === 'w' ? 'b' : 'w',
+        'Opponent',
+        `opponent ${vm.config.value?.gameId}`,
+        status,
+      )}
+      <app-chat
+        class="flex min-h-60 flex-1 lg:min-h-0"
+        .vm=${vm.chat}
+      ></app-chat>
+      ${
+        vm.result.value
+          ? null
+          : html`<div class="flex flex-wrap gap-2">
+              <chess-button size="sm" @click=${() => vm.surrender()}
+                ><span slot="start">${flagIcon}</span>Surrender</chess-button
+              >
+              ${this.draw()}
+              <chess-button size="sm" @click=${() => vm.clock.addTime()}
+                ><span slot="start">${plusIcon}</span>Give time</chess-button
+              >
+            </div>`
+      }
+      ${this.player(
+        side,
+        profile?.name ?? 'You',
+        profile ? avatarSeed(profile) : '',
+        html`<span class="text-xs text-default-500">you</span>`,
+      )}
     </div>`;
   }
 }

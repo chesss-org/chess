@@ -1,0 +1,20 @@
+/*
+ * Handjet for headings and numbers. Text stays in the system font: a second font is 7 KB, more than NFR-0001 leaves.
+ * The Latin file holds printable ASCII and a few signs. Made from @fontsource/handjet 700 with:
+ * pyftsubset <latin file> --unicodes='U+20-7E,U+B7,U+D7,U+2013,U+2014,U+2019,U+2026' --layout-features=kern,tnum --flavor=woff2
+ * The Cyrillic file is for player names and loads only when a page shows one.
+ */
+@font-face {
+  font-family: 'Handjet';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/handjet-latin.woff2') format('woff2');
+  unicode-range: U+20-7E, U+B7, U+D7, U+2013, U+2014, U+2019, U+2026;
+}
+@font-face {
+  font-family: 'Handjet';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/handjet-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}

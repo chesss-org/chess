@@ -1,5 +1,5 @@
-import { computed, signal } from '@preact/signals-core';
-import { Emit, Game, type ClockState } from '@chess/contract';
+import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
+import { Emit, Game, type ClockState, type Side } from '@chess/contract';
 import type { GameChannel } from '../../data/game-socket.transport.ts';
 import { clock as formatClock } from '../format.util.ts';
 
@@ -22,10 +22,13 @@ export class ClockVm {
   #anchor: Anchor;
   #w = signal(0);
   #b = signal(0);
+  #running = signal<Side | null>(null);
   #off: (() => void)[];
   #timer: ReturnType<typeof setInterval>;
   readonly w = computed(() => formatClock(this.#w.value));
   readonly b = computed(() => formatClock(this.#b.value));
+
+  readonly running: ReadonlySignal<Side | null> = this.#running;
 
   constructor(
     channel: GameChannel,
@@ -61,10 +64,12 @@ export class ClockVm {
   apply(clock?: ClockState) {
     if (!clock || clock.serverNow < this.#anchor.clock.serverNow) return;
     this.#anchor = { clock, receivedAt: this.#now() };
+    this.#running.value = clock.running;
     this.tick();
   }
 
   stop() {
+    this.#running.value = null;
     const now = this.#now();
     this.#anchor = {
       clock: {

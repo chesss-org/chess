@@ -4,6 +4,7 @@ import {
   Game,
   Lobby,
   type CreateGame,
+  type GameConfig,
   type GameData,
 } from '@chess/contract';
 import type { GameChannel } from '../data/game-socket.transport.ts';
@@ -11,17 +12,21 @@ import type { GameChannel } from '../data/game-socket.transport.ts';
 export type LobbyGame = {
   id: number;
   opponent: string;
+  opponentId: number;
   time: number;
   inc: number;
-  sidepick: string;
+  sidepick: GameConfig['side'];
+  bet: number;
 };
 
 const toLobbyGame = (g: GameData): LobbyGame => ({
   id: g.id,
   opponent: g.players[0]?.name ?? '',
-  time: Math.floor(g.config.time / (1000 * 60)),
+  opponentId: g.players[0]?.userId ?? 0,
+  time: g.config.time / (1000 * 60),
   inc: Math.floor(g.config.timeIncrement / 1000),
   sidepick: g.config.side,
+  bet: g.config.bet,
 });
 
 export class LobbyVm {

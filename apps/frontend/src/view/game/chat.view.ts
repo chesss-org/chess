@@ -1,5 +1,5 @@
 import { html } from 'lit';
-import type { ChessInput } from '@chess/ui';
+import { messageIcon, type ChessInput } from '@chess/ui';
 import type { ChatVm } from '../../vm/game/chat.vm.ts';
 import { hoursMinutes } from '../../vm/format.util.ts';
 import { View } from '../base.view.ts';
@@ -23,40 +23,34 @@ export class AppChat extends View {
   }
 
   render() {
-    return html`<chess-card
-      class="h-full w-80 max-w-80 min-w-5 [--chess-radius:var(--radius-large)_0_0_var(--radius-large)] [&::part(footer)]:p-0"
-    >
-      <div class="flex w-full flex-col">
-        ${this.vm.messages.value.map(
-          (m) =>
-            html`<div class="mb-3 flex w-full justify-between">
-              <div class="w-5/6 items-center">
-                <h5 class="text-lg font-bold text-zinc-400">
-                  ${m.author.name}
-                </h5>
-                <p class="text-sm">${m.text}</p>
-              </div>
-              <h4 class="text-sm font-bold text-zinc-400">
-                ${hoursMinutes(m.date)}
-              </h4>
-            </div>`,
-        )}
-      </div>
-      <div slot="footer" class="flex w-full flex-col">
+    const messages = this.vm.messages.value;
+    return html`<chess-card class="w-full [&::part(footer)]:p-2">
+      ${
+        messages.length === 0
+          ? html`<p
+              class="m-auto flex flex-col items-center gap-2 text-sm text-default-500"
+            >
+              ${messageIcon} Say hello to your opponent.
+            </p>`
+          : messages.map(
+              (m) =>
+                html`<div class="mb-3">
+                  <div class="flex justify-between text-xs text-default-500">
+                    <span>${m.author.name}</span>
+                    <span>${hoursMinutes(m.date)}</span>
+                  </div>
+                  <p class="text-sm break-words">${m.text}</p>
+                </div>`,
+            )
+      }
+      <div slot="footer" class="flex w-full gap-2">
         <chess-input
-          class="[--chess-radius:0]"
-          size="sm"
           placeholder="Message"
           .value=${this.text}
           @input=${(e: Event) => (this.text = (e.target as ChessInput).value)}
           @keydown=${(e: KeyboardEvent) => e.key === 'Enter' && this.send()}
         ></chess-input>
-        <chess-button
-          class="[--chess-radius:0]"
-          full-width
-          @click=${() => this.send()}
-          >Send message</chess-button
-        >
+        <chess-button @click=${() => this.send()}>Send</chess-button>
       </div>
     </chess-card>`;
   }

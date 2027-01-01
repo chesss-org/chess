@@ -32,4 +32,24 @@ export {
   type TableRow,
 } from './components/Table/Table';
 export { ChessUser } from './components/User/User';
-export { githubIcon, googleIcon } from './components/icons/icons';
+export { ChessCritter } from './components/Critter/Critter';
+export {
+  invader,
+  boltIcon,
+  clockIcon,
+  userIcon,
+  logoutIcon,
+  loginIcon,
+  coinsIcon,
+  trophyIcon,
+  flagIcon,
+  messageIcon,
+  plusIcon,
+  closeIcon,
+  gamepadIcon,
+  hourglassIcon,
+  arrowRightIcon,
+  checkIcon,
+  githubIcon,
+  googleIcon,
+} from './components/icons/icons';
