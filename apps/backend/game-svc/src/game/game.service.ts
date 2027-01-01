@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -21,6 +22,7 @@ import {
   GameWithWinner,
   DrawGame,
   Cell,
+  Rematch,
 } from '../domain/game/entities/game';
 import {
   GameRepository,
@@ -69,14 +71,19 @@ export class GameService {
   public async createGame(
     player: Client,
     config: CreateGameDto,
+    rematch: Rematch | null = null,
   ): Promise<Game> {
+    // Opening a link must not cost money.
+    if (config.private && config.bet > 0) {
+      throw new BadRequestException('A private game cannot have a bet');
+    }
     const current = await this.repo.findUserGame(player.userId);
     if (current?.isActive) {
       throw new ConflictException('You are already in game');
     }
     await this.cancelLobbyGameOf(player.userId);
 
-    const newGame = new Game(player, config, await this.repo.nextId());
+    const newGame = new Game(player, config, await this.repo.nextId(), rematch);
     await this.repo.create(newGame);
     this.metrics.gameCreated(newGame);
     this.publisher.publish(newGame, newGame.pullEvents());
@@ -99,6 +106,25 @@ export class GameService {
       g.start();
     });
     return game;
+  }
+
+  // The first player offers a game with swapped sides, the second one starts it.
+  public async rematch(gameId: number, player: Client): Promise<void> {
+    const finished = await this.findGameById(gameId);
+    if (finished.status !== 'ended') {
+      throw new ConflictException('Game is not over');
+    }
+    const opponent = finished.opponentOf(player.userId);
+    const offer = await this.repo.findUserGame(opponent.userId);
+    if (offer?.status === 'lobby' && offer.rematch?.gameId === gameId) {
+      await this.connectToGame(player, offer.id);
+      return;
+    }
+    await this.createGame(
+      player,
+      { ...finished.config, side: opponent.side, bet: 0, private: true },
+      { gameId, opponentId: opponent.userId },
+    );
   }
 
   public async removeInitedGamesBy(player: Client): Promise<void> {

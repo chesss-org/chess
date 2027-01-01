@@ -230,6 +230,24 @@ describe('core <-> game-svc over gRPC (integration, Redis)', () => {
     });
   });
 
+  it('should carry a private game and a rematch', async () => {
+    const config = { ...generateConfig('w', 0), private: true };
+    const { id, matchId } = await games.createGame(white, config);
+    expect(await views.lobby()).toEqual([]);
+    expect(await views.invite(id)).toStrictEqual({
+      gameId: id,
+      key: matchId,
+      creatorId: 1,
+    });
+
+    await games.joinGame(black, id);
+    await games.surrender(black, id);
+    await games.rematch(white, id);
+    await games.rematch(black, id);
+
+    expect((await games.pendingGame(white)).initData.side).toBe('b');
+  });
+
   it('should keep false and empty values on the wire', async () => {
     const anon = generateClient(false, 50);
     const { id } = await games.createGame(anon, generateConfig('b', 0));

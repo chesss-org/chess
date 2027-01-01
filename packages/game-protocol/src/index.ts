@@ -8,7 +8,7 @@ export type {
 export * from './dto';
 export { playedMoves } from './played-move';
 export type { StoredMove } from './played-move';
-export type { LobbyView, UserView } from './views';
+export type { InviteView, LobbyView, UserView } from './views';
 export {
   isWatchRoom,
   lobbyRoom,

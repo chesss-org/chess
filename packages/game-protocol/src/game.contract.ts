@@ -29,6 +29,7 @@ export type GameCommands = {
   acceptDraw: Command<InGame, null>;
   rejectDraw: Command<InGame, null>;
   addTime: Command<InGame, null>;
+  rematch: Command<InGame, null>;
   watch: Command<{ gameId: number }, WatchState>;
 };
 

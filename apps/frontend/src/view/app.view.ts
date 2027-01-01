@@ -73,6 +73,7 @@ export class AppShell extends View {
             .vm=${vm}
             .action=${q.get('action')}
             .gameId=${q.get('id')}
+            .key=${q.get('key')}
           ></app-game-page>`,
         );
       case '/watch':

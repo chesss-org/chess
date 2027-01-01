@@ -73,6 +73,8 @@ export type GameConfig = {
   time: number;
   timeIncrement: number;
   bet: number;
+  // Not shown in the lobby. Has no bet.
+  private?: boolean;
 };
 
 export type PlayerInfo = {
@@ -130,10 +132,30 @@ export type CreateGame = {
   time: number;
   timeIncrement: number;
   bet: number;
+  private?: boolean;
 };
 
 export type ConnectToGame = {
   gameId: number;
+  // From an invite link.
+  key?: string;
+};
+
+export type GameInvite = {
+  gameId: number;
+  key: string;
+};
+
+export type JoinRefusal = {
+  gameId: number;
+  message: string;
+};
+
+export type RematchOffer = {
+  // The finished game.
+  gameId: number;
+  // False when the opponent takes the offer back.
+  offered: boolean;
 };
 
 export type GameRef = {
@@ -238,6 +260,9 @@ export type ServerToClientEvents = {
   [Game.end]: (payload: GameEndPayload) => void;
   [Game.playerDiconnected]: (payload: OpponentPresence) => void;
   [Game.playerReconected]: (payload: OpponentPresence) => void;
+  [Game.invite]: (invite: GameInvite) => void;
+  [Game.joinRefused]: (refusal: JoinRefusal) => void;
+  [Game.rematch]: (offer: RematchOffer) => void;
 };
 
 export type ClientToServerEvents = {
@@ -252,6 +277,8 @@ export type ClientToServerEvents = {
   [Emit.drawReject]: (payload: GameRef) => void;
   [Emit.drawAccept]: (payload: GameRef) => void;
   [Emit.leave]: () => void;
+  [Emit.cancel]: () => void;
+  [Emit.rematch]: (payload: GameRef) => void;
   [Emit.lobbySubscribe]: () => void;
   [Emit.lobbyUnsubscribe]: () => void;
   [Emit.watch]: (payload: GameRef) => void;

@@ -1,6 +1,9 @@
 import Redis from 'ioredis';
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { GameRepository } from '../../src/infrastructure/game/game.repository';
+import {
+  GameRepository,
+  PRIVATE_LOBBY_TTL_SECONDS,
+} from '../../src/infrastructure/game/game.repository';
 import { GameEnd } from '@chess/contract';
 import { Game } from '../../src/domain/game/entities/game';
 import { RedisKeys } from '@chess/backend-kit/redis';
@@ -90,6 +93,34 @@ describe('GameRepository (integration, Redis)', () => {
     expect(await repo.dueDeadlines(game.deadline() - 1)).toEqual([]);
     expect((await repo.findUserGame(2)).id).toBe(game.id);
     expect(await repo.counts()).toStrictEqual({ active: 1, lobby: 0 });
+  });
+
+  it('should keep a private game out of the lists and drop its link when it starts', async () => {
+    const config = { ...generateConfig('w', 0), private: true };
+    const game = new Game(generateClient(true, 1), config, await repo.nextId());
+    await repo.create(game);
+    expect(await redis.hlen(RedisKeys.lobbyView)).toBe(0);
+    expect(await repo.lobbyIds()).toEqual([]);
+    expect(
+      JSON.parse(await redis.get(RedisKeys.inviteView(game.id))),
+    ).toStrictEqual({ gameId: game.id, key: game.matchId, creatorId: 1 });
+    for (const key of [
+      RedisKeys.game(game.id),
+      RedisKeys.inviteView(game.id),
+    ]) {
+      expect(await redis.ttl(key)).toBe(PRIVATE_LOBBY_TTL_SECONDS);
+    }
+
+    await repo.update(game.id, (g) => {
+      g.addPlayer(generateClient(true, 2));
+      g.start();
+    });
+
+    expect(await redis.exists(RedisKeys.inviteView(game.id))).toBe(0);
+    expect(await redis.hlen(RedisKeys.liveView)).toBe(0);
+    expect(await redis.ttl(RedisKeys.game(game.id))).toBe(-1);
+    expect(await repo.activeIds()).toEqual([String(game.id)]);
+    expect(await redis.hget(RedisKeys.userView(2), 'opponentId')).toBe('1');
   });
 
   it('should throw NotFound when updating a missing game', async () => {

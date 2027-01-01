@@ -30,12 +30,17 @@ test('keeps the lobby list in sync with update, added and removed', () => {
   );
 });
 
-test('tracks the pending game until it starts or ends', () => {
+test('tracks the running game until it ends', () => {
   const channel = new FakeChannel();
   const vm = new LobbyVm(channel);
   channel.push(Game.pendingGame, { gameId: 9 });
   assert.equal(vm.pendingGame.value, 9);
   channel.push(Game.end, {} as never);
+  assert.equal(vm.pendingGame.value, null);
+
+  channel.push(Game.init, { gameId: 10 } as never);
+  assert.equal(vm.pendingGame.value, 10);
+  channel.push(Game.boardUpdate, { gameId: 10, effect: { mate: {} } } as never);
   assert.equal(vm.pendingGame.value, null);
 });
 
@@ -47,6 +52,20 @@ test('create sends integer milliseconds and cents', () => {
     {
       event: Emit.createGame,
       args: [{ side: 'w', time: 30_000, timeIncrement: 15_000, bet: 30 }],
+    },
+  ]);
+});
+
+test('a game by invite is private and has no bet', () => {
+  const channel = new FakeChannel();
+  new LobbyVm(channel).create('b', 3, 2, 0.3, true);
+  assert.deepEqual(channel.emitted[0].args, [
+    {
+      side: 'b',
+      time: 180_000,
+      timeIncrement: 2_000,
+      bet: 0,
+      private: true,
     },
   ]);
 });

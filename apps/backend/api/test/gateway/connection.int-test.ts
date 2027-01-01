@@ -57,6 +57,11 @@ describe('Socket connection (integration)', () => {
     } as any;
   });
 
+  const connect = async () => {
+    await gateway.identify(socket);
+    await gateway.handleConnection(socket);
+  };
+
   describe('anonymous flow', () => {
     beforeEach(() => {
       jest.spyOn(views, 'lobby').mockResolvedValueOnce([]);
@@ -67,7 +72,7 @@ describe('Socket connection (integration)', () => {
     });
     it('anonymous connection without temp token', async () => {
       jest.spyOn(views, 'userGame').mockResolvedValueOnce(null);
-      await gateway.handleConnection(socket);
+      await connect();
       const cl = store.getClient(socket);
       expect(cl.name).toEqual('Anonymous');
       expect(cl).toHaveProperty('anonymousTempToken');
@@ -80,7 +85,7 @@ describe('Socket connection (integration)', () => {
         status: 'active',
         opponentId: 1,
       });
-      await gateway.handleConnection(socket);
+      await connect();
       const cl = store.getClient(socket);
       expect(cl.name).toEqual('Anonymous');
       expect(cl).toHaveProperty('anonymousTempToken');
@@ -103,7 +108,7 @@ describe('Socket connection (integration)', () => {
           Authorization: 'Bearer tempToken',
         },
       };
-      await gateway.handleConnection(socket);
+      await connect();
       const cl = store.getClient(socket);
       expect(cl.name).toEqual('Anonymous');
       expect(cl).toHaveProperty('userId');
@@ -137,7 +142,7 @@ describe('Socket connection (integration)', () => {
     });
     it('authorized conn', async () => {
       jest.spyOn(views, 'userGame').mockResolvedValueOnce(null);
-      await gateway.handleConnection(socket);
+      await connect();
       const cl = store.getClient(socket);
       expect(cl.name).toEqual('Danek');
       expect(cl.userId).toEqual(12345);
@@ -149,7 +154,7 @@ describe('Socket connection (integration)', () => {
         status: 'active',
         opponentId: 1,
       });
-      await gateway.handleConnection(socket);
+      await connect();
       const cl = store.getClient(socket);
       expect(cl.name).toEqual('Danek');
       expect(cl.userId).toEqual(12345);

@@ -28,11 +28,17 @@ export class SocketEventPublisher extends GamePublisher {
     switch (event.type) {
       case 'created': {
         this.io.in(userRoom(game.players[0].userId)).socketsJoin(gameRoom);
-        this.io.to(lobbyRoom).emit(Lobby.added, lobbyView(game));
+        if (game.rematch) this.offerRematch(game, true);
+        else if (game.inviteKey) {
+          this.io
+            .to(userRoom(game.players[0].userId))
+            .emit(GameEvent.invite, { gameId: game.id, key: game.inviteKey });
+        } else this.io.to(lobbyRoom).emit(Lobby.added, lobbyView(game));
         break;
       }
       case 'cancelled':
-        this.io.to(lobbyRoom).emit(Lobby.removed, { gameId: game.id });
+        if (game.rematch) this.offerRematch(game, false);
+        if (!game.config.private) this.unlist(game);
         break;
       case 'started':
         for (const pl of game.players) {
@@ -44,7 +50,7 @@ export class SocketEventPublisher extends GamePublisher {
               this.adapter.initedGameDataDto(pl.userId, game),
             );
         }
-        this.io.to(lobbyRoom).emit(Lobby.removed, { gameId: game.id });
+        if (!game.config.private) this.unlist(game);
         break;
       case 'moved':
         everyone.emit(GameEvent.boardUpdate, {
@@ -81,6 +87,16 @@ export class SocketEventPublisher extends GamePublisher {
         this.ended(game, event.reason);
         break;
     }
+  }
+
+  private unlist({ id }: Game): void {
+    this.io.to(lobbyRoom).emit(Lobby.removed, { gameId: id });
+  }
+
+  private offerRematch({ rematch }: Game, offered: boolean): void {
+    this.io
+      .to(userRoom(rematch.opponentId))
+      .emit(GameEvent.rematch, { gameId: rematch.gameId, offered });
   }
 
   private ended(game: Game, reason: GameEnd): void {

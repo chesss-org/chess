@@ -127,6 +127,10 @@ export class GameGrpcController implements GameCommandsController {
     return this.empty('addTime', { client: identity(client), gameId });
   }
 
+  rematch({ client, gameId }: InGameRequest): Promise<Empty> {
+    return this.empty('rematch', { client: identity(client), gameId });
+  }
+
   async watch({ gameId }: GameRequest): Promise<WatchReply> {
     const state = await this.commands.handle('watch', { gameId });
     return {

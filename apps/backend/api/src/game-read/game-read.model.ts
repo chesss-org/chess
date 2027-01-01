@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { REDIS, RedisKeys } from '@chess/backend-kit/redis';
-import type { LobbyView, UserView } from '@chess/game-protocol';
+import type { InviteView, LobbyView, UserView } from '@chess/game-protocol';
 
 @Injectable()
 export class GameReadModel {
@@ -17,6 +17,11 @@ export class GameReadModel {
   public async lobbyGame(gameId: number): Promise<LobbyView | null> {
     const entry = await this.redis.hget(RedisKeys.lobbyView, String(gameId));
     return entry ? (JSON.parse(entry) as LobbyView) : null;
+  }
+
+  public async invite(gameId: number): Promise<InviteView | null> {
+    const entry = await this.redis.get(RedisKeys.inviteView(gameId));
+    return entry ? (JSON.parse(entry) as InviteView) : null;
   }
 
   // The subset of the given games that is being played now.

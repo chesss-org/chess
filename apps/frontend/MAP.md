@@ -13,7 +13,7 @@ The route switch is in `app.view.ts`, navigation in `app.router.ts`.
 | Route | Element | What it does |
 | --- | --- | --- |
 | `/` | `app-lobby-page` -> `app-replay`, `app-create-game`, `app-game-list` | replay of a famous game, clock presets and sliders, bet, side; open games (click to join); openings |
-| `/game` (creator, waits) or `/game?action=join\|rejoin&id=` | `app-game-page` -> `app-board`, `app-side-panel` (`app-chat`, `app-clock`) | emits `join`/`rejoin`, waits for `game:init-data`, shows the result |
+| `/game` (creator, waits) or `/game?action=join\|rejoin&id=&key=` (`key` from an invite link) | `app-game-page` -> `app-waiting`, `app-board`, `app-result`, `app-side-panel` (`app-chat`, `app-clock`) | emits `join`/`rejoin`, waits for `game:init-data`, shows the invite link, the result and the rematch button |
 | `/authorization` | `app-login-page` | login by email or name, Google OAuth button |
 | `/authorization/google?code=` | `app-google-callback-page` | OAuth callback -> login or complete signup |
 | `/authorization/signup` | `app-signup-page` | request verification code |
@@ -70,9 +70,10 @@ src/view/game/
 - clock.view.ts (AppClock)
 - game.page.ts (AppGamePage)
 - move-list.view.ts (AppMoveList)
-- result.view.ts (REASONS, result)
+- result.view.ts (REASONS, AppResult)
 - side-panel.view.ts (AppSidePanel)
 - table.view.ts
+- waiting.view.ts (AppWaiting)
 src/view/leaderboard/
 - leaderboard.page.ts (AppLeaderboardPage)
 src/view/lobby/
@@ -118,7 +119,7 @@ src/vm/game/
 - chat.vm.ts
 - clock.vm.ts (TICK_MS, project)
 - game-id.util.ts (isOtherGame)
-- game.vm.ts (DrawState, GameResult, GameDeps)
+- game.vm.ts (DrawState, RematchState, GameResult, GameDeps)
 - history.model.ts (START, Ply, addPly, pliesOf, toPieces)
 - history.vm.ts
 - moves.model.ts (HighlightedCels)

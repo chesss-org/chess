@@ -4,6 +4,7 @@ import {
   Game,
   GameEnd,
   type GameEndPayload,
+  type GameInvite,
   type InitedGameData,
   type PlayedMove,
 } from '@chess/contract';
@@ -15,6 +16,8 @@ import { ClockVm } from './clock.vm.ts';
 import { isOtherGame } from './game-id.util.ts';
 
 export type DrawState = null | 'waiting' | 'accepted' | 'incoming';
+
+export type RematchState = null | 'offered' | 'incoming';
 
 export type GameResult = {
   outcome: 'win' | 'loss' | 'draw';
@@ -40,10 +43,18 @@ export class GameVm {
   #opponentOnline = signal(true);
   #end = signal<GameResult | null>(null);
   #moves = signal<PlayedMove[]>([]);
+  #invite = signal<GameInvite | null>(null);
+  #refusal = signal<string | null>(null);
+  #rematch = signal<RematchState>(null);
+  #start: () => void = () => undefined;
   #off: (() => void)[];
   readonly config: ReadonlySignal<InitedGameData | null> = this.#config;
   readonly draw: ReadonlySignal<DrawState> = this.#draw;
   readonly opponentOnline: ReadonlySignal<boolean> = this.#opponentOnline;
+  // Set while the creator waits for a friend.
+  readonly invite: ReadonlySignal<GameInvite | null> = this.#invite;
+  readonly refusal: ReadonlySignal<string | null> = this.#refusal;
+  readonly rematch: ReadonlySignal<RematchState> = this.#rematch;
   // Raw: the lazy move list writes the notation, to keep the first load small.
   readonly moves: ReadonlySignal<PlayedMove[]> = this.#moves;
   readonly side = computed(() => this.#config.value?.side ?? 'w');
@@ -72,7 +83,20 @@ export class GameVm {
         this.#draw.value = null;
         this.#end.value = null;
         this.#opponentOnline.value = true;
+        this.#invite.value = null;
+        this.#refusal.value = null;
+        this.#rematch.value = null;
         this.#config.value = data;
+      }),
+      channel.on(Game.invite, (invite) => (this.#invite.value = invite)),
+      channel.on(Game.joinRefused, ({ message }) => {
+        this.#refusal.value = message;
+        this.#rematch.value = null;
+      }),
+      channel.on(Game.rematch, ({ gameId: finished, offered }) => {
+        if (finished !== gameId()) return;
+        this.#refusal.value = null;
+        this.#rematch.value = offered ? 'incoming' : null;
       }),
       channel.on(Game.boardUpdate, (move) => {
         if (isOtherGame(move.gameId, gameId())) return;
@@ -96,15 +120,45 @@ export class GameVm {
     ];
   }
 
-  enter(action: string | null, id: string | null) {
-    if (action === 'join') {
-      const gameId = Number.parseInt(id ?? '', 10);
-      if (Number.isInteger(gameId)) {
-        this.#channel.emit(Emit.gameJoin, { gameId });
-      }
+  enter(action: string | null, id: string | null, key: string | null = null) {
+    const gameId = Number.parseInt(id ?? '', 10);
+    const rejoin = () => this.#channel.emit(Emit.gameRejoin);
+    if (action === 'join' && Number.isInteger(gameId)) {
+      this.#start = () =>
+        this.#channel.emit(Emit.gameJoin, { gameId, ...(key && { key }) });
     } else if (action === 'rejoin') {
-      this.#channel.emit(Emit.gameRejoin);
+      this.#start = rejoin;
     }
+    this.#start();
+    this.#off.push(
+      // A page opened from a link is here before the connection.
+      this.#channel.onConnect(() => {
+        if (!this.#config.value) this.#start();
+      }),
+      // After a reload the address still says "wait" or "join", but the game already runs.
+      this.#channel.on(Game.pendingGame, (pending) => {
+        const isThisGame = action ? pending.gameId === gameId : true;
+        if (!this.#config.value && isThisGame) rejoin();
+      }),
+      // Nobody would see the game start.
+      () => {
+        const waits = !action && !this.#config.value;
+        if (waits || this.#rematch.value === 'offered') {
+          this.#channel.emit(Emit.cancel);
+        }
+      },
+    );
+  }
+
+  retry() {
+    this.#refusal.value = null;
+    this.#start();
+  }
+
+  offerRematch() {
+    this.#refusal.value = null;
+    this.#rematch.value = 'offered';
+    this.#emitRef(Emit.rematch);
   }
 
   surrender() {
@@ -135,7 +189,11 @@ export class GameVm {
 
   #emitRef(
     event:
-      Emit.surrender | Emit.drawPropose | Emit.drawAccept | Emit.drawReject,
+      | Emit.surrender
+      | Emit.drawPropose
+      | Emit.drawAccept
+      | Emit.drawReject
+      | Emit.rematch,
   ) {
     const gameId = this.#config.value?.gameId;
     if (gameId !== undefined) this.#channel.emit(event, { gameId });

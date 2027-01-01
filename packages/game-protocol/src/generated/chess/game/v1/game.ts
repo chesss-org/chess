@@ -35,6 +35,7 @@ export interface GameConfig {
   time: number;
   timeIncrement: number;
   bet: number;
+  private?: boolean | undefined;
 }
 
 export interface CreateRequest {
@@ -206,6 +207,8 @@ export interface GameCommandsClient {
   addTime(request: InGameRequest): Observable<Empty>;
 
   watch(request: GameRequest): Observable<WatchReply>;
+
+  rematch(request: InGameRequest): Observable<Empty>;
 }
 
 export interface GameCommandsController {
@@ -234,6 +237,8 @@ export interface GameCommandsController {
   addTime(request: InGameRequest): Promise<Empty> | Observable<Empty> | Empty;
 
   watch(request: GameRequest): Promise<WatchReply> | Observable<WatchReply> | WatchReply;
+
+  rematch(request: InGameRequest): Promise<Empty> | Observable<Empty> | Empty;
 }
 
 export function GameCommandsControllerMethods() {
@@ -252,6 +257,7 @@ export function GameCommandsControllerMethods() {
       "rejectDraw",
       "addTime",
       "watch",
+      "rematch",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);

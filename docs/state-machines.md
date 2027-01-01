@@ -23,7 +23,7 @@ stateDiagram-v2
 
 | State | Meaning | Leaves it when |
 | --- | --- | --- |
-| `lobby` | Listed, one player, no clock | Someone joins, or the creator lists or joins another game, or closes the last tab. It has no time limit |
+| `lobby` | Waits for a second player, no clock. Listed, unless it is private | Someone joins, or the creator lists or joins another game, leaves the waiting page or closes the last tab. Closing does not cancel a game with an invite link. Redis deletes a private game after 24 hours, a listed one has no time limit |
 | `active` | Two players, one clock runs | One of the end reasons below |
 | `ended` | Has a result. Redis deletes it 10 minutes after its last change | Never |
 | `cancelled` | Never started. Deleted like an ended game | Never |

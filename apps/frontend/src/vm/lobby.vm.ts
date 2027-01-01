@@ -60,8 +60,13 @@ export class LobbyVm {
       this.#pendingGame.value = gameId;
     });
     channel.on(Game.end, clearPending);
-    channel.on(Game.playerReconected, clearPending);
-    channel.on(Game.init, clearPending);
+    channel.on(Game.init, ({ gameId }) => (this.#pendingGame.value = gameId));
+    // A mate sends no end event.
+    channel.on(Game.boardUpdate, ({ effect, gameId }) => {
+      if (effect.mate && gameId === this.#pendingGame.value) clearPending();
+    });
+    // The server announces a running game again after every connect.
+    channel.onConnect(clearPending);
   }
 
   open() {
@@ -74,12 +79,19 @@ export class LobbyVm {
     };
   }
 
-  create(side: CreateGame['side'], minutes: number, inc: number, bet: number) {
+  create(
+    side: CreateGame['side'],
+    minutes: number,
+    inc: number,
+    bet: number,
+    byInvite = false,
+  ) {
     this.#channel.emit(Emit.createGame, {
       side,
       time: Math.round(minutes * 60 * 1000),
       timeIncrement: Math.round(inc * 1000),
-      bet: Math.round(bet * 100),
+      bet: byInvite ? 0 : Math.round(bet * 100),
+      ...(byInvite && { private: true }),
     });
   }
 

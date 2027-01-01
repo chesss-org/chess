@@ -13,7 +13,7 @@ import {
   GameStatus,
 } from '../../domain/game/entities/game';
 import { gameEndedMessage } from './game-event.mapper';
-import { lobbyView } from '../../game/game-view.mapper';
+import { inviteView, lobbyView } from '../../game/game-view.mapper';
 
 const SAVE_GAME = `
 local current = redis.call('HGET', KEYS[1], 'version') or '0'
@@ -22,8 +22,9 @@ local version = tonumber(ARGV[1]) + 1
 local status = ARGV[3]
 local id = ARGV[4]
 local finished = status == 'ended' or status == 'cancelled'
+local private = ARGV[11] == '1'
 redis.call('HSET', KEYS[1], 'data', ARGV[2], 'version', version)
-if status == 'lobby' then
+if status == 'lobby' and not private then
   redis.call('ZADD', KEYS[3], ARGV[6], id)
   redis.call('HSET', KEYS[6], id, ARGV[9])
 else
@@ -33,17 +34,26 @@ end
 if status == 'active' then
   redis.call('SADD', KEYS[4], id)
   redis.call('ZADD', KEYS[5], ARGV[5], id)
-  redis.call('HSET', KEYS[7], id, ARGV[9])
+  if not private then redis.call('HSET', KEYS[7], id, ARGV[9]) end
 else
   redis.call('SREM', KEYS[4], id)
   redis.call('ZREM', KEYS[5], id)
   redis.call('HDEL', KEYS[7], id)
 end
-for i = 8, #KEYS do
+if private then
+  if status == 'lobby' then
+    redis.call('EXPIRE', KEYS[1], ARGV[13])
+    if ARGV[12] ~= '' then redis.call('SET', KEYS[8], ARGV[12], 'EX', ARGV[13]) end
+  else
+    redis.call('PERSIST', KEYS[1])
+    redis.call('DEL', KEYS[8])
+  end
+end
+for i = 9, #KEYS do
   if finished then
     if redis.call('HGET', KEYS[i], 'gameId') == id then redis.call('DEL', KEYS[i]) end
   else
-    redis.call('HSET', KEYS[i], 'gameId', id, 'status', status, 'opponentId', ARGV[i + 3])
+    redis.call('HSET', KEYS[i], 'gameId', id, 'status', status, 'opponentId', ARGV[i + 5])
   end
 end
 if finished then redis.call('EXPIRE', KEYS[1], ARGV[8]) end
@@ -54,6 +64,8 @@ return version
 `;
 
 const FINISHED_GAME_TTL_SECONDS = 600;
+// Nothing else removes an invite whose creator never comes back.
+export const PRIVATE_LOBBY_TTL_SECONDS = 24 * 60 * 60;
 export const EVENTS_MAXLEN = 100000;
 const MAX_ATTEMPTS = 10;
 const BACKOFF_MS = 5;
@@ -191,6 +203,7 @@ export class GameRepository {
       RedisKeys.deadlines,
       RedisKeys.lobbyView,
       RedisKeys.liveView,
+      RedisKeys.inviteView(game.id),
       ...game.players.map((pl) => RedisKeys.userView(pl.userId)),
     ];
     const args = [
@@ -204,6 +217,9 @@ export class GameRepository {
       FINISHED_GAME_TTL_SECONDS,
       game.isFinished ? '' : JSON.stringify(lobbyView(game)),
       EVENTS_MAXLEN,
+      game.config.private ? 1 : 0,
+      game.inviteKey ? JSON.stringify(inviteView(game)) : '',
+      PRIVATE_LOBBY_TTL_SECONDS,
       ...game.players.map((pl) => game.opponentOf(pl.userId)?.userId ?? ''),
     ];
     const version = await (

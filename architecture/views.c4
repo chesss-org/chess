@@ -79,13 +79,14 @@ views {
     title 'Backend / 4 Flows / Connection / Socket connect'
     chess.frontend.gameSocket -> chess.core.gateway 'connect /game ?Authorization=<access JWT>&lobby=subscribe'
     chess.core.gateway -> chess.core.auth 'checkoutUserSession(id, deviceId)' {
-      notes 'Session looked up by id and deviceId of a user JWT; an anonymous token has neither and keeps its negative id. An invalid or missing token gives a new anonymous client with a random negative id'
+      notes 'Runs before the connection is confirmed, so a tab may send commands at once. Session looked up by id and deviceId of a user JWT; an anonymous token has neither and keeps its negative id. An invalid or missing token gives a new anonymous client with a random negative id'
     }
     chess.core.auth -> chess.postgres.sessions 'find session'
     chess.core.gateway -> chess.frontend.gameSocket 'user:anon-token (anonymous only)'
     chess.core.gateway -> chess.core.gameRead 'userGame(userId)'
     chess.core.gameRead -> chess.redis.readViews 'HGETALL view:user:<id>'
     chess.core.gateway -> chess.frontend.gameSocket 'game:pending-one {gameId} (if in a game)'
+    chess.core.gateway -> chess.frontend.gameSocket 'game:invite {gameId, key} (if an invite link waits)'
     chess.frontend.gameSocket -> chess.core.gateway 'lobby:subscribe (if the lobby page is open)'
     chess.core.gateway -> chess.core.gameRead 'lobby()' {
       notes 'After joining the room lobby. A tab opened before the lobby room has no lobby=subscribe in its query and gets this on connect, without asking'
@@ -145,6 +146,34 @@ views {
     chess.gameSvc.publisher -> chess.redis.socketBus 'game:init-data per player, lobby:removed to room lobby'
     chess.redis.socketBus -> chess.core.gateway 'deliver'
     chess.core.gateway -> chess.frontend.gameSocket 'game:init-data'
+  }
+
+  dynamic view inviteFriend {
+    variant sequence
+    title 'Backend / 4 Flows / Game / Invite a friend by link'
+    chess.frontend.gameSocket -> chess.core.gateway 'create {private: true}'
+    chess.core.gateway -> chess.core.gameClient 'createGame, as for a listed game'
+    chess.core.gameClient -> chess.gameSvc.grpc 'Create'
+    chess.gameSvc.repository -> chess.redis.readViews 'SET view:invite:<id>, not view:lobby'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'game:invite {gameId, key} to the creator'
+    chess.frontend.gameSocket -> chess.core.gateway 'join {gameId, key} from the friend'
+    chess.core.gateway -> chess.core.gameRead 'invite(gameId): compare the key' {
+      notes 'Refused with game:join-refused if the key is wrong or the creator has no open socket'
+    }
+    chess.core.gateway -> chess.core.gameClient 'joinGame, then as for a listed game'
+  }
+
+  dynamic view rematch {
+    variant sequence
+    title 'Backend / 4 Flows / Game / Rematch'
+    chess.frontend.gameSocket -> chess.core.gateway 'rematch {gameId} from the first player'
+    chess.core.gateway -> chess.core.gameClient 'rematch'
+    chess.core.gameClient -> chess.gameSvc.grpc 'Rematch'
+    chess.gameSvc.service -> chess.gameSvc.repository 'no offer of the opponent: create a private game, sides swapped'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'game:rematch {offered: true} to the opponent'
+    chess.frontend.gameSocket -> chess.core.gateway 'rematch {gameId} from the opponent'
+    chess.gameSvc.service -> chess.gameSvc.repository 'the offer is there: join it'
+    chess.gameSvc.publisher -> chess.redis.socketBus 'game:init-data per player'
   }
 
   dynamic view makeMove {

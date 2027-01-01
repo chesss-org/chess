@@ -83,6 +83,23 @@ content:
     - apps/backend/api/test/game-history/game-history.model.int-test.ts
     - apps/frontend/src/vm/game/history.vm.test.ts
 
+invites-and-rematch:
+  reviewed: 2027-01-01
+  docs:
+    - docs/domain-rules.md
+    - docs/design/0005-invites-and-rematch.md
+  flows:
+    - inviteFriend
+    - rematch
+  code:
+    - apps/backend/game-svc/src/game/game.service.ts
+    - apps/backend/api/src/gateway/join.service.ts
+    - apps/frontend/src/vm/game/game.vm.ts
+    - apps/frontend/src/view/game/waiting.view.ts
+  tests:
+    - apps/backend/api/test/gateway/invite.int-test.ts
+    - apps/frontend/src/vm/game/game.vm.test.ts
+
 bets-and-payments:
   reviewed: 2026-12-24
   docs:

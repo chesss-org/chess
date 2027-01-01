@@ -19,12 +19,12 @@ src/domain/game/entities/game/
 - game-chat.entity.ts (Message, GameChat): per-game chat log
 - game-domain.event.ts: GameDomainEvent union: created, started, cancelled, moved, chatPosted, drawProposed, drawRejected, timeAdded, ended
 - game.entity.ts (Game): Game aggregate: status, players, clocks, moves, chat, draws; snapshot (de)serialization
-- game.types.ts (Config, Figures, FiguresCellState, FiguresSet, Board, CellUpdate, +5)
+- game.types.ts (Config, Figures, FiguresCellState, FiguresSet, Board, CellUpdate, +6)
 src/domain/game/entities/game/process/
 - game-process.entity.ts (GameProcess): move validation, check ("shah"), mate and stalemate detection
 - game-state.entity.ts (GameState): board maps per side, turn side, castling and en passant rights
 src/game/: application layer: use cases over the domain, no transport code
-- game-view.mapper.ts (lobbyView): Game -> LobbyView
+- game-view.mapper.ts (lobbyView, inviteView): Game -> LobbyView
 - game.adapter.interface.ts (GameAdapterI)
 - game.adapter.ts: Game -> DTOs (plain board, init data, result)
 - game.command.ts (GameCommandHandler): maps each `GameCommands` command to GameService, checks the caller is a player
@@ -34,7 +34,7 @@ src/infrastructure/game/: game persistence and runtime adapters
 - game-clock.service.ts (GameClock): ends timed-out games
 - game-event.mapper.ts (gameEndedEvent, gameEndedMessage): Game -> GameEndedEvent / integration event
 - game.metrics.ts: OTel metrics: moves, move latency, games created/ended, bet volume, active/lobby, clock leader
-- game.repository.ts (EVENTS_MAXLEN, Loaded, Updated): Redis game store, Lua `SAVE_GAME`
+- game.repository.ts (PRIVATE_LOBBY_TTL_SECONDS, EVENTS_MAXLEN, Loaded, Updated): Redis game store, Lua `SAVE_GAME`
 src/transport/: no REST: gRPC and socket pushes
 - deadline.interceptor.ts: refuses a call whose deadline already passed or was cancelled
 - game-service.module.ts: Config, Logger, Telemetry, Redis, Health (Redis only), game providers

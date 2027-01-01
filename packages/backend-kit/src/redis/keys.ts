@@ -8,6 +8,7 @@ export const RedisKeys = {
   deadlines: `${prefix}:deadlines`,
   lobbyView: `${prefix}:view:lobby`,
   liveView: `${prefix}:view:live`,
+  inviteView: (gameId: number) => `${prefix}:view:invite:${gameId}`,
   online: `${prefix}:online`,
   userView: (userId: number) => `${prefix}:view:user:${userId}`,
   userViewPattern: `${prefix}:view:user:*`,

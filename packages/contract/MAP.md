@@ -16,5 +16,5 @@ src/rest/
 - user.ts (SignUpRequest, UpdateUserRequest, UserProfileResponse, UserGamePlayer, UserGameResult, UserGameItem, +4)
 src/socket/
 - events.ts (Lobby, Game, Watch, User, Emit, LOBBY_SUBSCRIBE_QUERY, +1)
-- types.ts (Side, Cell, Figure, PlainBoardState, ClockState, StrikedData, +36)
+- types.ts (Side, Cell, Figure, PlainBoardState, ClockState, StrikedData, +39)
 <!-- /map -->

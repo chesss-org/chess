@@ -19,11 +19,12 @@ import { fakeNotifier } from './fakes';
 describe('GameGateway (unit)', () => {
   let gateway: GameGateway;
   let games: Record<string, jest.Mock>;
-  let views: { lobby: jest.Mock; userGame: jest.Mock };
+  let views: { lobby: jest.Mock; userGame: jest.Mock; invite: jest.Mock };
   let notifier: ReturnType<typeof fakeNotifier>;
   let metrics: { connectionOpened: jest.Mock; connectionClosed: jest.Mock };
   let connService: { processClient: jest.Mock };
   let fetchSockets: jest.Mock;
+  let joinByInvite: jest.Mock;
   let client: Client;
   let socket: any;
 
@@ -34,6 +35,7 @@ describe('GameGateway (unit)', () => {
       createGame: jest.fn(),
       joinGame: jest.fn(),
       leave: jest.fn(),
+      rematch: jest.fn(),
       move: jest.fn(),
       chat: jest.fn(),
       surrender: jest.fn(),
@@ -45,16 +47,21 @@ describe('GameGateway (unit)', () => {
     views = {
       lobby: jest.fn().mockResolvedValue([]),
       userGame: jest.fn().mockResolvedValue(null),
+      invite: jest.fn().mockResolvedValue(null),
     };
     notifier = fakeNotifier();
     metrics = { connectionOpened: jest.fn(), connectionClosed: jest.fn() };
     connService = { processClient: jest.fn() };
+    joinByInvite = jest.fn();
     const moduleRef = await Test.createTestingModule({
       providers: [
         GameGateway,
         ClientStore,
         { provide: GameClient, useValue: games },
-        { provide: JoinService, useValue: { join: games.joinGame } },
+        {
+          provide: JoinService,
+          useValue: { join: games.joinGame, joinByInvite },
+        },
         { provide: GameReadModel, useValue: views },
         { provide: SocketNotifier, useValue: notifier },
         { provide: LiveStatsService, useValue: { bind: jest.fn() } },
@@ -73,10 +80,20 @@ describe('GameGateway (unit)', () => {
     socket = generateSocket(client);
   });
 
-  it('afterInit should bind the notifier to the namespace', () => {
-    const server = {} as any;
+  const connect = async (fresh: any) => {
+    await gateway.identify(fresh);
+    await gateway.handleConnection(fresh);
+  };
+
+  it('afterInit should bind the notifier and identify a player before the connection', async () => {
+    const server = { use: jest.fn() } as any;
     gateway.afterInit(server);
     expect(notifier.bind).toHaveBeenCalledWith(server);
+
+    connService.processClient.mockResolvedValue(client);
+    const fresh = generateSocket();
+    await new Promise<void>((next) => server.use.mock.calls[0][0](fresh, next));
+    expect(fresh.data.client).toBe(client);
   });
 
   describe('handleConnection', () => {
@@ -85,7 +102,7 @@ describe('GameGateway (unit)', () => {
       connService.processClient.mockResolvedValue(client);
       views.lobby.mockResolvedValue([{ id: 3 }]);
 
-      await gateway.handleConnection(fresh);
+      await connect(fresh);
 
       expect(fresh.data.client).toBe(client);
       expect(fresh.join).toHaveBeenCalledWith(userRoom(1));
@@ -104,7 +121,7 @@ describe('GameGateway (unit)', () => {
         opponentId: 2,
       });
 
-      await gateway.handleConnection(fresh);
+      await connect(fresh);
 
       expect(views.userGame).toHaveBeenCalledWith(77);
       expect(fresh.emit).toHaveBeenNthCalledWith(1, User.anonymousToken, {
@@ -125,10 +142,25 @@ describe('GameGateway (unit)', () => {
         opponentId: null,
       });
 
-      await gateway.handleConnection(fresh);
+      await connect(fresh);
 
       expect(fresh.join).not.toHaveBeenCalledWith(room(9));
     });
+  });
+
+  it('should send the invite link again to a returning creator, and keep the game when they leave', async () => {
+    const view = { gameId: 9, status: 'lobby', opponentId: null };
+    views.userGame.mockResolvedValue(view);
+    views.invite.mockResolvedValue({ gameId: 9, key: 'k', creatorId: 1 });
+
+    await gateway.handleConnection(socket);
+    expect(socket.emit).toHaveBeenCalledWith(Game.invite, {
+      gameId: 9,
+      key: 'k',
+    });
+
+    await gateway.handleDisconnect(socket);
+    expect(games.cancelLobbyGame).not.toHaveBeenCalled();
   });
 
   describe('handleDisconnect', () => {
@@ -216,6 +248,8 @@ describe('GameGateway (unit)', () => {
         [5],
       ],
       ['leave', () => gateway.leaveGame(socket), 'leave', []],
+      ['cancel', () => gateway.cancelGame(socket), 'cancelLobbyGame', []],
+      ['rematch', () => gateway.rematch(socket, { gameId: 5 }), 'rematch', [5]],
       [
         'draw propose',
         () => gateway.drawPropose(socket, { gameId: 5 }),
@@ -250,6 +284,19 @@ describe('GameGateway (unit)', () => {
         expect(socket.emit).not.toHaveBeenCalled();
       },
     );
+    it('join with a key goes through the invite', async () => {
+      await gateway.joinGame(socket, { gameId: 5, key: 'k' });
+      expect(joinByInvite).toHaveBeenCalledWith(client, 5, 'k');
+      expect(games.joinGame).not.toHaveBeenCalled();
+    });
+    it('a refused join tells the player why', async () => {
+      games.joinGame.mockRejectedValue(new NotFoundException('Game not found'));
+      await expect(gateway.joinGame(socket, { gameId: 5 })).rejects.toThrow();
+      expect(socket.emit).toHaveBeenCalledWith(Game.joinRefused, {
+        gameId: 5,
+        message: 'Game not found',
+      });
+    });
     it('a command rejected by the game service propagates to the filter', async () => {
       games.move.mockRejectedValue(new Error('Not your turn'));
       await expect(

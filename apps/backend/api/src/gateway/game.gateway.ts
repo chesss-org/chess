@@ -78,6 +78,15 @@ export class GameGateway
   afterInit(server: GameNamespace): void {
     this.notifier.bind(server);
     this.liveStats.bind(server);
+    // Before the connection is confirmed, so a tab may send commands at once.
+    server.use((socket, next) => {
+      this.identify(socket).then(() => next(), next);
+    });
+  }
+
+  async identify(socket: GameSocket): Promise<void> {
+    const client = await this.connService.processClient(socket);
+    this.clientStore.setClient(socket, client);
   }
 
   beforeApplicationShutdown(): void {
@@ -96,6 +105,8 @@ export class GameGateway
 
     const view = await this.views.userGame(client.userId);
     if (view?.status === 'lobby') {
+      // A phone closes the connection while its owner sends the link.
+      if (await this.views.invite(view.gameId)) return;
       await this.games.cancelLobbyGame(client);
     } else if (view?.status === 'active' && view.opponentId) {
       this.notifier.opponentDisconnected(view.opponentId, {
@@ -106,8 +117,7 @@ export class GameGateway
 
   async handleConnection(socket: GameSocket) {
     this.metrics.connectionOpened();
-    const client = await this.connService.processClient(socket);
-    this.clientStore.setClient(socket, client);
+    const client = this.clientStore.getClient(socket);
     await socket.join(userRoom(client.userId));
     if (!client.authorized) {
       socket.emit(User.anonymousToken, {
@@ -119,6 +129,12 @@ export class GameGateway
     if (view?.status === 'active') {
       await socket.join(room(view.gameId));
       socket.emit(Game.pendingGame, { gameId: view.gameId });
+    } else if (view?.status === 'lobby') {
+      const invite = await this.views.invite(view.gameId);
+      if (invite) {
+        const { gameId, key } = invite;
+        socket.emit(Game.invite, { gameId, key });
+      }
     }
 
     if (socket.handshake.query.lobby !== LOBBY_SUBSCRIBE_QUERY.lobby) {
@@ -199,14 +215,49 @@ export class GameGateway
   @SubscribeMessage(Emit.gameJoin)
   async joinGame(
     @ConnectedSocket() socket: GameSocket,
-    @MessageBody() { gameId }: ConnectToGame,
+    @MessageBody() { gameId, key }: ConnectToGame,
   ): Promise<void> {
     const client = this.clientStore.getClient(socket);
     annotateActiveSpan({
       'chess.game.id': gameId,
       'enduser.id': client.userId,
     });
-    await this.joins.join(client, gameId);
+    await this.orRefuse(socket, gameId, () =>
+      key
+        ? this.joins.joinByInvite(client, gameId, key)
+        : this.joins.join(client, gameId),
+    );
+  }
+
+  @SubscribeMessage(Emit.cancel)
+  async cancelGame(@ConnectedSocket() socket: GameSocket): Promise<void> {
+    await this.games.cancelLobbyGame(this.clientStore.getClient(socket));
+  }
+
+  @SubscribeMessage(Emit.rematch)
+  async rematch(
+    @ConnectedSocket() socket: GameSocket,
+    @MessageBody() { gameId }: GameRefBody,
+  ): Promise<void> {
+    const client = this.clientStore.getClient(socket);
+    await this.orRefuse(socket, gameId, () =>
+      this.games.rematch(client, gameId),
+    );
+  }
+
+  private async orRefuse(
+    socket: GameSocket,
+    gameId: number,
+    start: () => Promise<unknown>,
+  ): Promise<void> {
+    try {
+      await start();
+    } catch (err) {
+      if (err instanceof HttpException && err.getStatus() < 500) {
+        socket.emit(Game.joinRefused, { gameId, message: err.message });
+      }
+      throw err;
+    }
   }
 
   @SubscribeMessage(Emit.figureMove)

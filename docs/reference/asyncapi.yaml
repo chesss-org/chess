@@ -50,6 +50,12 @@ channels:
           $ref: "#/components/schemas/GameRef"
       Emit.leave:
         name: leave
+      Emit.cancel:
+        name: cancel
+      Emit.rematch:
+        name: rematch
+        payload:
+          $ref: "#/components/schemas/GameRef"
       Emit.lobbySubscribe:
         name: lobby:subscribe
       Emit.lobbyUnsubscribe:
@@ -134,6 +140,18 @@ channels:
         name: game:player-reconnected
         payload:
           $ref: "#/components/schemas/OpponentPresence"
+      Game.invite:
+        name: game:invite
+        payload:
+          $ref: "#/components/schemas/GameInvite"
+      Game.joinRefused:
+        name: game:join-refused
+        payload:
+          $ref: "#/components/schemas/JoinRefusal"
+      Game.rematch:
+        name: game:rematch
+        payload:
+          $ref: "#/components/schemas/RematchOffer"
 operations:
   fromBrowser:
     action: receive
@@ -151,6 +169,8 @@ operations:
       - $ref: "#/channels/game/messages/Emit.drawReject"
       - $ref: "#/channels/game/messages/Emit.drawAccept"
       - $ref: "#/channels/game/messages/Emit.leave"
+      - $ref: "#/channels/game/messages/Emit.cancel"
+      - $ref: "#/channels/game/messages/Emit.rematch"
       - $ref: "#/channels/game/messages/Emit.lobbySubscribe"
       - $ref: "#/channels/game/messages/Emit.lobbyUnsubscribe"
       - $ref: "#/channels/game/messages/Emit.watch"
@@ -178,6 +198,9 @@ operations:
       - $ref: "#/channels/game/messages/Game.end"
       - $ref: "#/channels/game/messages/Game.playerDiconnected"
       - $ref: "#/channels/game/messages/Game.playerReconected"
+      - $ref: "#/channels/game/messages/Game.invite"
+      - $ref: "#/channels/game/messages/Game.joinRefused"
+      - $ref: "#/channels/game/messages/Game.rematch"
 components:
   schemas:
     CreateGame:
@@ -194,6 +217,8 @@ components:
           type: number
         bet:
           type: number
+        private:
+          type: boolean
       required:
         - side
         - time
@@ -209,6 +234,8 @@ components:
       properties:
         gameId:
           type: number
+        key:
+          type: string
       required:
         - gameId
     Turn:
@@ -302,6 +329,8 @@ components:
           type: number
         bet:
           type: number
+        private:
+          type: boolean
       required:
         - side
         - time
@@ -724,3 +753,33 @@ components:
           $ref: "#/components/schemas/ChatAuthor"
       required:
         - opponent
+    GameInvite:
+      type: object
+      properties:
+        gameId:
+          type: number
+        key:
+          type: string
+      required:
+        - gameId
+        - key
+    JoinRefusal:
+      type: object
+      properties:
+        gameId:
+          type: number
+        message:
+          type: string
+      required:
+        - gameId
+        - message
+    RematchOffer:
+      type: object
+      properties:
+        gameId:
+          type: number
+        offered:
+          type: boolean
+      required:
+        - gameId
+        - offered

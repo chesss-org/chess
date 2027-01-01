@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -8,6 +9,7 @@ import { GameReadModel } from '../game-read';
 import { UserCache } from '../user';
 import { Client } from './entities/client.entity';
 import { GameClient } from './game.client';
+import { SocketNotifier } from './socket.notifier';
 
 @Injectable()
 export class JoinService {
@@ -16,6 +18,7 @@ export class JoinService {
     private readonly views: GameReadModel,
     private readonly bets: BetsModel,
     private readonly users: UserCache,
+    private readonly notifier: SocketNotifier,
   ) {}
 
   // Holds the bet of both players while the game runs; game history settles it.
@@ -45,6 +48,23 @@ export class JoinService {
     } finally {
       await this.users.invalidate(...playerIds);
     }
+  }
+
+  // A private game has no bet, so there is nothing to hold.
+  public async joinByInvite(
+    client: Client,
+    gameId: number,
+    key: string,
+  ): Promise<void> {
+    const invite = await this.views.invite(gameId);
+    if (invite?.key !== key) {
+      throw new NotFoundException('This invite is no longer open');
+    }
+    // The clock starts at once, and an invite survives a lost connection.
+    if (!(await this.notifier.isOnline(invite.creatorId))) {
+      throw new ConflictException('The player who invited you is offline');
+    }
+    await this.games.joinGame(client, gameId);
   }
 
   private async hasStarted(client: Client, gameId: number): Promise<boolean> {

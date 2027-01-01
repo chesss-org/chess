@@ -223,6 +223,13 @@ export class GameClient implements OnModuleInit {
     });
   }
 
+  rematch(client: Client, gameId: number) {
+    return this.send('rematch', {
+      client: identity(client),
+      gameId,
+    });
+  }
+
   addTime(client: Client, gameId: number) {
     return this.send('addTime', {
       client: identity(client),
