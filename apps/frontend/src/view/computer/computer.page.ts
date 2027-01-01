@@ -4,9 +4,12 @@ import type { Side } from '@chess/contract';
 import type { AppVm } from '../../vm/app.vm.ts';
 import { ComputerVm, LEVELS, type Level } from '../../vm/engine/computer.vm.ts';
 import { avatarSeed } from '../../vm/profile.model.ts';
+import { computerSounds } from '../../vm/sounds.model.ts';
 import { View } from '../base.view.ts';
 import { TITLES } from '../game/result.view.ts';
 import { SIDE_NAMES, sideMark } from '../side.util.ts';
+import { player } from '../sound.util.ts';
+import '../settings.view.ts';
 import '../game/board.view.ts';
 import '../game/move-list.view.ts';
 import '../spectate/game-review.view.ts';
@@ -26,6 +29,7 @@ export class AppComputerPage extends View {
   declare level: Level;
   declare reviewing: boolean;
   #computer?: ComputerVm;
+  #stopSounds?: () => void;
 
   constructor() {
     super();
@@ -37,10 +41,16 @@ export class AppComputerPage extends View {
     super.connectedCallback();
     const { computerGames, loadEngine } = this.vm.deps;
     this.#computer = new ComputerVm({ store: computerGames, loadEngine });
+    const play = player(this.vm.settings);
+    // The replay of the review has its own sounds.
+    this.#stopSounds = computerSounds(this.#computer, (sound) => {
+      if (!this.reviewing) play(sound);
+    });
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.#stopSounds?.();
     this.#computer?.dispose();
     this.#computer = undefined;
   }
@@ -173,6 +183,7 @@ export class AppComputerPage extends View {
       return html`<app-game-review
           .history=${vm.history}
           .loadEngine=${this.vm.deps.loadEngine}
+          .settings=${this.vm.settings}
           .title=${'Game against the computer'}
           .white=${this.seat(vm, 'w')}
           .black=${this.seat(vm, 'b')}
@@ -190,6 +201,7 @@ export class AppComputerPage extends View {
       <div class="flex w-full max-w-160 flex-col gap-4 lg:max-w-96">
         <h1 class="text-4xl">Play the computer</h1>
         ${game ? this.table(vm, game.side) : this.setup(vm)}
+        <app-settings .vm=${this.vm.settings}></app-settings>
       </div>
     </main>`;
   }

@@ -2,6 +2,7 @@ import { html } from 'lit';
 import { AnalysisVm, type AnalysisDeps } from '../../vm/engine/analysis.vm.ts';
 import type { Ply } from '../../vm/game/history.model.ts';
 import type { HistoryVm } from '../../vm/game/history.vm.ts';
+import type { SettingsVm } from '../../vm/settings.vm.ts';
 import { View } from '../base.view.ts';
 import type { Seat } from './playback.view.ts';
 import './playback.view.ts';
@@ -15,6 +16,7 @@ export class AppGameReview extends View {
   static properties = {
     history: { attribute: false },
     loadEngine: { attribute: false },
+    settings: { attribute: false },
     white: { attribute: false },
     black: { attribute: false },
     title: { attribute: false },
@@ -22,6 +24,7 @@ export class AppGameReview extends View {
   };
   declare history: HistoryVm;
   declare loadEngine: AnalysisDeps['loadEngine'];
+  declare settings: SettingsVm;
   declare white: Seat;
   declare black: Seat;
   declare title: string;
@@ -104,6 +107,7 @@ export class AppGameReview extends View {
     const better = vm.current.value?.better;
     return html`<app-playback
       .vm=${this.history}
+      .settings=${this.settings}
       .title=${this.title}
       .white=${this.white}
       .black=${this.black}

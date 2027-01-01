@@ -40,6 +40,7 @@ export class AppShell extends View {
   render() {
     const vm = this.vm;
     if (!vm?.session.ready.value) return html`<chess-loader></chess-loader>`;
+    this.dataset.board = vm.settings.theme.value;
     const connection = vm.session.connection.value;
     if (connection.state === 'failed') {
       return message({
@@ -108,39 +109,18 @@ export class AppShell extends View {
           html`<app-leaderboard-page .vm=${vm}></app-leaderboard-page>`,
         );
       case '/authorization':
-        return auth(html`<app-login-page .vm=${vm.auth}></app-login-page>`);
       case '/authorization/google':
-        return auth(
-          keyed(
-            url.search,
-            html`<app-google-callback-page
-              .vm=${vm.auth}
-              .code=${q.get('code')}
-            ></app-google-callback-page>`,
-          ),
-        );
       case '/authorization/signup':
-        return auth(html`<app-signup-page .vm=${vm.auth}></app-signup-page>`);
       case '/authorization/signup/confirm-code':
-        return auth(
-          html`<app-confirm-code-page
-            .vm=${vm.auth}
-            .email=${q.get('email') ?? ''}
-          ></app-confirm-code-page>`,
-        );
       case '/authorization/signup/complete-signup':
-        return auth(
-          html`<app-complete-signup-page
-            .vm=${vm.auth}
-            .email=${q.get('email') ?? ''}
-          ></app-complete-signup-page>`,
-        );
       case '/authorization/signup/mail-sent':
-        return message({
-          icon: html`<div class="text-primary">${invader}</div>`,
-          title: 'Email sent',
-          text: 'Open it to go on.',
-        });
+        return auth(
+          html`<app-auth-pages
+            .vm=${vm}
+            .path=${path}
+            .url=${url}
+          ></app-auth-pages>`,
+        );
       case '/user':
         return profile(html`<app-profile-page .vm=${vm}></app-profile-page>`);
       case '/user/payment':

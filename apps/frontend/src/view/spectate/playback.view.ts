@@ -3,10 +3,14 @@ import type { Side } from '@chess/contract';
 import { toPieces, type Ply } from '../../vm/game/history.model.ts';
 import type { Mark } from '../../vm/engine/analysis.vm.ts';
 import type { HistoryVm } from '../../vm/game/history.vm.ts';
+import type { SettingsVm } from '../../vm/settings.vm.ts';
+import { boardSounds } from '../../vm/sounds.model.ts';
 import { sideMark } from '../side.util.ts';
 import { View } from '../base.view.ts';
+import { player } from '../sound.util.ts';
 import '../game/move-list.view.ts';
 import '../mini-board.view.ts';
+import '../settings.view.ts';
 
 const STEPS: Record<string, (vm: HistoryVm) => number> = {
   ArrowLeft: (vm) => vm.count.value - 1,
@@ -27,6 +31,7 @@ export class AppPlayback extends View {
     marks: { attribute: false },
     instead: { attribute: false },
     note: { attribute: false },
+    settings: { attribute: false },
   };
   declare vm: HistoryVm;
   declare white: Seat;
@@ -37,6 +42,8 @@ export class AppPlayback extends View {
   declare instead?: Ply | null;
   // Shown under the list of moves.
   declare note?: unknown;
+  declare settings: SettingsVm;
+  #stopSounds?: () => void;
 
   #onKey = (e: KeyboardEvent) => {
     const step = STEPS[e.key];
@@ -50,8 +57,16 @@ export class AppPlayback extends View {
     window.addEventListener('keydown', this.#onKey);
   }
 
+  firstUpdated() {
+    this.#stopSounds = boardSounds(
+      () => this.vm.position.value,
+      player(this.settings),
+    );
+  }
+
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.#stopSounds?.();
     window.removeEventListener('keydown', this.#onKey);
   }
 
@@ -115,6 +130,7 @@ export class AppPlayback extends View {
           ${this.step('End', 'Last move', '>|', atEnd)}
         </div>
         ${this.seat('w', this.white)}
+        <app-settings .vm=${this.settings}></app-settings>
       </div>
     </main>`;
   }

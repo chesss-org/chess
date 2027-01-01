@@ -60,6 +60,7 @@ export class AppWatchPage extends View {
     const result = vm.result.value;
     return html`<app-playback
       .vm=${vm.history}
+      .settings=${this.vm.settings}
       .title=${result ? resultTitle(result) : 'Live game'}
       .white=${this.seat(vm, 'w')}
       .black=${this.seat(vm, 'b')}

@@ -56,6 +56,7 @@ export class AppReviewPage extends View {
     return html`<app-game-review
       .history=${vm.history}
       .loadEngine=${this.vm.deps.loadEngine}
+      .settings=${this.vm.settings}
       .title=${`Game of ${dateTime(game.date)}`}
       .white=${this.seat(vm, 'w')}
       .black=${this.seat(vm, 'b')}
