@@ -1,6 +1,7 @@
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import type { Cell, PlayedMove, ShahData, Side } from '@chess/contract';
 import type { PuzzleStore } from '../data/puzzle.store.ts';
+import { bestStreak } from './achievements.model.ts';
 import type { PlayableBoard, Selection } from './game/board.vm.ts';
 import { HighlightedCels } from './game/moves.model.ts';
 import { applyMove, positionOf } from './game/position.model.ts';
@@ -104,9 +105,11 @@ export class PuzzleVm implements PlayableBoard {
 
   #solve() {
     this.#status.value = 'solved';
-    if (this.#store.get()?.day === this.#day) return;
+    const saved = this.#store.get();
+    if (saved?.day === this.#day) return;
     const streak = this.#savedStreak() + 1;
-    this.#store.save({ day: this.#day, streak });
+    const best = Math.max(bestStreak(saved), streak);
+    this.#store.save({ day: this.#day, streak, best });
     this.#streak.value = streak;
   }
 
