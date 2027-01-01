@@ -63,7 +63,7 @@ model {
       }
       gameSocket = component 'GameSocket' {
         technology 'socket.io-client, websocket only'
-        description 'Namespace /game, access or anonymous token in handshake query Authorization. 5 reconnection attempts; emits are volatile, so they are dropped while disconnected'
+        description 'Namespace /game, access or anonymous token in handshake query Authorization. 5 reconnection attempts; emits are dropped while disconnected'
         link ../apps/frontend/src/data/game-socket.transport.ts
       }
 
