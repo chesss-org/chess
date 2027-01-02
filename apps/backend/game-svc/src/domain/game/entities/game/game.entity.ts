@@ -16,6 +16,7 @@ import {
   GameSnapshot,
   GameStatus,
   Move,
+  Rematch,
 } from './game.types';
 import { GameChat, Message } from './game-chat.entity';
 import type { GameDomainEvent } from './game-domain.event';
@@ -41,7 +42,12 @@ export class Game {
   tournamentId?: number;
   private recorded: GameDomainEvent[] = [];
 
-  constructor(creator: Client, config: Config, id = 0) {
+  constructor(
+    creator: Client,
+    config: Config,
+    id = 0,
+    readonly rematch: Rematch | null = null,
+  ) {
     this.id = id;
     this.recorded.push({ type: 'created' });
 
@@ -74,6 +80,11 @@ export class Game {
 
   get isFinished(): boolean {
     return this.status === 'ended' || this.status === 'cancelled';
+  }
+
+  // Null for a game that is open to everyone or offered to one player.
+  get inviteKey(): string | null {
+    return this.config.private && !this.rematch ? this.matchId : null;
   }
 
   public findPlayer(userId: number): Player | undefined {
@@ -275,6 +286,7 @@ export class Game {
       draw: this.draw,
       winnerId: this.winner?.userId ?? null,
       looserId: this.looser?.userId ?? null,
+      rematch: this.rematch,
       ...(this.tournamentId && { tournamentId: this.tournamentId }),
     };
   }
@@ -295,6 +307,7 @@ export class Game {
     game.draw = snapshot.draw;
     game.winner = game.findPlayer(snapshot.winnerId) ?? null;
     game.looser = game.findPlayer(snapshot.looserId) ?? null;
+    Object.assign(game, { rematch: snapshot.rematch ?? null });
     game.tournamentId = snapshot.tournamentId;
     game.recorded = [];
     return game;

@@ -33,6 +33,9 @@ export type CellUpdate = {
 
 export type GameStatus = 'lobby' | 'active' | 'ended' | 'cancelled';
 
+// The finished game and the only player who may accept.
+export type Rematch = { gameId: number; opponentId: number };
+
 export type PlayerSnapshot = {
   userId: number;
   name: string;
@@ -74,5 +77,6 @@ export type GameSnapshot = {
   draw: { w: boolean; b: boolean };
   winnerId: number | null;
   looserId: number | null;
+  rematch?: Rematch | null;
   tournamentId?: number;
 };

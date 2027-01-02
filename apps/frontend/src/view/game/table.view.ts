@@ -2,3 +2,4 @@
 import './board.view.ts';
 import './side-panel.view.ts';
 import './result.view.ts';
+import './waiting.view.ts';

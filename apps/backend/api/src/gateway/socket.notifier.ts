@@ -22,6 +22,10 @@ export class SocketNotifier {
     this.server.to(room(gameId)).emit(event, ...args);
   }
 
+  public async isOnline(userId: number): Promise<boolean> {
+    return (await this.server.in(userRoom(userId)).fetchSockets()).length > 0;
+  }
+
   public opponentDisconnected(
     opponentId: number,
     presence: OpponentPresence,

@@ -22,6 +22,18 @@ Each rule names the tests that protect it. `Gap:` marks where the code breaks th
   - Test: [bets](../apps/backend/api/test/gateway/bets.int-test.ts) `should not let one balance cover two games and go negative`
   - Gap: if bets went back before the result is settled, the loser is charged even if the money is already spent. No test covers it.
 
+## Invites and rematches
+
+- **INV-1** A private game is never listed. Only someone with its link can join it, and only while its creator is online.
+  - Test: [storage](../apps/backend/game-svc/test/game/game.repository.int-test.ts) `should keep a private game out of the lists and drop its link when it starts`
+  - Test: [joining](../apps/backend/api/test/gateway/invite.int-test.ts) `should join right after the connection, without waiting for anything else`
+- **INV-2** A private game and a rematch have no bet.
+  - Test: [game service](../apps/backend/game-svc/test/game/game.service.test.ts) `should refuse a bet`, `should offer a game first and start it when the opponent agrees`
+- **INV-3** A rematch needs both players, and the sides swap.
+  - Test: [game service](../apps/backend/game-svc/test/game/game.service.test.ts) `should offer a game first and start it when the opponent agrees`, `should not accept an offer that was taken back`
+- **INV-4** A game that waits is cancelled when its creator leaves the waiting page.
+  - Test: [game page](../apps/frontend/src/vm/game/game.vm.test.ts) `cancels the game when its creator stops waiting`, `offers a rematch, and takes it back when the player leaves`
+
 ## Payouts
 
 - **PAY-1** The winner gets their own bet back in `balance` and the opponent's bet in `winningBalance`. The loser loses exactly the bet.
@@ -76,8 +88,9 @@ Gap: nothing stops a player from winning against their own second account.
 
 - **REC-1** Losing the connection does not end a running game. The opponent is told, and the clock keeps running.
   - Test: [gateway](../apps/backend/api/test/gateway/game.gateway.test.ts) `should warn the opponent of an active game without sending a command`
-- **REC-2** A listed game is cancelled when its creator's last tab closes, but not when a core pod shuts down.
+- **REC-2** A listed game is cancelled when its creator's last tab closes, but not when a core pod shuts down. A game with an invite link stays, for up to 24 hours.
   - Test: [gateway](../apps/backend/api/test/gateway/game.gateway.test.ts) `should cancel the lobby game when the last socket leaves`, `should keep games when the user has another tab open`, `should not touch games while the pod shuts down`
+  - Test: [invite](../apps/backend/api/test/gateway/game.gateway.test.ts) `should send the invite link again to a returning creator, and keep the game when they leave`
 - **REC-3** A returning player, signed in or anonymous, finds every running game of theirs with its board, side and clock.
   - Test: [gateway](../apps/backend/api/test/gateway/game.gateway.test.ts) `should send an anonymous token and the active game without a command`
   - Test: [game state](../apps/backend/contract-tests/test/grpc.int-test.ts) `should carry the pending game with init data, and null without one`

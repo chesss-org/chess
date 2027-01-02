@@ -27,12 +27,14 @@ export class AppCreateGame extends View {
     minutes: { state: true },
     increment: { state: true },
     bet: { state: true },
+    byInvite: { state: true },
   };
   declare vm: LobbyVm;
   declare canBet: boolean;
   declare minutes: number;
   declare increment: number;
   declare bet: number;
+  declare byInvite: boolean;
 
   constructor() {
     super();
@@ -40,10 +42,12 @@ export class AppCreateGame extends View {
     this.minutes = 3;
     this.increment = 2;
     this.bet = 0;
+    this.byInvite = false;
   }
 
   private create(side: CreateGame['side']) {
-    this.vm.create(side, this.minutes, this.increment, this.bet);
+    const { minutes, increment, bet, byInvite } = this;
+    this.vm.create(side, minutes, increment, bet, byInvite);
     navigate('/game');
   }
 
@@ -98,10 +102,19 @@ export class AppCreateGame extends View {
           step="0.1"
           min="0"
           max="10"
-          .value=${this.bet}
-          ?disabled=${!this.canBet}
+          .value=${this.byInvite ? 0 : this.bet}
+          ?disabled=${!this.canBet || this.byInvite}
           @input=${(e: Event) => (this.bet = sliderValue(e))}
         ></chess-slider>
+        <label class="flex cursor-pointer items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            class="size-5 accent-warning"
+            .checked=${this.byInvite}
+            @change=${() => (this.byInvite = !this.byInvite)}
+          />
+          Play a friend by link, no bet
+        </label>
       </div>
       <div slot="footer" class="w-full">
         <p class="mb-2 text-sm text-default-500">Start playing as</p>

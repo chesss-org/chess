@@ -6,6 +6,7 @@
   "sideEffects": true,
   "exports": {
     ".": "./src/index.ts",
+    "./table": "./src/components/Table/Table.ts",
     "./styles.css": "./src/styles.css"
   },
   "scripts": {

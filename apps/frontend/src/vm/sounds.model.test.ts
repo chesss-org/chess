@@ -73,6 +73,20 @@ test('a reconnect with the same position is silent', () => {
   end();
 });
 
+test('a rematch on the same page sounds like a new game', () => {
+  const { channel, game, heard, end } = start();
+  channel.push(Game.boardUpdate, rook('b1', 'b2'));
+  channel.push(Game.end, {
+    reason: GameEnd.surrender,
+    winner: false,
+    game: {} as never,
+  });
+  game.offerRematch();
+  channel.push(Game.init, { ...INIT, gameId: 2 });
+  assert.deepEqual(heard, ['start', 'move', 'loss', 'start']);
+  end();
+});
+
 test('warns once about little time, and only about your own', () => {
   const { channel, heard, end } = start();
   const time = (w: number, b: number, serverNow: number) =>

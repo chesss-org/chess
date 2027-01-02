@@ -26,11 +26,7 @@ export {
   type SpinnerColor,
   type SpinnerSize,
 } from './components/Spinner/Spinner';
-export {
-  ChessTable,
-  type TableColumn,
-  type TableRow,
-} from './components/Table/Table';
+// The table has its own entry, @chess/ui/table: the first page does not need it (NFR-0001).
 export { ChessUser } from './components/User/User';
 export { ChessCritter } from './components/Critter/Critter';
 export {

@@ -114,7 +114,7 @@ model {
         link ../apps/backend/api/src/gateway/game.client.ts
       }
       gameRead = component 'GameReadModel' {
-        description 'Reads lobby, running-game and per-user views written by game-svc'
+        description 'Reads lobby, running-game, invite and per-user views written by game-svc'
         link ../apps/backend/api/src/game-read
       }
       bets = component 'Bets' {
@@ -243,13 +243,13 @@ model {
       description 'Live game state, read models, messaging, cache. Game, view, stream and lease keys share one cluster slot by design; HTTP cache keys do not'
 
       gameState = dataset 'game state' {
-        description 'game:<id> hash data + version, TTL 600 s after end. game:seq'
+        description 'game:<id> hash data + version, TTL 600 s after end, 24 h for a private game that waits. game:seq'
       }
       indexes = dataset 'indexes' {
         description 'lobby (zset), active (set), deadlines (zset)'
       }
       readViews = dataset 'read views' {
-        description 'view:lobby, view:live, view:user-games:<id> (all games of a player), view:user:<id> (the last one, for old pods)'
+        description 'view:lobby, view:live, view:user-games:<id> (all games of a player), view:user:<id> (the last one, for old pods), view:invite:<id> (TTL 24 h)'
       }
       tournamentQueue = dataset 'tournament queue' {
         description 'tournament:<id>:waiting (zset of players by the time they were last heard from), tournament:<id>:lock'

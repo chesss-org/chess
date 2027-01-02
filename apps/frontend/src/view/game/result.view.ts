@@ -1,9 +1,9 @@
 import { html } from 'lit';
 import { flagIcon, trophyIcon } from '@chess/ui';
 import { GameEnd } from '@chess/contract';
-import type { GameResult } from '../../vm/game/game.vm.ts';
-import { View } from '../base.view.ts';
+import type { GameResult, GameVm } from '../../vm/game/game.vm.ts';
 import { navigate } from '../app.router.ts';
+import { View } from '../base.view.ts';
 
 export const TITLES: Record<GameResult['outcome'], string> = {
   win: 'You win',
@@ -19,19 +19,20 @@ export const REASONS: Record<GameEnd, string> = {
   [GameEnd.stalemate]: 'by stalemate',
 };
 
+const REMATCH = {
+  offered: 'Waiting for an answer',
+  incoming: 'Accept the rematch',
+};
+
 export class AppGameResult extends View {
-  static properties = {
-    result: { attribute: false },
-    tournamentId: { attribute: false },
-  };
-  declare result: GameResult;
-  declare tournamentId?: number;
+  static properties = { vm: { attribute: false } };
+  declare vm: GameVm;
 
   render() {
-    const { outcome, reason } = this.result;
-    const next = this.tournamentId
-      ? { to: `/tournament?id=${this.tournamentId}`, label: 'Next opponent' }
-      : { to: '/', label: 'Play again' };
+    const end = this.vm.result.value;
+    if (!end) return null;
+    const { outcome, reason } = end;
+    const tournamentId = this.vm.config.value?.tournamentId;
     return html`<div
       role="status"
       class="absolute inset-0 z-20 m-auto flex h-fit w-72 flex-col items-center gap-2 rounded-large bg-content1 p-6 text-center shadow-large"
@@ -40,11 +41,36 @@ export class AppGameResult extends View {
         ${outcome === 'win' ? trophyIcon : flagIcon}
       </div>
       <h2 class="text-4xl">${TITLES[outcome]}</h2>
-      <p class="mb-3 text-default-500">${REASONS[reason]}</p>
-      <chess-button color="primary" full-width @click=${() => navigate(next.to)}
-        >${next.label}</chess-button
-      >
+      <p class="text-default-500">${REASONS[reason]}</p>
+      ${tournamentId ? this.next(tournamentId) : this.again()}
     </div>`;
+  }
+
+  private next(tournamentId: number) {
+    return html`<chess-button
+      class="mt-3"
+      color="primary"
+      full-width
+      @click=${() => navigate(`/tournament?id=${tournamentId}`)}
+      >Next opponent</chess-button
+    >`;
+  }
+
+  private again() {
+    const rematch = this.vm.rematch.value;
+    return html`<p class="mb-3 text-sm text-default-500">
+        ${this.vm.refusal.value ?? 'Sides swap, no bet.'}
+      </p>
+      <chess-button
+        color=${rematch === 'incoming' ? 'success' : 'primary'}
+        full-width
+        ?disabled=${rematch === 'offered'}
+        @click=${() => this.vm.offerRematch()}
+        >${rematch ? REMATCH[rematch] : 'Rematch'}</chess-button
+      >
+      <chess-button full-width @click=${() => navigate('/')}
+        >To the lobby</chess-button
+      >`;
   }
 }
 

@@ -18,6 +18,9 @@ export enum Game {
   drawPropose = 'game:draw_propose',
   playerDiconnected = 'game:opponent-disconnected',
   playerReconected = 'game:player-reconnected',
+  invite = 'game:invite',
+  joinRefused = 'game:join-refused',
+  rematch = 'game:rematch',
 }
 
 export enum Watch {
@@ -42,6 +45,8 @@ export enum Emit {
   drawReject = 'draw_reject',
   drawAccept = 'draw_accept',
   leave = 'leave',
+  cancel = 'cancel',
+  rematch = 'rematch',
   lobbySubscribe = 'lobby:subscribe',
   lobbyUnsubscribe = 'lobby:unsubscribe',
   watch = 'watch',

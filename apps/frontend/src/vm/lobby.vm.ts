@@ -64,12 +64,19 @@ export class LobbyVm {
     };
   }
 
-  create(side: CreateGame['side'], minutes: number, inc: number, bet: number) {
+  create(
+    side: CreateGame['side'],
+    minutes: number,
+    inc: number,
+    bet: number,
+    byInvite = false,
+  ) {
     this.#channel.emit(Emit.createGame, {
       side,
       time: Math.round(minutes * 60 * 1000),
       timeIncrement: Math.round(inc * 1000),
-      bet: Math.round(bet * 100),
+      bet: byInvite ? 0 : Math.round(bet * 100),
+      ...(byInvite && { private: true }),
     });
   }
 }

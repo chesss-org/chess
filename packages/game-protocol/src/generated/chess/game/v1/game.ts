@@ -35,6 +35,7 @@ export interface GameConfig {
   time: number;
   timeIncrement: number;
   bet: number;
+  private?: boolean | undefined;
 }
 
 export interface CreateRequest {
@@ -216,6 +217,8 @@ export interface GameCommandsClient {
 
   watch(request: GameRequest): Observable<WatchReply>;
 
+  rematch(request: InGameRequest): Observable<Empty>;
+
   resume(request: InGameRequest): Observable<PendingReply>;
 
   start(request: StartRequest): Observable<JoinReply>;
@@ -248,6 +251,8 @@ export interface GameCommandsController {
 
   watch(request: GameRequest): Promise<WatchReply> | Observable<WatchReply> | WatchReply;
 
+  rematch(request: InGameRequest): Promise<Empty> | Observable<Empty> | Empty;
+
   resume(request: InGameRequest): Promise<PendingReply> | Observable<PendingReply> | PendingReply;
 
   start(request: StartRequest): Promise<JoinReply> | Observable<JoinReply> | JoinReply;
@@ -269,6 +274,7 @@ export function GameCommandsControllerMethods() {
       "rejectDraw",
       "addTime",
       "watch",
+      "rematch",
       "resume",
       "start",
     ];

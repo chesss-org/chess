@@ -13,7 +13,7 @@ The route switch is in `app.view.ts`, for sign-in in `auth/auth.pages.view.ts`, 
 | Route | Element | What it does |
 | --- | --- | --- |
 | `/` | `app-lobby-page` -> `app-replay`, `app-create-game`, `app-game-list` | replay of a famous game, clock presets and sliders, bet, side; open games (click to join); openings |
-| `/game` (creator, waits) or `/game?action=join\|rejoin&id=` | `app-game-page` -> `app-board`, `app-side-panel` (`app-chat`, `app-clock`) | emits `join`/`rejoin`, waits for `game:init-data`, shows the result |
+| `/game` (creator, waits) or `/game?action=join\|rejoin&id=&key=` (`key` from an invite link) | `app-game-page` -> `app-waiting`, `app-board`, `app-game-result`, `app-side-panel` (`app-chat`, `app-clock`) | emits `join`/`rejoin`, waits for `game:init-data`, shows the invite link, the result and the rematch button |
 | `/computer` | `app-computer-page` -> `app-board`, `app-move-list`, `app-game-review` | game against the engine in the browser, then its review; the running game survives a reload |
 | `/review?id=` | `app-review-page` -> `app-game-review` -> `app-playback` | replay of a finished game, finds its mistakes on request |
 | `/authorization` | `app-login-page` | login by email or name, Google OAuth button |
@@ -83,6 +83,7 @@ src/view/game/
 - result.view.ts (TITLES, REASONS, AppGameResult)
 - side-panel.view.ts (AppSidePanel)
 - table.view.ts
+- waiting.view.ts (AppWaiting)
 src/view/leaderboard/
 - leaderboard.page.ts (AppLeaderboardPage)
 src/view/lobby/
@@ -146,7 +147,7 @@ src/vm/game/
 - chat.vm.ts
 - clock.vm.ts (TICK_MS, project)
 - game-id.util.ts (isOtherGame)
-- game.vm.ts (DrawState, GameResult)
+- game.vm.ts (DrawState, RematchState, GameResult)
 - history.model.ts (START, Ply, addPly, pliesOf, toPieces)
 - history.vm.ts
 - moves.model.ts (HighlightedCels)

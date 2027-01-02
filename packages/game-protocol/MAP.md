@@ -12,7 +12,7 @@ What api and game-svc agree on. `proto/` holds the `.proto` files; `src/generate
 src/
 - game.contract.ts (ClientIdentity, GameCommands, GameCommandName, GameCommandRequest, GameCommandResponse): command request and response types
 - played-move.ts (StoredMove, playedMoves)
-- views.ts (LobbyView, UserGameView, UserView, userGamesOf): read-model shapes
+- views.ts (LobbyView, InviteView, UserGameView, UserView, userGamesOf): read-model shapes
 src/dto/: class-validator classes that implement `@chess/contract` payloads
 - ChatMessage.ts
 - CreateGame.ts (CreateGameDto)

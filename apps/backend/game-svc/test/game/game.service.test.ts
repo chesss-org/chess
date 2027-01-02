@@ -137,6 +137,69 @@ describe('GameService (unit)', () => {
     });
   });
 
+  describe('private games', () => {
+    it('should refuse a bet', async () => {
+      await expect(
+        service.createGame(cl1, { ...generateConfig('w', 5), private: true }),
+      ).rejects.toThrow('A private game cannot have a bet');
+    });
+  });
+
+  describe('rematch', () => {
+    const finishGame = async () => {
+      const game = await startGame(50);
+      await service.surrender(game.id, cl1);
+      return game;
+    };
+
+    it('should offer a game first and start it when the opponent agrees', async () => {
+      const finished = await finishGame();
+
+      await service.rematch(finished.id, cl1);
+      const [waiting] = await repo.findUserGames(1);
+      const offer = await repo.get(waiting.gameId);
+      expect(offer).toMatchObject({
+        status: 'lobby',
+        config: { time: finished.config.time, bet: 0, private: true },
+        rematch: { gameId: finished.id, opponentId: 2 },
+        inviteKey: null,
+      });
+
+      await service.rematch(finished.id, cl2);
+      const game = await repo.get(offer.id);
+      expect(game.isActive).toBe(true);
+      expect(game.findPlayer(1).side).toBe('b');
+      expect(game.findPlayer(2).side).toBe('w');
+    });
+    it('should start next to the other running games of both players', async () => {
+      const finished = await finishGame();
+      const other = await startGame(50);
+
+      await service.rematch(finished.id, cl1);
+      await service.rematch(finished.id, cl2);
+
+      const games = await repo.findUserGames(1);
+      expect(games).toHaveLength(2);
+      expect(games.every((g) => g.status === 'active')).toBe(true);
+      expect((await repo.get(other.id)).isActive).toBe(true);
+    });
+    it('should not accept an offer that was taken back', async () => {
+      const finished = await finishGame();
+      await service.rematch(finished.id, cl1);
+      await service.removeInitedGamesBy(cl1);
+
+      await service.rematch(finished.id, cl2);
+
+      expect(await repo.findUserGames(2)).toMatchObject([{ status: 'lobby' }]);
+    });
+    it('should refuse while the game runs', async () => {
+      const game = await startGame();
+      await expect(service.rematch(game.id, cl1)).rejects.toThrow(
+        new ConflictException('Game is not over'),
+      );
+    });
+  });
+
   describe('lookups', () => {
     it('findPendingGame should return the active game of the user', async () => {
       const game = await startGame();

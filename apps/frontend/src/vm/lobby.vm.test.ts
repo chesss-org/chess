@@ -42,6 +42,20 @@ test('create sends integer milliseconds and cents', () => {
   ]);
 });
 
+test('a game by invite is private and has no bet', () => {
+  const channel = new FakeChannel();
+  new LobbyVm(channel).create('b', 3, 2, 0.3, true);
+  assert.deepEqual(channel.emitted[0].args, [
+    {
+      side: 'b',
+      time: 180_000,
+      timeIncrement: 2_000,
+      bet: 0,
+      private: true,
+    },
+  ]);
+});
+
 test('subscribes while the lobby is open, again after a reconnect', () => {
   const channel = new FakeChannel();
   const vm = new LobbyVm(channel);

@@ -45,5 +45,5 @@ src/components/User/
 
 | To add | Touch |
 | --- | --- |
-| A component | `src/components/<Name>/<Name>.ts`, `<Name>.stories.ts` next to it, the export in `src/index.ts` |
+| A component | `src/components/<Name>/<Name>.ts`, `<Name>.stories.ts` next to it, the export in `src/index.ts`, or an entry in `package.json` if the lobby does not use it |
 | A token | `src/theme/tokens.css` |

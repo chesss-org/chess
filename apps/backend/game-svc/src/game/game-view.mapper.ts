@@ -1,4 +1,4 @@
-import type { LobbyView, UserGameView } from '@chess/game-protocol';
+import type { InviteView, LobbyView, UserGameView } from '@chess/game-protocol';
 import { Game } from '../domain/game/entities/game';
 
 export function lobbyView(game: Game): LobbyView {
@@ -10,6 +10,14 @@ export function lobbyView(game: Game): LobbyView {
       side,
     })),
     config: game.config,
+  };
+}
+
+export function inviteView(game: Game): InviteView {
+  return {
+    gameId: game.id,
+    key: game.inviteKey,
+    creatorId: game.players[0].userId,
   };
 }
 

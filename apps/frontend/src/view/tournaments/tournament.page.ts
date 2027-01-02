@@ -1,5 +1,7 @@
 import { html } from 'lit';
-import { invader, type TableColumn, type TableRow } from '@chess/ui';
+import { invader } from '@chess/ui';
+import '@chess/ui/table';
+import type { TableColumn, TableRow } from '@chess/ui/table';
 import type { TournamentResponse, TournamentStanding } from '@chess/contract';
 import type { AppVm } from '../../vm/app.vm.ts';
 import { TournamentVm } from '../../vm/tournament.vm.ts';

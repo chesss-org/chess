@@ -1,4 +1,11 @@
-import { IsEnum, IsInt, IsNumber, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  Min,
+} from 'class-validator';
 import type { CreateGame } from '@chess/contract';
 
 enum Side {
@@ -20,4 +27,8 @@ export class CreateGameDto implements CreateGame {
   @IsInt()
   @Min(0)
   bet: number;
+
+  @IsOptional()
+  @IsBoolean()
+  private?: boolean;
 }

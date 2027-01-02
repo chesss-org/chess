@@ -49,6 +49,84 @@ test('reports a mate, which comes with the last move', () => {
   vm.dispose();
 });
 
+const open = (...args: Parameters<GameVm['enter']>) => {
+  const channel = new FakeChannel();
+  const vm = new GameVm(channel);
+  vm.enter(...args);
+  const sent = () =>
+    channel.emitted.splice(0).map(({ event, args }) => [event, ...args]);
+  return { channel, vm, sent };
+};
+
+test('joins by an invite link, again once the connection is there', () => {
+  const { channel, vm, sent } = open('join', '7', 'secret');
+  const join = [Emit.gameJoin, { gameId: 7, key: 'secret' }];
+  assert.deepEqual(sent(), [join]);
+  channel.connect();
+  assert.deepEqual(sent(), [join]);
+
+  channel.push(Game.joinRefused, { gameId: 7, message: 'offline' });
+  assert.equal(vm.refusal.value, 'offline');
+  vm.retry();
+  assert.equal(vm.refusal.value, null);
+  assert.deepEqual(sent(), [join]);
+  vm.dispose();
+  assert.deepEqual(sent(), []);
+});
+
+test('returns to the running game after a reload, but not to another one', () => {
+  const { channel, vm, sent } = open('join', '7');
+  sent();
+  channel.push(Game.running, [{ gameId: 8 }]);
+  assert.deepEqual(sent(), []);
+  channel.push(Game.running, [{ gameId: 7 }, { gameId: 8 }]);
+  assert.deepEqual(sent(), [[Emit.gameRejoin, { gameId: 7 }]]);
+  vm.dispose();
+});
+
+test('cancels the game when its creator stops waiting', () => {
+  const { channel, vm, sent } = open(null, null);
+  channel.push(Game.invite, { gameId: 7, key: 'secret' });
+  assert.deepEqual(vm.invite.value, { gameId: 7, key: 'secret' });
+  assert.deepEqual(sent(), []);
+  vm.dispose();
+  assert.deepEqual(sent(), [[Emit.cancel]]);
+});
+
+test('offers a rematch, and takes it back when the player leaves', () => {
+  const { channel, vm } = start();
+  vm.enter('rejoin', '1');
+  channel.emitted.length = 0;
+  channel.push(Game.rematch, { gameId: 1, offered: true });
+  assert.equal(vm.rematch.value, 'incoming');
+  channel.push(Game.rematch, { gameId: 1, offered: false });
+  assert.equal(vm.rematch.value, null);
+
+  vm.offerRematch();
+  assert.equal(vm.rematch.value, 'offered');
+  vm.dispose();
+  assert.deepEqual(
+    channel.emitted.map(({ event }) => event),
+    [Emit.rematch, Emit.cancel],
+  );
+});
+
+test('opens the accepted rematch, but no other game that starts', () => {
+  const { channel, vm } = start();
+  channel.push(Game.end, { reason: GameEnd.stalemate, game: {} as never });
+  channel.push(Game.init, initData(2));
+  assert.equal(vm.id.value, 1);
+
+  vm.offerRematch();
+  channel.push(Game.init, { ...initData(3), tournamentId: 5 });
+  assert.equal(vm.id.value, 1);
+  channel.push(Game.init, initData(4));
+  assert.equal(vm.id.value, 4);
+  assert.equal(vm.result.value, null);
+  assert.equal(vm.rematch.value, null);
+  vm.dispose();
+});
+
 test('ignores everything that belongs to another game', () => {
   const { channel, vm } = start();
   const board = vm.board.board.value;

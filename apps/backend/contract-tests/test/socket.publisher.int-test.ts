@@ -127,6 +127,33 @@ describe('SocketEventPublisher from game-svc (integration, Redis emitter)', () =
     expect(blackEnd).toMatchObject({ winner: true, game: { id: 42 } });
   });
 
+  it('should tell only the players about a private game', async () => {
+    const config = { ...generateConfig('w', 0), private: true };
+    const seen: string[] = [];
+    const record = (event: string) => seen.push(event);
+    black.onAny(record);
+
+    const invite = new Game(whiteClient, config, 50);
+    const link = next(white, GameEvent.invite);
+    publisher.publish(invite, invite.pullEvents());
+    expect(await link).toStrictEqual({ gameId: 50, key: invite.matchId });
+
+    const offer = { gameId: 50, opponentId: 2 };
+    const rematch = new Game(whiteClient, config, 51, offer);
+    const offered = next(black, GameEvent.rematch);
+    publisher.publish(rematch, rematch.pullEvents());
+    expect(await offered).toStrictEqual({ gameId: 50, offered: true });
+
+    const withdrawn = next(black, GameEvent.rematch);
+    rematch.cancel();
+    publisher.publish(rematch, rematch.pullEvents());
+    expect(await withdrawn).toStrictEqual({ gameId: 50, offered: false });
+
+    await settle();
+    black.offAny(record);
+    expect(seen).toStrictEqual([GameEvent.rematch, GameEvent.rematch]);
+  });
+
   it('should send lobby changes only to sockets in the lobby room', async () => {
     const outside = await connect(b.url, 3);
     const received: string[] = [];

@@ -1,7 +1,10 @@
-import type { GameData, Side } from '@chess/contract';
+import type { GameData, GameInvite, Side } from '@chess/contract';
 
 // The same shape for a game in the lobby and for a running one.
 export type LobbyView = GameData;
+
+// Who waits behind an invite link.
+export type InviteView = GameInvite & { creatorId: number };
 
 // One of the running or listed games of a player.
 export type UserGameView = {

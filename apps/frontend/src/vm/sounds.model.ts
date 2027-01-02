@@ -1,4 +1,4 @@
-import { effect } from '@preact/signals-core';
+import { computed, effect } from '@preact/signals-core';
 import type { PlainBoardState } from '@chess/contract';
 import type { ComputerVm } from './engine/computer.vm.ts';
 import type { GameVm } from './game/game.vm.ts';
@@ -34,10 +34,15 @@ const pieces = (board: PlainBoardState) =>
 export const boardSounds = (
   position: () => Pick<Position, 'board' | 'shah'>,
   play: Play,
+  gameId: () => number | undefined = () => undefined,
 ) => {
   let before: PlainBoardState | undefined;
+  let game = gameId();
   return effect(() => {
     const { board, shah } = position();
+    // The next game puts all the pieces back, which is not a move.
+    if (game !== gameId()) before = undefined;
+    game = gameId();
     if (before && hasMoved(before, board)) {
       if (shah) play('check');
       else play(pieces(board) < pieces(before) ? 'capture' : 'move');
@@ -48,19 +53,25 @@ export const boardSounds = (
 
 export const gameSounds = (game: GameVm, play: Play) => {
   const { board, clock, moves, result, side } = game;
-  if (!moves.peek().length) play('start');
-  let warned = false;
+  const id = computed(() => game.config.value?.gameId);
+  const gameId = () => id.value;
+  let warnedIn: number | undefined;
   const off = [
+    effect(() => {
+      if (gameId() && !moves.peek().length) play('start');
+    }),
     boardSounds(
       () => ({ board: board.board.value, shah: board.shah.value }),
       play,
+      gameId,
     ),
     effect(() => {
       if (result.value) play(result.value.outcome);
     }),
     effect(() => {
-      if (warned || clock.millis[side.value] > LOW_TIME_MS) return;
-      warned = true;
+      const isLow = clock.millis[side.value] <= LOW_TIME_MS;
+      if (warnedIn === id.value || !isLow) return;
+      warnedIn = id.value;
       play('lowTime');
     }),
   ];

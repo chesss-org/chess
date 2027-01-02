@@ -158,6 +158,8 @@ Client to server, namespace `/game`. Payloads: [asyncapi.yaml](../../../docs/ref
 - rejoin -> GameGateway.rejoinGame: re-sends `game:init-data`; `game:player-reconnected` to the room, sender included
 - leave -> GameGateway.leaveGame: leaver loses; `game:end` (`playerLeave`)
 - join -> GameGateway.joinGame: `game:init-data` to each player, clocks start
+- cancel -> GameGateway.cancelGame
+- rematch -> GameGateway.rematch
 - move -> GameGateway.move: `game:board-update`
 - chat-message -> GameGateway.chatMessage: `game:chat-message`
 - surrender -> GameGateway.surrender: `game:end` (`surrender`)

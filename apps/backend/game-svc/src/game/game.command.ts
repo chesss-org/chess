@@ -108,6 +108,11 @@ export class GameCommandHandler {
       await this.service.addTimeToAnotherPlayer(gameId, toClient(client));
       return null;
     },
+    rematch: async ({ client, gameId }) => {
+      await this.requirePlayer(client, gameId);
+      await this.service.rematch(gameId, toClient(client));
+      return null;
+    },
     watch: ({ gameId }) => this.service.watchGame(gameId),
   };
 
