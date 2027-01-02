@@ -1,5 +1,6 @@
 import { html } from 'lit';
-import type { TableColumn, TableRow } from '@chess/ui';
+import '@chess/ui/table';
+import type { TableColumn, TableRow } from '@chess/ui/table';
 import type { GameRow, Profile } from '../../vm/profile.model.ts';
 import { dateTime, dollars } from '../../vm/format.util.ts';
 import { playerSeed } from '../player.util.ts';

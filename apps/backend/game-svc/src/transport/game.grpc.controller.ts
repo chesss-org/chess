@@ -12,6 +12,7 @@ import {
   JoinReply,
   MoveRequest,
   PendingReply,
+  StartRequest,
   WatchReply,
 } from '@chess/game-protocol/generated/chess/game/v1/game';
 import type { ClockState, InitedGameData, PlayedMove } from '@chess/contract';
@@ -85,6 +86,31 @@ export class GameGrpcController implements GameCommandsController {
     return game
       ? { game: { id: game.id, initData: initData(game.initData) } }
       : {};
+  }
+
+  async resume({ client, gameId }: InGameRequest): Promise<PendingReply> {
+    const game = await this.commands.handle('resume', {
+      client: identity(client),
+      gameId,
+    });
+    return { game: { id: game.id, initData: initData(game.initData) } };
+  }
+
+  start({
+    players,
+    config,
+    matchId,
+    tournamentId,
+  }: StartRequest): Promise<JoinReply> {
+    if (!config || players?.length !== 2) {
+      throw new BadRequestException('config and two players are required');
+    }
+    return this.commands.handle('start', {
+      players,
+      config: config as CreateGameDto,
+      matchId,
+      tournamentId,
+    });
   }
 
   cancelLobby({ client }: ClientRequest): Promise<Empty> {

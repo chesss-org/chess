@@ -178,6 +178,25 @@ describe('SocketEventPublisher from game-svc (integration, Redis emitter)', () =
     expect(received).toStrictEqual([]);
   });
 
+  it('should say which game chat and draw offers belong to', async () => {
+    const game = new Game(whiteClient, generateConfig('w', 0), 46);
+    game.addPlayer(blackClient);
+    game.start();
+    publisher.publish(game, game.pullEvents());
+    game.postMessage('hi', whiteClient);
+    game.setDrawProposeFrom('w');
+    game.rejectDraw();
+    const events = Promise.all(
+      [GameEvent.message, GameEvent.drawPropose, GameEvent.rejectDraw].map(
+        (event) => next(black, event),
+      ),
+    );
+    publisher.publish(game, game.pullEvents());
+    for (const payload of await events) {
+      expect(payload).toMatchObject({ gameId: 46 });
+    }
+  });
+
   it('should show spectators moves, time and the end, but no chat', async () => {
     const spectator = await connect(b.url, 4, { watch: '45' });
     const received: [string, unknown][] = [];

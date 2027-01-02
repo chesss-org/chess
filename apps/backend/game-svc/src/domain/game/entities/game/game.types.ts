@@ -78,4 +78,5 @@ export type GameSnapshot = {
   winnerId: number | null;
   looserId: number | null;
   rematch?: Rematch | null;
+  tournamentId?: number;
 };

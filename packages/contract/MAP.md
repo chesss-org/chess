@@ -13,8 +13,9 @@ src/rest/
 - auth.ts (Tokens, EmailLoginRequest, NameLoginRequest, UseRefreshRequest, SendVerificationMailRequest, SendVerificationMailResponse, +7)
 - leaderboard.ts (LeaderboardEntry, LeaderboardResponse)
 - payments.ts (CheckoutSessionResponse)
+- tournaments.ts (CreateTournamentRequest, TournamentStatus, TournamentSummary, TournamentsResponse, TournamentStanding, TournamentResponse)
 - user.ts (SignUpRequest, UpdateUserRequest, UserProfileResponse, UserGamePlayer, UserGameResult, UserGameItem, +4)
 src/socket/
 - events.ts (Lobby, Game, Watch, User, Emit, LOBBY_SUBSCRIBE_QUERY, +1)
-- types.ts (Side, Cell, Figure, PlainBoardState, ClockState, StrikedData, +39)
+- types.ts (Side, Cell, Figure, PlainBoardState, ClockState, StrikedData, +41)
 <!-- /map -->

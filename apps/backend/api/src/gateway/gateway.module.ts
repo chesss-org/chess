@@ -30,5 +30,6 @@ import { UserModule } from '../user';
     LiveStatsService,
     OnlineModel,
   ],
+  exports: [GameClient, ClientStore],
 })
 export class GatewayModule {}

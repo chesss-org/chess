@@ -33,11 +33,7 @@ const rook = (
 
 const start = () => {
   const channel = new FakeChannel();
-  const game = new GameVm({
-    channel,
-    anonGames: { add: () => undefined },
-    isAuthorized: () => true,
-  });
+  const game = new GameVm(channel);
   channel.push(Game.init, INIT);
   const heard: Sound[] = [];
   const stop = gameSounds(game, (sound) => heard.push(sound));
@@ -78,13 +74,14 @@ test('a reconnect with the same position is silent', () => {
 });
 
 test('a rematch on the same page sounds like a new game', () => {
-  const { channel, heard, end } = start();
+  const { channel, game, heard, end } = start();
   channel.push(Game.boardUpdate, rook('b1', 'b2'));
   channel.push(Game.end, {
     reason: GameEnd.surrender,
     winner: false,
     game: {} as never,
   });
+  game.offerRematch();
   channel.push(Game.init, { ...INIT, gameId: 2 });
   assert.deepEqual(heard, ['start', 'move', 'loss', 'start']);
   end();

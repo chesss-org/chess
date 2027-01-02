@@ -55,6 +55,7 @@ export type CompletedMove = {
 export type DrawAgreement = {
   w: boolean;
   b: boolean;
+  gameId?: number;
 };
 
 export type InitedGameData = {
@@ -66,6 +67,7 @@ export type InitedGameData = {
   clock: ClockState;
   opponent?: PlayerInfo;
   moves?: PlayedMove[];
+  tournamentId?: number;
 };
 
 export type GameConfig = {
@@ -125,6 +127,7 @@ export type ChatMessage = {
   text: string;
   author: ChatAuthor;
   date: string;
+  gameId?: number;
 };
 
 export type CreateGame = {
@@ -160,6 +163,18 @@ export type RematchOffer = {
 
 export type GameRef = {
   gameId: number;
+};
+
+export type RunningGame = {
+  gameId: number;
+  // Unknown for a game that started before the server kept them.
+  side?: Side;
+  turn?: Side;
+  tournamentId?: number;
+};
+
+export type TournamentRef = {
+  tournamentId: number;
 };
 
 export type Turn = {
@@ -202,6 +217,7 @@ export type ClockUpdate = ClockState & { gameId?: number };
 
 export type OpponentPresence = {
   opponent: ChatAuthor;
+  gameId?: number;
 };
 
 export type GameEndDraw = {
@@ -251,6 +267,7 @@ export type ServerToClientEvents = {
   [Watch.end]: (payload: WatchEnd) => void;
   [Watch.missing]: (payload: GameRef) => void;
   [Game.pendingGame]: (payload: GameRef) => void;
+  [Game.running]: (games: RunningGame[]) => void;
   [Game.init]: (data: InitedGameData) => void;
   [Game.boardUpdate]: (payload: BoardUpdate) => void;
   [Game.message]: (message: ChatMessage) => void;
@@ -265,10 +282,12 @@ export type ServerToClientEvents = {
   [Game.rematch]: (offer: RematchOffer) => void;
 };
 
+// A rejoin without an id, from an older tab, opens the newest running game.
+// tournamentWait is repeated while the player is ready for the next game of the tournament.
 export type ClientToServerEvents = {
   [Emit.createGame]: (config: CreateGame) => void;
   [Emit.gameJoin]: (payload: ConnectToGame) => void;
-  [Emit.gameRejoin]: () => void;
+  [Emit.gameRejoin]: (payload?: GameRef) => void;
   [Emit.figureMove]: (turn: Turn) => void;
   [Emit.pushMessage]: (message: SendChatMessage) => void;
   [Emit.addTime]: (payload: GameRef) => void;
@@ -283,4 +302,5 @@ export type ClientToServerEvents = {
   [Emit.lobbyUnsubscribe]: () => void;
   [Emit.watch]: (payload: GameRef) => void;
   [Emit.unwatch]: () => void;
+  [Emit.tournamentWait]: (payload: TournamentRef) => void;
 };

@@ -39,10 +39,9 @@ export class AnonGamesStore {
   }
 
   add(game: DrawGame | GameWithWinner) {
-    localStorage.setItem(
-      KEY,
-      JSON.stringify([...this.list(), toAnonGame(game)]),
-    );
+    // Every open tab adds the same game.
+    const others = this.list().filter(({ id }) => id !== game.id);
+    localStorage.setItem(KEY, JSON.stringify([...others, toAnonGame(game)]));
   }
 
   clear() {

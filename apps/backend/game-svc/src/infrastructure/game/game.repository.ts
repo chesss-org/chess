@@ -13,7 +13,13 @@ import {
   GameStatus,
 } from '../../domain/game/entities/game';
 import { gameEndedMessage } from './game-event.mapper';
-import { inviteView, lobbyView } from '../../game/game-view.mapper';
+import { userGamesOf } from '@chess/game-protocol';
+import type { UserGameView } from '@chess/game-protocol';
+import {
+  inviteView,
+  lobbyView,
+  userGameView,
+} from '../../game/game-view.mapper';
 
 const SAVE_GAME = `
 local current = redis.call('HGET', KEYS[1], 'version') or '0'
@@ -49,11 +55,19 @@ if private then
     redis.call('DEL', KEYS[8])
   end
 end
-for i = 9, #KEYS do
+local players = (#KEYS - 8) / 2
+for i = 1, players do
+  local last, all = KEYS[8 + i], KEYS[8 + players + i]
   if finished then
-    if redis.call('HGET', KEYS[i], 'gameId') == id then redis.call('DEL', KEYS[i]) end
+    if redis.call('HGET', last, 'gameId') == id then redis.call('DEL', last) end
+    redis.call('HDEL', all, id)
   else
-    redis.call('HSET', KEYS[i], 'gameId', id, 'status', status, 'opponentId', ARGV[i + 5])
+    redis.call('HSET', last, 'gameId', id, 'status', status, 'opponentId', ARGV[13 + i])
+    redis.call('HSET', all, id, ARGV[13 + players + i])
+    if private and status == 'lobby' then
+      redis.call('HEXPIRE', last, ARGV[13], 'FIELDS', 1, 'gameId')
+      redis.call('HEXPIRE', all, ARGV[13], 'FIELDS', 1, id)
+    end
   end
 end
 if finished then redis.call('EXPIRE', KEYS[1], ARGV[8]) end
@@ -140,9 +154,12 @@ export class GameRepository {
     throw new ConflictException('Game was changed concurrently, try again');
   }
 
-  public async findUserGame(userId: number): Promise<Game | null> {
-    const id = await this.redis.hget(RedisKeys.userView(userId), 'gameId');
-    return id ? this.get(Number(id)) : null;
+  public async findUserGames(userId: number): Promise<UserGameView[]> {
+    const [entries, old] = await Promise.all([
+      this.redis.hvals(RedisKeys.userGames(userId)),
+      this.redis.hgetall(RedisKeys.userView(userId)),
+    ]);
+    return userGamesOf(entries, old);
   }
 
   public lobbyIds(): Promise<string[]> {
@@ -205,6 +222,7 @@ export class GameRepository {
       RedisKeys.liveView,
       RedisKeys.inviteView(game.id),
       ...game.players.map((pl) => RedisKeys.userView(pl.userId)),
+      ...game.players.map((pl) => RedisKeys.userGames(pl.userId)),
     ];
     const args = [
       expectedVersion,
@@ -221,6 +239,9 @@ export class GameRepository {
       game.inviteKey ? JSON.stringify(inviteView(game)) : '',
       PRIVATE_LOBBY_TTL_SECONDS,
       ...game.players.map((pl) => game.opponentOf(pl.userId)?.userId ?? ''),
+      ...game.players.map((pl) =>
+        JSON.stringify(userGameView(game, pl.userId)),
+      ),
     ];
     const version = await (
       this.redis as unknown as SaveGameCommand

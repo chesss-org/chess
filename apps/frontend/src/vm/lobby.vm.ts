@@ -1,7 +1,6 @@
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import {
   Emit,
-  Game,
   Lobby,
   type CreateGame,
   type GameConfig,
@@ -34,14 +33,11 @@ export class LobbyVm {
   #channel: GameChannel;
   #games = signal<LobbyGame[]>([]);
   #live = signal<LiveStats | null>(null);
-  #pendingGame = signal<number | null>(null);
   readonly games: ReadonlySignal<LobbyGame[]> = this.#games;
   readonly live: ReadonlySignal<LiveStats | null> = this.#live;
-  readonly pendingGame: ReadonlySignal<number | null> = this.#pendingGame;
 
   constructor(channel: GameChannel) {
     this.#channel = channel;
-    const clearPending = () => (this.#pendingGame.value = null);
     channel.on(Lobby.update, (games) => {
       this.#games.value = games.map(toLobbyGame);
     });
@@ -56,17 +52,6 @@ export class LobbyVm {
       this.#games.value = this.#games.value.filter((g) => g.id !== gameId);
     });
     channel.on(Lobby.live, (stats) => (this.#live.value = stats));
-    channel.on(Game.pendingGame, ({ gameId }) => {
-      this.#pendingGame.value = gameId;
-    });
-    channel.on(Game.end, clearPending);
-    channel.on(Game.init, ({ gameId }) => (this.#pendingGame.value = gameId));
-    // A mate sends no end event.
-    channel.on(Game.boardUpdate, ({ effect, gameId }) => {
-      if (effect.mate && gameId === this.#pendingGame.value) clearPending();
-    });
-    // The server announces a running game again after every connect.
-    channel.onConnect(clearPending);
   }
 
   open() {
@@ -93,9 +78,5 @@ export class LobbyVm {
       bet: byInvite ? 0 : Math.round(bet * 100),
       ...(byInvite && { private: true }),
     });
-  }
-
-  leave() {
-    this.#channel.emit(Emit.leave);
   }
 }

@@ -50,7 +50,7 @@ model {
       }
       vms = component 'View models' {
         technology '@preact/signals-core'
-        description 'AppVm: Session, Lobby, Notifications, Settings. GameVm per game visit: Board, Clock (10 Hz projection of the server clock), Chat, History (moves and notation). Lazy pages have their own: Auth, Profile, Watch, Review, Leaderboard, Puzzle (checked in the browser), Computer and Analysis (Stockfish in a Web Worker, no server calls)'
+        description 'AppVm: Session, Lobby, RunningGamesVm, Notifications, Settings. GameVm per game visit: Board, Clock (10 Hz projection of the server clock), Chat, History (moves and notation). Lazy pages have their own: Auth, Profile, Watch, Review, Leaderboard, Tournaments, Tournament, Puzzle (checked in the browser), Computer and Analysis (Stockfish in a Web Worker, no server calls)'
         link ../apps/frontend/src/vm
       }
       http = component 'REST repositories' {
@@ -104,6 +104,10 @@ model {
         description 'GET /leaderboard: the 20 best rated players, cached for 60 s'
         link ../apps/backend/api/src/leaderboard
       }
+      tournaments = component 'Tournaments' {
+        description 'Arena tournaments: REST, tournament:wait, standings. PairingService pairs waiting players every 3 s and frees players of lost games every 60 s. A consumer (group tournaments) adds the points'
+        link ../apps/backend/api/src/tournaments
+      }
       gameClient = component 'GameClient' {
         technology 'gRPC client, round_robin'
         description 'Token GAME_SVC. 5 s deadline, retry only UNAVAILABLE, rebuilds HttpException from x-http-error-bin'
@@ -127,10 +131,14 @@ model {
       }
 
       gateway -[sync]-> gameClient 'game commands'
-      gateway -[sync]-> gameRead 'lobby on connect, user game on connect and disconnect'
+      gateway -[sync]-> gameRead 'lobby on connect, games of the user on connect and disconnect'
       gateway -[sync]-> liveStats 'the last numbers on lobby:subscribe'
       liveStats -[sync]-> gameRead 'running games'
       liveStats -[sync]-> gateway 'sockets of this process'
+      tournaments -[sync]-> gameClient 'start a game'
+      tournaments -[sync]-> gameRead 'running games of a player'
+      tournaments -[sync]-> auth 'AuthGuard'
+      tournaments -[sync]-> gateway 'who is behind a socket (ClientStore)'
       gateway -[sync]-> bets 'hold on join, release if the game did not start'
       gateway -[sync]-> user 'UserCache.invalidate'
       history -[sync]-> bets 'returnBets'
@@ -154,11 +162,11 @@ model {
         link ../apps/backend/game-svc/src/transport
       }
       commands = component 'GameCommandHandler' {
-        description 'Maps the 13 commands to GameService, requirePlayer() for in-game commands, watch is open to everyone'
+        description 'Maps the 15 commands to GameService, requirePlayer() for in-game commands, watch is open to everyone'
         link ../apps/backend/game-svc/src/game/game.command.ts
       }
       service = component 'GameService' {
-        description 'create, join, move, draw, surrender, leave, addTime, endByTimeout. Publishes after a successful save'
+        description 'create, join, start (tournament), move, draw, surrender, leave, addTime, endByTimeout. At most 5 running games per player, tournament games not counted. Publishes after a successful save'
         link ../apps/backend/game-svc/src/game/game.service.ts
       }
       domain = component 'Game aggregate' {
@@ -219,6 +227,9 @@ model {
       payments = dataset 'payments' {
         description 'Payment rows from Stripe top-ups'
       }
+      tournaments = dataset 'tournaments' {
+        description 'Tournament (clock, start, end, host), TournamentPlayer (points, matchId of the running game)'
+      }
       heldBets = dataset 'held bets' {
         description 'HeldBet: one row per player of a running game with a bet'
       }
@@ -238,7 +249,10 @@ model {
         description 'lobby (zset), active (set), deadlines (zset)'
       }
       readViews = dataset 'read views' {
-        description 'view:lobby, view:live, view:user:<id>, view:invite:<id> (TTL 24 h)'
+        description 'view:lobby, view:live, view:user-games:<id> (all games of a player), view:user:<id> (the last one, for old pods), view:invite:<id> (TTL 24 h)'
+      }
+      tournamentQueue = dataset 'tournament queue' {
+        description 'tournament:<id>:waiting (zset of players by the time they were last heard from), tournament:<id>:lock'
       }
       online = dataset 'online players' {
         description 'online: a hash with one field per core process, ignored after 15 s without a report'
@@ -306,6 +320,12 @@ model {
   http -[sync]-> core.leaderboard 'best players' {
     technology 'REST /api/leaderboard'
   }
+  http -[sync]-> core.tournaments 'list, standings, create, join' {
+    technology 'REST /api/tournaments'
+  }
+  gameSocket -[sync]-> core.tournaments 'tournament:wait' {
+    technology 'Socket.IO /game'
+  }
   http -[sync]-> core.payments 'checkout session' {
     technology 'REST /api/payments'
   }
@@ -347,7 +367,7 @@ model {
     technology '@socket.io/redis-adapter'
     metadata {
       delivery 'at-most-once'
-      recovery 'core rejoins the room on connect; full state only after the player opens the pending game (rejoin)'
+      recovery 'core rejoins the room on connect; full state only after the player opens the game (rejoin)'
     }
   }
   core.gateway -[sync]-> redis.socketBus 'fetchSockets, cross-pod rooms'
@@ -362,6 +382,17 @@ model {
       deadLetter 'after 5 deliveries, a malformed entry at once'
     }
   }
+  redis.events -[async]-> core.tournaments 'XREADGROUP group tournaments' {
+    technology 'EventStream, BLOCK 2 s, XAUTOCLAIM 30 s'
+    metadata {
+      delivery 'at-least-once'
+      idempotent 'true, matchId is cleared with the score'
+      deadLetter 'after 5 deliveries, a malformed entry at once'
+    }
+  }
+  core.tournaments -[sync]-> redis.tournamentQueue 'waiting players, lock'
+  core.tournaments -[sync]-> redis.cache 'cache GET responses, 2 s'
+  core.tournaments -[sync]-> postgres.tournaments 'create, join, take a pair, score'
   core.leaderboard -[sync]-> redis.cache 'cache the response, 60 s'
   core.leaderboard -[sync]-> postgres.users 'top 20 by rating'
   core.user -[sync]-> redis.cache 'cache GET responses'

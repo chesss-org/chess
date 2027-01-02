@@ -91,7 +91,15 @@ describe('GameRepository (integration, Redis)', () => {
     );
     expect(await repo.dueDeadlines(game.deadline())).toEqual([game.id]);
     expect(await repo.dueDeadlines(game.deadline() - 1)).toEqual([]);
-    expect((await repo.findUserGame(2)).id).toBe(game.id);
+    expect(await repo.findUserGames(2)).toStrictEqual([
+      {
+        gameId: game.id,
+        status: 'active',
+        opponentId: 1,
+        side: 'b',
+        turn: 'w',
+      },
+    ]);
     expect(await repo.counts()).toStrictEqual({ active: 1, lobby: 0 });
   });
 
@@ -110,12 +118,20 @@ describe('GameRepository (integration, Redis)', () => {
     ]) {
       expect(await redis.ttl(key)).toBe(PRIVATE_LOBBY_TTL_SECONDS);
     }
+    // Otherwise the player would keep a waiting game that is gone.
+    const userTtls = async () => [
+      await redis.httl(RedisKeys.userView(1), 'FIELDS', 1, 'gameId'),
+      await redis.httl(RedisKeys.userGames(1), 'FIELDS', 1, String(game.id)),
+    ];
+    const ttl = [PRIVATE_LOBBY_TTL_SECONDS];
+    expect(await userTtls()).toEqual([ttl, ttl]);
 
     await repo.update(game.id, (g) => {
       g.addPlayer(generateClient(true, 2));
       g.start();
     });
 
+    expect(await userTtls()).toEqual([[-1], [-1]]);
     expect(await redis.exists(RedisKeys.inviteView(game.id))).toBe(0);
     expect(await redis.hlen(RedisKeys.liveView)).toBe(0);
     expect(await redis.ttl(RedisKeys.game(game.id))).toBe(-1);
@@ -165,6 +181,28 @@ describe('GameRepository (integration, Redis)', () => {
     await repo.update(first.id, (g) => g.cancel());
     expect(await redis.hget(RedisKeys.userView(1), 'gameId')).toBe('999');
     expect(await redis.hlen(RedisKeys.lobbyView)).toBe(0);
+  });
+
+  it('should keep the other game of a player when one ends', async () => {
+    const first = await activeGame();
+    const second = await activeGame();
+    await repo.update(first.id, (g) => g.makeTurn(1, 'pawn4', 'd4'));
+    await repo.update(second.id, (g) =>
+      g.endGame(g.players[0], g.players[1], GameEnd.surrender),
+    );
+    for (const userId of [1, 2]) {
+      expect(await repo.findUserGames(userId)).toEqual([
+        expect.objectContaining({ gameId: first.id, turn: 'b' }),
+      ]);
+    }
+  });
+
+  it('should find a game that only the old view has', async () => {
+    const game = await activeGame();
+    await redis.del(RedisKeys.userGames(1));
+    expect(await repo.findUserGames(1)).toStrictEqual([
+      { gameId: game.id, status: 'active', opponentId: 2 },
+    ]);
   });
 
   it('should retry on concurrent writes so no update is lost', async () => {

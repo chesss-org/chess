@@ -68,7 +68,7 @@ export class JoinService {
   }
 
   private async hasStarted(client: Client, gameId: number): Promise<boolean> {
-    const view = await this.views.userGame(client.userId);
-    return view?.gameId === gameId && view.status === 'active';
+    const games = await this.views.userGames(client.userId);
+    return games.some((g) => g.gameId === gameId && g.status === 'active');
   }
 }

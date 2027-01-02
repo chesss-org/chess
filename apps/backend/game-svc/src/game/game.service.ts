@@ -32,6 +32,9 @@ import { GameMetrics } from '../infrastructure/game/game.metrics';
 import { GamePublisher } from './game.publisher';
 import type { GameAdapterI } from './game.adapter.interface';
 
+// Keeps one player from joining every listing. Tournament games are not counted.
+export const MAX_RUNNING_GAMES = 5;
+
 type GameEnded = { winner: Player; looser: Player; gameDto: GameWithWinner };
 
 @Injectable()
@@ -61,11 +64,22 @@ export class GameService {
   }
 
   private async cancelLobbyGameOf(userId: number): Promise<void> {
-    const game = await this.repo.findUserGame(userId);
-    if (game?.status !== 'lobby') return;
-    await this.update(game.id, (g) => {
-      if (g.status === 'lobby') g.cancel();
-    });
+    const games = await this.repo.findUserGames(userId);
+    for (const { gameId } of games.filter((g) => g.status === 'lobby')) {
+      await this.update(gameId, (g) => {
+        if (g.status === 'lobby') g.cancel();
+      });
+    }
+  }
+
+  private async requireFreeSeat(userId: number): Promise<void> {
+    const games = await this.repo.findUserGames(userId);
+    const own = games.filter((g) => g.status === 'active' && !g.tournamentId);
+    if (own.length >= MAX_RUNNING_GAMES) {
+      throw new ConflictException(
+        `You are already in ${MAX_RUNNING_GAMES} games. Finish one first`,
+      );
+    }
   }
 
   public async createGame(
@@ -77,10 +91,7 @@ export class GameService {
     if (config.private && config.bet > 0) {
       throw new BadRequestException('A private game cannot have a bet');
     }
-    const current = await this.repo.findUserGame(player.userId);
-    if (current?.isActive) {
-      throw new ConflictException('You are already in game');
-    }
+    await this.requireFreeSeat(player.userId);
     await this.cancelLobbyGameOf(player.userId);
 
     const newGame = new Game(player, config, await this.repo.nextId(), rematch);
@@ -98,6 +109,7 @@ export class GameService {
     if (lobbyGame.findPlayer(player.userId)) {
       throw new ConflictException('You are already in game');
     }
+    await this.requireFreeSeat(player.userId);
     await this.cancelLobbyGameOf(player.userId);
 
     const { game } = await this.update(gameId, (g) => {
@@ -115,8 +127,10 @@ export class GameService {
       throw new ConflictException('Game is not over');
     }
     const opponent = finished.opponentOf(player.userId);
-    const offer = await this.repo.findUserGame(opponent.userId);
-    if (offer?.status === 'lobby' && offer.rematch?.gameId === gameId) {
+    const games = await this.repo.findUserGames(opponent.userId);
+    const waiting = games.find((g) => g.status === 'lobby');
+    const offer = waiting && (await this.repo.get(waiting.gameId));
+    if (offer?.rematch?.gameId === gameId) {
       await this.connectToGame(player, offer.id);
       return;
     }
@@ -127,19 +141,48 @@ export class GameService {
     );
   }
 
+  // Core may send this twice after a broken connection, so a running game of this tournament is returned.
+  public async startGame(
+    players: Client[],
+    config: CreateGameDto,
+    match: { matchId: string; tournamentId: number },
+  ): Promise<number> {
+    const games = await this.repo.findUserGames(players[0].userId);
+    const running = games.find((g) => g.tournamentId === match.tournamentId);
+    if (running) return running.gameId;
+    for (const { userId } of players) await this.cancelLobbyGameOf(userId);
+
+    const id = await this.repo.nextId();
+    const game = Game.startBetween(players, config, id, match);
+    await this.repo.create(game);
+    this.metrics.gameCreated(game);
+    this.publisher.publish(game, game.pullEvents());
+    return id;
+  }
+
   public async removeInitedGamesBy(player: Client): Promise<void> {
     await this.cancelLobbyGameOf(player.userId);
   }
 
   public async findPendingGame(client: Client): Promise<Game> {
-    const game = await this.repo.findUserGame(client.userId);
+    const ids = await this.runningIds(client.userId);
+    const game = ids.length > 0 && (await this.repo.get(Math.max(...ids)));
     if (!game?.isActive) throw new NotFoundException('Game not found');
     return game;
   }
 
+  private async runningIds(userId: number): Promise<number[]> {
+    const games = await this.repo.findUserGames(userId);
+    return games.filter((g) => g.status === 'active').map((g) => g.gameId);
+  }
+
   public async leaveGame(client: Client): Promise<GameEnded> {
-    const pending = await this.findPendingGame(client);
-    const { game } = await this.update(pending.id, (g) => {
+    const ids = await this.runningIds(client.userId);
+    if (ids.length === 0) throw new NotFoundException('Game not found');
+    if (ids.length > 1) {
+      throw new ConflictException('Several games are running: name one');
+    }
+    const { game } = await this.update(ids[0], (g) => {
       this.requireActive(g);
       g.endGame(
         g.opponentOf(client.userId),
@@ -160,6 +203,12 @@ export class GameService {
     if (!game || game.status === 'cancelled') {
       throw new NotFoundException('Game not found');
     }
+    return game;
+  }
+
+  public async findRunningGame(id: number): Promise<Game> {
+    const game = await this.findGameById(id);
+    if (!game.isActive) throw new NotFoundException('Game not found');
     return game;
   }
 

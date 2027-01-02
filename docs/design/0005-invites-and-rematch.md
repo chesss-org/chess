@@ -14,7 +14,7 @@ A player brings a friend with one link, and two players go on playing without me
 
 - [ADR 0001](../adr/0001-split-game-svc-from-api.md) and [0002](../adr/0002-commands-over-grpc.md): game-svc owns both kinds of game, core checks who may join.
 - [ADR 0004](../adr/0004-hold-bets-at-game-start.md): a bet is held when the game starts. These games have none, see below.
-- [Design 0002](0002-several-games.md) will change how a player's games are found. Both parts here use that lookup and the rule of one open game per player.
+- [Design 0002](0002-several-games.md): a player can have several running games, and one that waits. An invite or a rematch counts as the waiting one, and as a running one after it starts.
 
 ## Requirements
 
@@ -50,6 +50,8 @@ A link opens the page before the socket is connected, so the page joins on conne
 ### Limits
 
 - A rematch needs the finished game, which Redis keeps for 10 minutes.
+- A tournament game has no rematch: the tournament picks the next opponent.
+- A player with five running games cannot create an invite or start a rematch.
 - If both players offer in the same instant, two offers exist. Each player sees the other's, and one more press starts the game.
 - These games change ratings like any other, so two accounts can trade rating points more easily than through the lobby.
 - Anyone who knows or guesses the id of a running private game can watch it.

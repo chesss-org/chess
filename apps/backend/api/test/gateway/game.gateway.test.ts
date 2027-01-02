@@ -19,7 +19,7 @@ import { fakeNotifier } from './fakes';
 describe('GameGateway (unit)', () => {
   let gateway: GameGateway;
   let games: Record<string, jest.Mock>;
-  let views: { lobby: jest.Mock; userGame: jest.Mock; invite: jest.Mock };
+  let views: { lobby: jest.Mock; userGames: jest.Mock; invite: jest.Mock };
   let notifier: ReturnType<typeof fakeNotifier>;
   let metrics: { connectionOpened: jest.Mock; connectionClosed: jest.Mock };
   let connService: { processClient: jest.Mock };
@@ -31,6 +31,7 @@ describe('GameGateway (unit)', () => {
   beforeEach(async () => {
     games = {
       pendingGame: jest.fn().mockResolvedValue(null),
+      resumeGame: jest.fn(),
       cancelLobbyGame: jest.fn().mockResolvedValue(null),
       createGame: jest.fn(),
       joinGame: jest.fn(),
@@ -46,7 +47,7 @@ describe('GameGateway (unit)', () => {
     };
     views = {
       lobby: jest.fn().mockResolvedValue([]),
-      userGame: jest.fn().mockResolvedValue(null),
+      userGames: jest.fn().mockResolvedValue([]),
       invite: jest.fn().mockResolvedValue(null),
     };
     notifier = fakeNotifier();
@@ -115,42 +116,42 @@ describe('GameGateway (unit)', () => {
       anon.anonymousTempToken = 'temp';
       const fresh = generateSocket();
       connService.processClient.mockResolvedValue(anon);
-      views.userGame.mockResolvedValue({
-        gameId: 9,
-        status: 'active',
-        opponentId: 2,
-      });
+      views.userGames.mockResolvedValue([
+        { gameId: 9, status: 'active', opponentId: 2 },
+      ]);
 
       await connect(fresh);
 
-      expect(views.userGame).toHaveBeenCalledWith(77);
+      expect(views.userGames).toHaveBeenCalledWith(77);
       expect(fresh.emit).toHaveBeenNthCalledWith(1, User.anonymousToken, {
         tempToken: 'temp',
         userId: 77,
       });
-      expect(fresh.join).toHaveBeenCalledWith(room(9));
-      expect(fresh.emit).toHaveBeenNthCalledWith(2, Game.pendingGame, {
+      expect(fresh.join).toHaveBeenCalledWith([room(9)]);
+      expect(fresh.emit).toHaveBeenNthCalledWith(3, Game.pendingGame, {
         gameId: 9,
       });
     });
     it('should not report a lobby game as pending', async () => {
       const fresh = generateSocket();
       connService.processClient.mockResolvedValue(client);
-      views.userGame.mockResolvedValue({
-        gameId: 9,
-        status: 'lobby',
-        opponentId: null,
-      });
+      views.userGames.mockResolvedValue([
+        { gameId: 9, status: 'lobby', opponentId: null },
+      ]);
 
       await connect(fresh);
 
-      expect(fresh.join).not.toHaveBeenCalledWith(room(9));
+      expect(fresh.emit).toHaveBeenCalledWith(Game.running, []);
+      expect(fresh.emit).not.toHaveBeenCalledWith(
+        Game.pendingGame,
+        expect.anything(),
+      );
     });
   });
 
   it('should send the invite link again to a returning creator, and keep the game when they leave', async () => {
     const view = { gameId: 9, status: 'lobby', opponentId: null };
-    views.userGame.mockResolvedValue(view);
+    views.userGames.mockResolvedValue([view]);
     views.invite.mockResolvedValue({ gameId: 9, key: 'k', creatorId: 1 });
 
     await gateway.handleConnection(socket);
@@ -165,27 +166,42 @@ describe('GameGateway (unit)', () => {
 
   describe('handleDisconnect', () => {
     it('should cancel the lobby game when the last socket leaves', async () => {
-      views.userGame.mockResolvedValue({
-        gameId: 4,
-        status: 'lobby',
-        opponentId: null,
-      });
+      views.userGames.mockResolvedValue([
+        { gameId: 4, status: 'lobby', opponentId: null },
+      ]);
       await gateway.handleDisconnect(socket);
       expect(games.cancelLobbyGame).toHaveBeenCalledWith(client);
       expect(notifier.opponentDisconnected).not.toHaveBeenCalled();
       expect(metrics.connectionClosed).toHaveBeenCalled();
     });
     it('should warn the opponent of an active game without sending a command', async () => {
-      views.userGame.mockResolvedValue({
-        gameId: 4,
-        status: 'active',
-        opponentId: 2,
-      });
+      views.userGames.mockResolvedValue([
+        { gameId: 4, status: 'active', opponentId: 2 },
+      ]);
       await gateway.handleDisconnect(socket);
       expect(games.cancelLobbyGame).not.toHaveBeenCalled();
       expect(notifier.opponentDisconnected).toHaveBeenCalledWith(2, {
         opponent: { id: client.userId, name: client.name },
+        gameId: 4,
       });
+    });
+    it('should warn the opponent of every running game and cancel the listing', async () => {
+      views.userGames.mockResolvedValue([
+        { gameId: 4, status: 'active', opponentId: 2 },
+        { gameId: 5, status: 'active', opponentId: 3 },
+        { gameId: 6, status: 'lobby', opponentId: null },
+      ]);
+      await gateway.handleDisconnect(socket);
+      expect(
+        notifier.opponentDisconnected.mock.calls.map(([id, { gameId }]) => [
+          id,
+          gameId,
+        ]),
+      ).toStrictEqual([
+        [2, 4],
+        [3, 5],
+      ]);
+      expect(games.cancelLobbyGame).toHaveBeenCalledTimes(1);
     });
     it('should send nothing when the user has no game', async () => {
       await gateway.handleDisconnect(socket);
@@ -195,7 +211,7 @@ describe('GameGateway (unit)', () => {
     it('should keep games when the user has another tab open', async () => {
       fetchSockets.mockResolvedValue([{ id: 'other' }]);
       await gateway.handleDisconnect(socket);
-      expect(views.userGame).not.toHaveBeenCalled();
+      expect(views.userGames).not.toHaveBeenCalled();
     });
     it('should not touch games while the pod shuts down', async () => {
       gateway.beforeApplicationShutdown();
@@ -220,7 +236,15 @@ describe('GameGateway (unit)', () => {
       expect(socket.emit).toHaveBeenCalledWith(Game.init, { side: 'w' });
       expect(notifier.opponentReconnected).toHaveBeenCalledWith(5, {
         opponent: { id: 1, name: client.name },
+        gameId: 5,
       });
+    });
+    it('rejoin opens the asked game', async () => {
+      games.resumeGame.mockResolvedValue({ id: 4, initData: { side: 'b' } });
+      await gateway.rejoinGame(socket, { gameId: 4 });
+      expect(games.resumeGame).toHaveBeenCalledWith(client, 4);
+      expect(games.pendingGame).not.toHaveBeenCalled();
+      expect(socket.emit).toHaveBeenCalledWith(Game.init, { side: 'b' });
     });
     it('rejoin without a pending game should throw NotFound', async () => {
       await expect(gateway.rejoinGame(socket)).rejects.toThrow(

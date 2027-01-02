@@ -1,5 +1,6 @@
 import { html } from 'lit';
-import type { TableColumn, TableRow } from '@chess/ui';
+import '@chess/ui/table';
+import type { TableColumn, TableRow } from '@chess/ui/table';
 import type { LeaderboardEntry } from '@chess/contract';
 import type { AppVm } from '../../vm/app.vm.ts';
 import { LeaderboardVm } from '../../vm/leaderboard.vm.ts';

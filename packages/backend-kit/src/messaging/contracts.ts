@@ -12,6 +12,7 @@ export type GameEndedPlayer = {
 export type GameEndedEvent = {
   matchId: string;
   gameId: number;
+  tournamentId?: number;
   reason: GameEndReason;
   isDraw: boolean;
   endedAt: string;

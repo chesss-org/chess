@@ -24,7 +24,7 @@ const REMATCH = {
   incoming: 'Accept the rematch',
 };
 
-export class AppResult extends View {
+export class AppGameResult extends View {
   static properties = { vm: { attribute: false } };
   declare vm: GameVm;
 
@@ -32,7 +32,7 @@ export class AppResult extends View {
     const end = this.vm.result.value;
     if (!end) return null;
     const { outcome, reason } = end;
-    const rematch = this.vm.rematch.value;
+    const tournamentId = this.vm.config.value?.tournamentId;
     return html`<div
       role="status"
       class="absolute inset-0 z-20 m-auto flex h-fit w-72 flex-col items-center gap-2 rounded-large bg-content1 p-6 text-center shadow-large"
@@ -42,7 +42,23 @@ export class AppResult extends View {
       </div>
       <h2 class="text-4xl">${TITLES[outcome]}</h2>
       <p class="text-default-500">${REASONS[reason]}</p>
-      <p class="mb-3 text-sm text-default-500">
+      ${tournamentId ? this.next(tournamentId) : this.again()}
+    </div>`;
+  }
+
+  private next(tournamentId: number) {
+    return html`<chess-button
+      class="mt-3"
+      color="primary"
+      full-width
+      @click=${() => navigate(`/tournament?id=${tournamentId}`)}
+      >Next opponent</chess-button
+    >`;
+  }
+
+  private again() {
+    const rematch = this.vm.rematch.value;
+    return html`<p class="mb-3 text-sm text-default-500">
         ${this.vm.refusal.value ?? 'Sides swap, no bet.'}
       </p>
       <chess-button
@@ -54,9 +70,8 @@ export class AppResult extends View {
       >
       <chess-button full-width @click=${() => navigate('/')}
         >To the lobby</chess-button
-      >
-    </div>`;
+      >`;
   }
 }
 
-customElements.define('app-result', AppResult);
+customElements.define('app-game-result', AppGameResult);

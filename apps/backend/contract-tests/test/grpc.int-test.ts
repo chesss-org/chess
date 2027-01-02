@@ -1,4 +1,5 @@
 import Redis from 'ioredis';
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
@@ -155,11 +156,9 @@ describe('core <-> game-svc over gRPC (integration, Redis)', () => {
       id: created.id,
     });
     expect(await views.lobby()).toEqual([]);
-    expect(await views.userGame(white.userId)).toStrictEqual({
-      gameId: created.id,
-      status: 'active',
-      opponentId: 2,
-    });
+    expect(await views.userGames(white.userId)).toMatchObject([
+      { gameId: created.id, status: 'active', opponentId: 2 },
+    ]);
     expect(publisher.types()).toStrictEqual(['created', 'started']);
   });
 
@@ -180,6 +179,42 @@ describe('core <-> game-svc over gRPC (integration, Redis)', () => {
       clock: { running: 'w' },
     });
     expect(Object.keys(pending.initData.board.w)).toHaveLength(16);
+  });
+
+  it('should resume the asked game, only for its players and only while it runs', async () => {
+    const first = await startGame();
+    const second = await startGame();
+
+    const { initData } = await games.resumeGame(black, first.id);
+    expect(initData).toMatchObject({ gameId: first.id, side: 'b' });
+    expect((await games.pendingGame(black)).id).toBe(second.id);
+
+    await expect(games.resumeGame(stranger, first.id)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await games.surrender(white, first.id);
+    await expect(games.resumeGame(black, first.id)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('should start a tournament game and say so to its players', async () => {
+    const matchId = randomUUID();
+    const { id } = await games.startGame({
+      players: [black, white],
+      config: generateConfig('w', 0),
+      matchId,
+      tournamentId: 7,
+    });
+
+    const { initData } = await games.resumeGame(black, id);
+    expect(initData).toMatchObject({ side: 'w', tournamentId: 7 });
+    expect(await views.userGames(white.userId)).toMatchObject([
+      { gameId: id, tournamentId: 7 },
+    ]);
+    await games.surrender(black, id);
+    const [[, fields]] = await redis.xrange(RedisKeys.events, '-', '+');
+    expect(JSON.parse(fields[1]).payload).toMatchObject({ matchId });
   });
 
   it('should tell a player who the opponent is and which moves were made', async () => {
@@ -330,7 +365,7 @@ describe('core <-> game-svc over gRPC (integration, Redis)', () => {
       type: EventType.GameEnded,
       payload: { gameId: id, reason: GameEnd.surrender },
     });
-    expect(await views.userGame(white.userId)).toBeNull();
+    expect(await views.userGames(white.userId)).toHaveLength(0);
   });
 
   it('should publish the end when game-svc ends a game on time', async () => {

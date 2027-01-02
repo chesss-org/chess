@@ -1,5 +1,6 @@
 import { html } from 'lit';
-import type { TableColumn, TableRow } from '@chess/ui';
+import '@chess/ui/table';
+import type { TableColumn, TableRow } from '@chess/ui/table';
 import type { InvoiceRow } from '../../vm/profile.model.ts';
 import { dollars, longDateTime } from '../../vm/format.util.ts';
 import { View } from '../base.view.ts';

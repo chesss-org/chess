@@ -1,6 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { GameService } from '../../src/game/game.service';
+import { GameService, MAX_RUNNING_GAMES } from '../../src/game/game.service';
 import { GameRepository } from '../../src/infrastructure/game/game.repository';
 import { GameMetrics } from '../../src/infrastructure/game/game.metrics';
 import { GamePublisher } from '../../src/game/game.publisher';
@@ -66,11 +66,47 @@ describe('GameService (unit)', () => {
         'created',
       ]);
     });
-    it('should refuse while the user plays an active game', async () => {
-      await startGame();
+    it('should let a player create and play a second game', async () => {
+      const first = await startGame();
+      const second = await startGame();
+      await service.surrender(second.id, cl1);
+      expect((await repo.get(first.id)).isActive).toBe(true);
+      expect((await service.findPendingGame(cl1)).id).toBe(first.id);
+    });
+    it('should limit how many games a player can run', async () => {
+      for (let i = 0; i < MAX_RUNNING_GAMES; i++) await startGame();
+      const rival = generateClient(true, 3);
+      const listed = await service.createGame(rival, generateConfig('w', 0));
+
       await expect(
         service.createGame(cl1, generateConfig('w', 0)),
-      ).rejects.toThrow(new ConflictException('You are already in game'));
+      ).rejects.toThrow(ConflictException);
+      await expect(service.connectToGame(cl2, listed.id)).rejects.toThrow(
+        ConflictException,
+      );
+    });
+  });
+
+  describe('startGame', () => {
+    const match = { matchId: 'm-1', tournamentId: 7 };
+    const start = () =>
+      service.startGame([cl1, cl2], generateConfig('b', 0), match);
+
+    it('should start at once, with the first player as white', async () => {
+      const game = await repo.get(await start());
+      expect(game).toMatchObject({ ...match, status: 'active' });
+      expect(game.players.map((pl) => pl.side)).toStrictEqual(['w', 'b']);
+      expect(publisher.types()).toStrictEqual(['started']);
+    });
+    it('should not start the same game twice', async () => {
+      expect(await start()).toBe(await start());
+      expect(await repo.activeIds()).toHaveLength(1);
+    });
+    it('should cancel a listed game and not count towards the limit', async () => {
+      const listed = await service.createGame(cl2, generateConfig('w', 0));
+      await start();
+      expect((await repo.get(listed.id)).status).toBe('cancelled');
+      for (let i = 0; i < MAX_RUNNING_GAMES; i++) await startGame();
     });
   });
 
@@ -120,7 +156,8 @@ describe('GameService (unit)', () => {
       const finished = await finishGame();
 
       await service.rematch(finished.id, cl1);
-      const offer = await repo.findUserGame(1);
+      const [waiting] = await repo.findUserGames(1);
+      const offer = await repo.get(waiting.gameId);
       expect(offer).toMatchObject({
         status: 'lobby',
         config: { time: finished.config.time, bet: 0, private: true },
@@ -134,6 +171,18 @@ describe('GameService (unit)', () => {
       expect(game.findPlayer(1).side).toBe('b');
       expect(game.findPlayer(2).side).toBe('w');
     });
+    it('should start next to the other running games of both players', async () => {
+      const finished = await finishGame();
+      const other = await startGame(50);
+
+      await service.rematch(finished.id, cl1);
+      await service.rematch(finished.id, cl2);
+
+      const games = await repo.findUserGames(1);
+      expect(games).toHaveLength(2);
+      expect(games.every((g) => g.status === 'active')).toBe(true);
+      expect((await repo.get(other.id)).isActive).toBe(true);
+    });
     it('should not accept an offer that was taken back', async () => {
       const finished = await finishGame();
       await service.rematch(finished.id, cl1);
@@ -141,7 +190,7 @@ describe('GameService (unit)', () => {
 
       await service.rematch(finished.id, cl2);
 
-      expect(await repo.findUserGame(2)).toMatchObject({ status: 'lobby' });
+      expect(await repo.findUserGames(2)).toMatchObject([{ status: 'lobby' }]);
     });
     it('should refuse while the game runs', async () => {
       const game = await startGame();
@@ -190,7 +239,7 @@ describe('GameService (unit)', () => {
         payload: { reason: GameEnd.surrender, isDraw: false },
       });
       expect(metrics.gameEnded).toHaveBeenCalled();
-      expect(await repo.findUserGame(1)).toBeNull();
+      expect(await repo.findUserGames(1)).toHaveLength(0);
       expect(publisher.published.at(-1).event).toStrictEqual({
         type: 'ended',
         reason: GameEnd.surrender,
@@ -212,6 +261,12 @@ describe('GameService (unit)', () => {
       expect(repo.outbox[0].payload).toMatchObject({
         reason: GameEnd.playerLeave,
       });
+    });
+    it('leaveGame should refuse to guess between several games', async () => {
+      await startGame();
+      await startGame();
+      await expect(service.leaveGame(cl2)).rejects.toThrow(ConflictException);
+      expect(repo.outbox).toHaveLength(0);
     });
     it('makeTurn should end the game on mate', async () => {
       const game = await startGame();

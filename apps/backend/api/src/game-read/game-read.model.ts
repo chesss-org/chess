@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { REDIS, RedisKeys } from '@chess/backend-kit/redis';
-import type { InviteView, LobbyView, UserView } from '@chess/game-protocol';
+import { userGamesOf } from '@chess/game-protocol';
+import type { InviteView, LobbyView, UserGameView } from '@chess/game-protocol';
 
 @Injectable()
 export class GameReadModel {
@@ -57,13 +58,12 @@ export class GameReadModel {
     return { games, featured };
   }
 
-  public async userGame(userId: number): Promise<UserView | null> {
-    const view = await this.redis.hgetall(RedisKeys.userView(userId));
-    if (!view.gameId) return null;
-    return {
-      gameId: Number(view.gameId),
-      status: view.status as UserView['status'],
-      opponentId: view.opponentId ? Number(view.opponentId) : null,
-    };
+  // The listed and running games of a player.
+  public async userGames(userId: number): Promise<UserGameView[]> {
+    const [entries, old] = await Promise.all([
+      this.redis.hvals(RedisKeys.userGames(userId)),
+      this.redis.hgetall(RedisKeys.userView(userId)),
+    ]);
+    return userGamesOf(entries, old);
   }
 }

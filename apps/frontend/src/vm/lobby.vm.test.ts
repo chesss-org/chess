@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Emit, Game, Lobby, type GameData } from '@chess/contract';
+import { Emit, Lobby, type GameData } from '@chess/contract';
 import { FakeChannel } from './game-channel.fake.ts';
 import { LobbyVm } from './lobby.vm.ts';
 
@@ -28,20 +28,6 @@ test('keeps the lobby list in sync with update, added and removed', () => {
     vm.games.value.map((g) => g.id),
     [1],
   );
-});
-
-test('tracks the running game until it ends', () => {
-  const channel = new FakeChannel();
-  const vm = new LobbyVm(channel);
-  channel.push(Game.pendingGame, { gameId: 9 });
-  assert.equal(vm.pendingGame.value, 9);
-  channel.push(Game.end, {} as never);
-  assert.equal(vm.pendingGame.value, null);
-
-  channel.push(Game.init, { gameId: 10 } as never);
-  assert.equal(vm.pendingGame.value, 10);
-  channel.push(Game.boardUpdate, { gameId: 10, effect: { mate: {} } } as never);
-  assert.equal(vm.pendingGame.value, null);
 });
 
 test('create sends integer milliseconds and cents', () => {

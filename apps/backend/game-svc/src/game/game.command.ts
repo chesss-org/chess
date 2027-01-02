@@ -48,6 +48,21 @@ export class GameCommandHandler {
         initData: this.service.getInitedGameData(client.userId, game),
       };
     },
+    resume: async ({ client, gameId }) => {
+      await this.requirePlayer(client, gameId);
+      const game = await this.service.findRunningGame(gameId);
+      return {
+        id: game.id,
+        initData: this.service.getInitedGameData(client.userId, game),
+      };
+    },
+    start: async ({ players, config, matchId, tournamentId }) => {
+      const id = await this.service.startGame(players.map(toClient), config, {
+        matchId,
+        tournamentId,
+      });
+      return { id };
+    },
     cancelLobby: async ({ client }) => {
       await this.service.removeInitedGamesBy(toClient(client));
       return null;

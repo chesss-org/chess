@@ -51,22 +51,24 @@ model UserInGame {
 }
 
 model User {
-  id             Int            @id @default(autoincrement())
-  name           String         @unique() @db.VarChar
-  email          String         @unique() @db.VarChar
-  password       String         @db.VarChar
-  balance        Int            @default(0)
-  winningBalance Int            @default(0)
-  rating         Int            @default(1200)
-  ratedGames     Int            @default(0)
-  createdAt      DateTime       @default(now()) @db.Timestamptz()
+  id             Int                @id @default(autoincrement())
+  name           String             @unique() @db.VarChar
+  email          String             @unique() @db.VarChar
+  password       String             @db.VarChar
+  balance        Int                @default(0)
+  winningBalance Int                @default(0)
+  rating         Int                @default(1200)
+  ratedGames     Int                @default(0)
+  createdAt      DateTime           @default(now()) @db.Timestamptz()
   auth           Auth[]
   players        UserInGame[]
   messages       LobbyMessage[]
-  confirmationId Int            @unique
-  confirmation   Confirmation   @relation(fields: [confirmationId], references: [id])
+  confirmationId Int                @unique
+  confirmation   Confirmation       @relation(fields: [confirmationId], references: [id])
   payment        Payment[]
   heldBets       HeldBet[]
+  tournaments    Tournament[]
+  inTournaments  TournamentPlayer[]
 
   @@index([rating(sort: Desc)])
 }
@@ -97,4 +99,34 @@ model LobbyMessage {
   date   DateTime @default(now()) @db.Timestamptz()
   userId Int
   user   User     @relation(fields: [userId], references: [id])
+}
+
+model Tournament {
+  id            Int                @id @default(autoincrement())
+  time          Int
+  timeIncrement Int
+  startsAt      DateTime           @db.Timestamptz()
+  endsAt        DateTime           @db.Timestamptz()
+  hostId        Int
+  host          User               @relation(fields: [hostId], references: [id])
+  players       TournamentPlayer[]
+
+  @@index([endsAt])
+}
+
+model TournamentPlayer {
+  score          Int        @default(0)
+  wins           Int        @default(0)
+  games          Int        @default(0)
+  whites         Int        @default(0)
+  lastOpponentId Int?
+  // The running game. Null while the player is free.
+  matchId        String?    @db.Uuid
+  userId         Int
+  user           User       @relation(fields: [userId], references: [id])
+  tournamentId   Int
+  tournament     Tournament @relation(fields: [tournamentId], references: [id])
+
+  @@id([tournamentId, userId])
+  @@index([matchId])
 }

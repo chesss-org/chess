@@ -4,6 +4,8 @@ import type {
   Updated,
 } from '../../src/infrastructure/game/game.repository';
 import { gameEndedMessage } from '../../src/infrastructure/game/game-event.mapper';
+import { userGameView } from '../../src/game/game-view.mapper';
+import type { UserGameView } from '@chess/game-protocol';
 import type { IntegrationEvent } from '@chess/backend-kit/messaging';
 import {
   Game,
@@ -16,21 +18,11 @@ export class InMemoryGameRepository implements Omit<
   'load' | 'redis'
 > {
   games = new Map<number, string>();
-  userGames = new Map<number, number>();
   outbox: IntegrationEvent[] = [];
   private seq = 0;
 
   private store(game: Game): void {
     this.games.set(game.id, JSON.stringify(game.toSnapshot()));
-    for (const pl of game.players) {
-      if (game.isFinished) {
-        if (this.userGames.get(pl.userId) === game.id) {
-          this.userGames.delete(pl.userId);
-        }
-      } else {
-        this.userGames.set(pl.userId, game.id);
-      }
-    }
   }
 
   private all(): Game[] {
@@ -65,9 +57,10 @@ export class InMemoryGameRepository implements Omit<
     return { game, result, previousStatus };
   }
 
-  async findUserGame(userId: number): Promise<Game | null> {
-    const id = this.userGames.get(userId);
-    return id ? this.get(id) : null;
+  async findUserGames(userId: number): Promise<UserGameView[]> {
+    return this.all()
+      .filter((game) => !game.isFinished && game.findPlayer(userId))
+      .map((game) => userGameView(game, userId));
   }
 
   async lobbyIds(): Promise<string[]> {

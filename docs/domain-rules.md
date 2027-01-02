@@ -95,8 +95,24 @@ Gap: nothing stops a player from winning against their own second account.
   - Test: [gateway](../apps/backend/api/test/gateway/game.gateway.test.ts) `should send an anonymous token and the active game without a command`
   - Test: [game state](../apps/backend/contract-tests/test/grpc.int-test.ts) `should carry the pending game with init data, and null without one`
   - Test: [anonymous id](../apps/backend/api/test/gateway/connection.provider.test.ts) `keeps the id of a returning anonymous player`
-  - Gap: only the game joined last is found. The clock of an earlier one runs out.
+  - Test: [connection](../apps/backend/api/test/gateway/connection.int-test.ts) `anonymous connection without temp token - return pending game`
+  - Test: [several games](../apps/backend/contract-tests/test/grpc.int-test.ts) `should resume the asked game, only for its players and only while it runs`
 - **REC-4** An anonymous player never gets the id of a real user.
   - Test: [anonymous id](../apps/backend/api/test/gateway/connection.provider.test.ts) `replaces an old anonymous id that may belong to a real user`
-- **REC-5** A player can be in several running games at once, and can start another at any time.
-  - Gap: the server refuses to create a game during a running one, but allows joining. No test covers joining a second game.
+- **REC-5** A player can be in several running games at once, and can start another while fewer than 5 run. Tournament games do not count.
+  - Test: [game service](../apps/backend/game-svc/test/game/game.service.test.ts) `should let a player create and play a second game`, `should limit how many games a player can run`
+  - Test: [game state](../apps/backend/game-svc/test/game/game.repository.int-test.ts) `should keep the other game of a player when one ends`
+  - Gap: two requests at the same moment can exceed the limit by one.
+
+## Tournaments
+
+- **TRN-1** Only signed-in players who joined and have the tournament page open are paired.
+  - Test: [tournaments](../apps/backend/api/test/tournaments/tournaments.int-test.ts) `should pair only players who joined and have the page open`, `should take tournament:wait from a signed-in player`
+- **TRN-2** A player has at most one running game in a tournament.
+  - Test: [tournaments](../apps/backend/api/test/tournaments/tournaments.int-test.ts) `should pair waiting players, each into one game`, `should claim both players or neither`
+  - Test: [game service](../apps/backend/game-svc/test/game/game.service.test.ts) `should not start the same game twice`
+- **TRN-3** A game gives its points once: 2 for a win, 1 for a draw.
+  - Test: [tournaments](../apps/backend/api/test/tournaments/tournaments.int-test.ts) `should score a win and a draw once, and then pair the players again`
+  - Gap: a result that arrives after the player was freed gives no points.
+- **TRN-4** A player whose game is lost can play again.
+  - Test: [tournaments](../apps/backend/api/test/tournaments/tournaments.int-test.ts) `should free players whose game is gone on the second sweep only`
